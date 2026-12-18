@@ -8,12 +8,12 @@ This documentation describes the proposed target architecture. It is not a claim
 
 ## Views
 
-| View | Purpose | Source |
+| View | Purpose | Source / status |
 |---|---|---|
 | C4 Level 1 | System boundary, users and external dependencies | [System context](c4/README.md#level-1--system-context) |
 | C4 Level 2 | Runtime containers and their responsibilities | [Containers](c4/README.md#level-2--containers) |
 | C4 Level 3 | Internal components and control flow of the agent runtime | [Agent Runtime](c4/README.md#level-3--agent-runtime) |
-| Deployment | Physical/runtime topology and trust boundaries | [Deployment docs](deployment/README.md) |
+| Deployment | Physical/runtime topology and trust boundaries | Deferred — no deployment view is maintained yet |
 
 ## Architectural direction
 
@@ -28,6 +28,8 @@ Key decisions:
 5. PostgreSQL is the transactional source of truth; vector search is a retrieval aid, not an authority.
 6. All model calls pass through an AI Gateway/adapter.
 7. Document content is untrusted input and must never be treated as system instructions.
+
+These are proposed architectural decisions. Their approval status is tracked in the [ADR index](decisions/README.md) and in each ADR.
 
 ## Container interpretation
 
@@ -47,7 +49,7 @@ The Agent Runtime, AI Gateway and Quality Engine are shown as separate container
 - Delivery: Docker Compose initially; CI via GitHub Actions.
 - Observability: structured logs, traces and metrics (OpenTelemetry).
 
-Technology choices are provisional until captured in accepted ADRs.
+Technology choices are provisional until the relevant ADRs are accepted.
 
 ## How to change the architecture
 
