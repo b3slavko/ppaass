@@ -1,0 +1,66 @@
+@startuml ProcessAnalysisCoach_AgentRuntime
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Process Analysis Coach — C4 Level 3: Agent Runtime
+
+Person(analyst, "Process Analyst", "Provides evidence, answers questions and approves proposed changes.")
+
+System_Boundary(pac, "Process Analysis Coach") {
+    Container(web, "Web Application", "Next.js, TypeScript", "Workspace and analyst interaction.")
+    Container(api, "Backend API", "Python, FastAPI", "Application boundary and workflow API.")
+
+    Container_Boundary(agent, "Agent Runtime — LangGraph") {
+        Component(orchestrator, "Workflow Orchestrator", "LangGraph", "Runs the analysis workflow, coordinates steps and owns execution order.")
+        Component(transition, "Transition Policy", "Application component", "Validates permitted state transitions and enforces workflow invariants.")
+        Component(state_repo, "Workflow State Repository", "Repository interface", "Loads and persists the current workflow state and checkpoint data.")
+        Component(nba, "Next Best Action Selector", "Decision component", "Selects the next useful action from workflow state, gate results and unresolved items.")
+        Component(context, "Context Builder", "Application component", "Builds bounded, source-aware context for each model task.")
+        Component(llm_tasks, "LLM Task Coordinator", "Application component", "Defines typed model tasks and validates structured results before returning them.")
+        Component(tools, "Tool Registry and Executor", "Application component", "Exposes approved tools, validates arguments and executes calls under policy.")
+        Component(gates, "Quality Gate Coordinator", "Application component", "Requests deterministic gate evaluation and translates results into workflow signals.")
+        Component(human, "Human Checkpoint Manager", "Application component", "Pauses for analyst input, confirmation or explicit approval when required.")
+        Component(memory, "Project Memory Access", "Application component", "Reads and proposes updates to structured project knowledge with provenance.")
+        Component(events, "Agent Event Publisher", "Application component", "Emits traceable workflow, decision and tool-execution events.")
+    }
+
+    Container(quality, "Quality Engine", "Deterministic rules", "Evaluates versioned Quality Gates.")
+    Container(ai, "AI Gateway", "Provider adapter", "Centralized model access, schema validation and usage controls.")
+    Container(documents, "Document Service", "Application module", "Retrieves document content and metadata.")
+    ContainerDb(db, "Application Database", "PostgreSQL", "Workflow checkpoints, project knowledge, assessments and audit events.")
+}
+
+System_Ext(llm, "LLM Provider", "External language-model API.")
+
+Rel(analyst, web, "Provides evidence / responds to checkpoints")
+Rel(web, api, "HTTPS / JSON")
+Rel(api, orchestrator, "Starts, resumes and queries workflows")
+
+Rel(orchestrator, transition, "Requests state transition validation")
+Rel(orchestrator, state_repo, "Loads and saves checkpoints")
+Rel(orchestrator, nba, "Requests next best action")
+Rel(orchestrator, context, "Requests task context")
+Rel(orchestrator, llm_tasks, "Runs interpretation and synthesis tasks")
+Rel(orchestrator, tools, "Executes approved tool calls")
+Rel(orchestrator, gates, "Requests gate evaluation")
+Rel(orchestrator, human, "Creates human checkpoints")
+Rel(orchestrator, memory, "Reads / proposes knowledge changes")
+Rel(orchestrator, events, "Publishes workflow events")
+
+Rel(transition, state_repo, "Reads current state and persists validated transition")
+Rel(nba, state_repo, "Reads workflow state")
+Rel(nba, gates, "Consumes gate outcomes")
+Rel(context, memory, "Retrieves confirmed and relevant knowledge")
+Rel(context, documents, "Retrieves source excerpts")
+Rel(llm_tasks, ai, "Submits typed model tasks")
+Rel(ai, llm, "Calls model API", "HTTPS")
+Rel(tools, gates, "Invokes quality assessment when authorized")
+Rel(tools, documents, "Invokes document operations when authorized")
+Rel(gates, quality, "Evaluates versioned rules")
+Rel(memory, db, "Reads / writes knowledge items")
+Rel(state_repo, db, "Reads / writes workflow checkpoints")
+Rel(events, db, "Persists auditable events")
+Rel(human, api, "Returns pending question / approval requirement")
+Rel(api, web, "Returns workflow state and next action")
+
+SHOW_LEGEND()
+@enduml
