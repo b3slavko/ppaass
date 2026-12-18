@@ -1,0 +1,24 @@
+@startuml ProcessAnalysisCoach_Context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Process Analysis Coach — C4 Level 1: System Context
+
+Person(analyst, "Process Analyst", "Leads process discovery and analysis; collaborates with the coach.")
+Person(owner, "Process Owner / SME", "Provides operational knowledge and validates process facts and findings.")
+Person(admin, "Platform Administrator", "Manages access, configuration and platform operations.")
+
+System(pac, "Process Analysis Coach", "Guides analysts through a controlled process-analysis workflow; manages process knowledge, quality gates and analysis outputs.")
+
+System_Ext(llm, "LLM Provider", "External language-model API used for interpretation, extraction, coaching and synthesis.")
+System_Ext(enterprise, "Enterprise Systems", "Optional BPM, ERP, CRM and BI systems providing process context or source data.")
+System_Ext(identity, "Identity Provider", "Optional enterprise identity provider for authentication and single sign-on.")
+
+Rel(analyst, pac, "Conducts analysis and reviews recommendations")
+Rel(owner, pac, "Supplies facts and validates findings")
+Rel(admin, pac, "Administers")
+Rel(pac, llm, "Sends minimized prompts; receives structured model outputs")
+Rel(pac, enterprise, "Reads permitted process data", "API / export")
+Rel(pac, identity, "Authenticates users", "OIDC / SAML")
+
+SHOW_LEGEND()
+@enduml
