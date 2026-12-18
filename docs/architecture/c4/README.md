@@ -6,6 +6,7 @@ Diagrams are maintained as PlantUML source so they can be reviewed and versioned
 
 - [Level 1 — System Context](level-1-context.puml): Process Analysis Coach, its users and external systems.
 - [Level 2 — Containers](level-2-containers.puml): the major runtime applications, services and data stores.
+- [Level 3 — Agent Runtime](level-3-agent-runtime.puml): internal components and control flow of the agent workflow runtime.
 
 ## Rendering
 
