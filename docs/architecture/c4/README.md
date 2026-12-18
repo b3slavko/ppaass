@@ -2,7 +2,7 @@
 
 The diagrams below are the authoritative, version-controlled source. They are embedded in this Markdown file so that documentation remains in Markdown.
 
-PlantUML is used for these C4 views because it integrates directly with the C4-PlantUML standard library. A PlantUML renderer with network access to the C4-PlantUML includes is required to render them.
+The diagrams use **standard PlantUML syntax only**. They do not depend on C4-PlantUML or any remote `!include`, so browser extensions and renderers do not need network access to external diagram libraries. The notation is intentionally C4-inspired: boundaries, actors, containers, components, data stores and relationships are represented with native PlantUML elements.
 
 ## Level 1 — System Context
 
@@ -10,28 +10,48 @@ Shows Process Analysis Coach, its users and external systems. This view remains 
 
 ```plantuml
 @startuml ProcessAnalysisCoach_Context
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
-
 title Process Analysis Coach — C4 Level 1: System Context
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #52606D
+skinparam rectangle {
+  BackgroundColor #F7F9FC
+  BorderColor #52606D
+}
+skinparam actor {
+  BorderColor #52606D
+}
 
-Person(analyst, "Process Analyst", "Leads process discovery and analysis; collaborates with the coach.")
-Person(owner, "Process Owner / SME", "Provides operational knowledge and validates process facts and findings.")
-Person(admin, "Platform Administrator", "Manages access, configuration and platform operations.")
+actor "Process Analyst" as analyst
+actor "Process Owner / SME" as owner
+actor "Platform Administrator" as admin
 
-System(pac, "Process Analysis Coach", "Guides analysts through a controlled process-analysis workflow; manages process knowledge, quality gates and analysis outputs.")
+rectangle "Process Analysis Coach\n(System)" as pac #DCEBFA {
+  note bottom
+    Guides analysts through a controlled process-analysis workflow;
+    manages process knowledge, quality gates and analysis outputs.
+  end note
+}
 
-System_Ext(llm, "LLM Provider", "External language-model API used for interpretation, extraction, coaching and synthesis.")
-System_Ext(enterprise, "Enterprise Systems", "Optional BPM, ERP, CRM and BI systems providing process context or source data.")
-System_Ext(identity, "Identity Provider", "Optional enterprise identity provider for authentication and single sign-on.")
+rectangle "LLM Provider\n(External system)" as llm #FFF2CC
+rectangle "Enterprise Systems\n(External systems)" as enterprise #FFF2CC
+rectangle "Identity Provider\n(External system)" as identity #FFF2CC
 
-Rel(analyst, pac, "Conducts analysis and reviews recommendations")
-Rel(owner, pac, "Supplies facts and validates findings")
-Rel(admin, pac, "Administers")
-Rel(pac, llm, "Sends minimized prompts; receives structured model outputs")
-Rel(pac, enterprise, "Reads permitted process data", "API / export")
-Rel(pac, identity, "Authenticates users", "OIDC / SAML")
+analyst --> pac : Conducts analysis and\nreviews recommendations
+owner --> pac : Supplies facts and\nvalidates findings
+admin --> pac : Administers
+pac --> llm : Sends minimized prompts;\nreceives structured outputs
+pac --> enterprise : Reads permitted process data\n(API / export)
+pac --> identity : Authenticates users\n(OIDC / SAML)
 
-SHOW_LEGEND()
+legend right
+  |= Element |= Meaning |
+  | <back:#DCEBFA>  </back> | Process Analysis Coach |
+  | <back:#FFF2CC>  </back> | External system |
+  | Actor | Human user |
+endlegend
 @enduml
 ```
 
@@ -41,53 +61,62 @@ Shows the major runtime applications, services and data stores. The containers c
 
 ```plantuml
 @startuml ProcessAnalysisCoach_Containers
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
-
 title Process Analysis Coach — C4 Level 2: Containers
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultTextAlignment center
+skinparam ArrowColor #52606D
 
-Person(analyst, "Process Analyst", "Uses the workspace to conduct and review process analyses.")
-Person(owner, "Process Owner / SME", "Provides and validates process knowledge.")
-Person(admin, "Platform Administrator", "Manages users and platform configuration.")
+actor "Process Analyst" as analyst
+actor "Process Owner / SME" as owner
+actor "Platform Administrator" as admin
 
-System_Boundary(pac, "Process Analysis Coach") {
-    Container(web, "Web Application", "Next.js, TypeScript", "Chat/workspace UI, process views, quality dashboard and report review.")
-    Container(api, "Backend API", "Python, FastAPI", "HTTP boundary, authentication integration, project-scoped authorization, request validation and workflow API; does not independently orchestrate analysis.")
-    Container(authz, "Authorization and Project Policy", "Application module", "Enforces user roles, project membership, resource scope and policy checks for API and agent operations.")
-    Container(agent, "Agent Runtime", "LangGraph", "Owns analysis workflow execution, state transitions, checkpoints, tool coordination and Next Best Action.")
-    Container(quality, "Quality Engine", "Python rules / policies", "Deterministically evaluates versioned Quality Gates, required evidence, constraints and readiness.")
-    Container(ai, "AI Gateway", "Provider adapter", "Centralizes model access, structured outputs, retries, timeouts, usage controls and data minimization.")
-    Container(documents, "Document Service", "Application module", "Ingests, extracts, versions and retrieves source documents and their metadata.")
-    ContainerDb(db, "Application Database", "PostgreSQL (+ pgvector)", "Users, projects, memberships, process versions, workflow state, knowledge items, decisions, assessments and audit events.")
-    ContainerDb(objects, "Document Storage", "S3-compatible object storage", "Original files and generated document artifacts.")
-    Container(worker, "Background Worker", "Python worker; optional", "Runs long-running ingestion, exports and other asynchronous jobs.")
+package "Process Analysis Coach" #EAF2F8 {
+  rectangle "Web Application\n[Next.js, TypeScript]\n\nChat/workspace UI, process views,\nquality dashboard and report review" as web #DCEBFA
+  rectangle "Backend API\n[Python, FastAPI]\n\nHTTP boundary, authentication integration,\nproject-scoped authorization and workflow API" as api #DCEBFA
+  rectangle "Authorization and Project Policy\n[Application module]\n\nEnforces roles, project membership,\nresource scope and policy checks" as authz #DCEBFA
+  rectangle "Agent Runtime\n[LangGraph]\n\nWorkflow execution, state transitions,\ncheckpoints, tool coordination and NBA" as agent #DCEBFA
+  rectangle "Quality Engine\n[Python rules / policies]\n\nDeterministic Quality Gates, evidence,\nconstraints and readiness" as quality #DCEBFA
+  rectangle "AI Gateway\n[Provider adapter]\n\nModel access, structured outputs, retries,\ntimeouts, usage controls and data minimization" as ai #DCEBFA
+  rectangle "Document Service\n[Application module]\n\nIngests, extracts, versions and retrieves\nsource documents and metadata" as documents #DCEBFA
+  database "Application Database\n[PostgreSQL + pgvector]\n\nUsers, projects, process versions, workflow state,\nknowledge, decisions, assessments and audit events" as db #E8F5E9
+  database "Document Storage\n[S3-compatible]\n\nOriginal files and generated artifacts" as objects #E8F5E9
+  rectangle "Background Worker\n[Python worker; optional]\n\nLong-running ingestion, exports\nand asynchronous jobs" as worker #DCEBFA
 }
 
-System_Ext(llm, "LLM Provider", "External language-model API.")
-System_Ext(enterprise, "Enterprise Systems", "Optional BPM / ERP / CRM / BI systems.")
-System_Ext(identity, "Identity Provider", "Optional OIDC / SAML identity service.")
+rectangle "LLM Provider\n(External system)" as llm #FFF2CC
+rectangle "Enterprise Systems\n(External systems)" as enterprise #FFF2CC
+rectangle "Identity Provider\n(External system)" as identity #FFF2CC
 
-Rel(analyst, web, "Uses")
-Rel(owner, web, "Provides and validates information")
-Rel(admin, web, "Administers")
-Rel(web, api, "Calls", "HTTPS / JSON")
-Rel(api, authz, "Checks identity, role and project permissions")
-Rel(api, agent, "Starts, resumes and queries analysis workflows")
-Rel(api, documents, "Manages authorized document operations")
-Rel(api, db, "Reads and writes application data through application services")
-Rel(agent, authz, "Checks project scope and tool permissions")
-Rel(agent, quality, "Evaluates gates and readiness")
-Rel(agent, ai, "Requests interpretation, extraction and synthesis")
-Rel(agent, db, "Reads/writes workflow and project knowledge through repositories")
-Rel(agent, documents, "Retrieves authorized document context")
-Rel(ai, llm, "Calls model API", "HTTPS")
-Rel(documents, objects, "Stores and retrieves files")
-Rel(documents, db, "Stores metadata and extracted references")
-Rel(worker, documents, "Processes asynchronous document jobs")
-Rel(worker, db, "Updates job and processing state")
-Rel(api, identity, "Delegates authentication", "OIDC / SAML")
-Rel(api, enterprise, "Reads permitted data", "API / export")
+analyst --> web : Uses
+owner --> web : Provides and validates information
+admin --> web : Administers
+web --> api : HTTPS / JSON
+api --> authz : Checks identity, role\nand project permissions
+api --> agent : Starts, resumes and queries\nanalysis workflows
+api --> documents : Manages authorized\ndocument operations
+api --> db : Reads / writes application data
+agent --> authz : Checks project scope\nand tool permissions
+agent --> quality : Evaluates gates\nand readiness
+agent --> ai : Requests interpretation,\nextraction and synthesis
+agent --> db : Reads / writes workflow\nand project knowledge
+agent --> documents : Retrieves authorized\ndocument context
+ai --> llm : Model API (HTTPS)
+documents --> objects : Stores / retrieves files
+documents --> db : Stores metadata and\nextracted references
+worker --> documents : Processes document jobs
+worker --> db : Updates job state
+api --> identity : OIDC / SAML
+api --> enterprise : Reads permitted data\n(API / export)
 
-SHOW_LEGEND()
+legend right
+  |= Element |= Meaning |
+  | <back:#DCEBFA>  </back> | Application container / module |
+  | <back:#E8F5E9>  </back> | Data store |
+  | <back:#FFF2CC>  </back> | External system |
+endlegend
 @enduml
 ```
 
@@ -97,84 +126,94 @@ Shows the internal components and control flow of the agent workflow runtime.
 
 ```plantuml
 @startuml ProcessAnalysisCoach_AgentRuntime
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
-
 title Process Analysis Coach — C4 Level 3: Agent Runtime
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultTextAlignment center
+skinparam ArrowColor #52606D
 
-Person(analyst, "Process Analyst", "Provides evidence, answers questions and approves proposed changes.")
+actor "Process Analyst" as analyst
 
-System_Boundary(pac, "Process Analysis Coach") {
-    Container(web, "Web Application", "Next.js, TypeScript", "Workspace and analyst interaction.")
-    Container(api, "Backend API", "Python, FastAPI", "Application boundary, authorization-aware workflow API and checkpoint response endpoint.")
-    Container(authz, "Authorization and Project Policy", "Application module", "Enforces project membership, resource scope and tool permissions.")
+rectangle "Web Application\n[Next.js, TypeScript]" as web #DCEBFA
+rectangle "Backend API\n[Python, FastAPI]" as api #DCEBFA
+rectangle "Authorization and Project Policy\n[Application module]" as authz #DCEBFA
 
-    Container_Boundary(agent, "Agent Runtime — LangGraph") {
-        Component(orchestrator, "Workflow Orchestrator", "LangGraph", "Runs the analysis workflow, coordinates steps and owns execution order.")
-        Component(transition, "Transition Policy", "Application component", "Validates permitted state transitions and enforces workflow invariants.")
-        Component(state_repo, "Workflow State Repository", "Repository interface", "Loads and persists workflow state, pending checkpoints and checkpoint versions.")
-        Component(recovery, "Workflow Recovery Manager", "Application component", "Handles resumable execution, bounded retries, timeout outcomes and idempotency keys for side-effecting steps.")
-        Component(nba, "Next Best Action Selector", "Decision component", "Selects the next useful action from workflow state, gate results and unresolved items.")
-        Component(context, "Context Builder", "Application component", "Builds bounded, source-aware context for each model task.")
-        Component(llm_tasks, "LLM Task Coordinator", "Application component", "Defines typed model tasks and validates structured results before returning them.")
-        Component(tools, "Tool Registry and Executor", "Application component", "Exposes approved tools, validates arguments and executes calls under policy.")
-        Component(tool_policy, "Tool Policy Guard", "Application component", "Checks user/project authorization, tool allowlists, input constraints and approval requirements before execution.")
-        Component(gates, "Quality Gate Coordinator", "Application component", "Requests deterministic gate evaluation and translates results into workflow signals.")
-        Component(human, "Human Checkpoint Manager", "Application component", "Pauses for analyst input, confirmation or explicit approval; records who responded and what was approved.")
-        Component(memory, "Project Memory Access", "Application component", "Reads and proposes updates to structured project knowledge with provenance.")
-        Component(events, "Agent Event Publisher", "Application component", "Emits traceable workflow, decision, checkpoint and tool-execution events.")
-    }
+package "Process Analysis Coach" #EAF2F8 {
+  package "Agent Runtime — LangGraph" #DCEBFA {
+    component "Workflow Orchestrator\nRuns workflow and coordinates execution" as orchestrator
+    component "Transition Policy\nValidates state transitions and invariants" as transition
+    component "Workflow State Repository\nLoads and persists state and checkpoints" as state_repo
+    component "Workflow Recovery Manager\nRetries, resume, timeouts and idempotency" as recovery
+    component "Next Best Action Selector\nSelects the next useful action" as nba
+    component "Context Builder\nBuilds bounded, source-aware context" as context
+    component "LLM Task Coordinator\nRuns typed tasks and validates results" as llm_tasks
+    component "Tool Registry and Executor\nExecutes approved tool calls" as tools
+    component "Tool Policy Guard\nChecks permissions, constraints and approvals" as tool_policy
+    component "Quality Gate Coordinator\nCoordinates deterministic gate evaluation" as gates
+    component "Human Checkpoint Manager\nPauses for input and explicit approval" as human
+    component "Project Memory Access\nReads and proposes traceable knowledge updates" as memory
+    component "Agent Event Publisher\nEmits traceable workflow and audit events" as events
+  }
 
-    Container(quality, "Quality Engine", "Deterministic rules", "Evaluates versioned Quality Gates.")
-    Container(ai, "AI Gateway", "Provider adapter", "Centralized model access, schema validation and usage controls.")
-    Container(documents, "Document Service", "Application module", "Retrieves document content and metadata.")
-    ContainerDb(db, "Application Database", "PostgreSQL", "Workflow checkpoints, project knowledge, assessments and audit events.")
+  rectangle "Quality Engine\n[Deterministic rules]" as quality #DCEBFA
+  rectangle "AI Gateway\n[Provider adapter]" as ai #DCEBFA
+  rectangle "Document Service\n[Application module]" as documents #DCEBFA
+  database "Application Database\n[PostgreSQL]" as db #E8F5E9
 }
 
-System_Ext(llm, "LLM Provider", "External language-model API.")
+rectangle "LLM Provider\n(External system)" as llm #FFF2CC
 
-Rel(analyst, web, "Provides evidence / responds to checkpoints")
-Rel(web, api, "HTTPS / JSON")
-Rel(api, authz, "Checks caller and project permissions")
-Rel(api, orchestrator, "Starts, resumes and queries authorized workflows")
-Rel(api, human, "Submits analyst response or approval to a pending checkpoint")
-Rel(api, web, "Returns workflow state, pending checkpoint and next action")
+analyst --> web : Provides evidence /\nresponds to checkpoints
+web --> api : HTTPS / JSON
+api --> authz : Checks caller and\nproject permissions
+api --> orchestrator : Starts, resumes and queries\nauthorized workflows
+api --> human : Submits analyst response\nor approval
+api --> web : Returns state, checkpoint\nand next action
 
-Rel(orchestrator, transition, "Requests state transition validation")
-Rel(orchestrator, state_repo, "Loads and saves checkpoints")
-Rel(orchestrator, recovery, "Coordinates resumable execution")
-Rel(orchestrator, nba, "Requests next best action")
-Rel(orchestrator, context, "Requests task context")
-Rel(orchestrator, llm_tasks, "Runs interpretation and synthesis tasks")
-Rel(orchestrator, tools, "Executes approved tool calls")
-Rel(orchestrator, gates, "Requests gate evaluation")
-Rel(orchestrator, human, "Creates and waits for human checkpoints")
-Rel(orchestrator, memory, "Reads / proposes knowledge changes")
-Rel(orchestrator, events, "Publishes workflow events")
+orchestrator --> transition : Validates state transition
+orchestrator --> state_repo : Loads / saves checkpoints
+orchestrator --> recovery : Coordinates resumable execution
+orchestrator --> nba : Requests next best action
+orchestrator --> context : Requests task context
+orchestrator --> llm_tasks : Runs interpretation\nand synthesis tasks
+orchestrator --> tools : Executes approved tool calls
+orchestrator --> gates : Requests gate evaluation
+orchestrator --> human : Creates / waits for checkpoints
+orchestrator --> memory : Reads / proposes knowledge changes
+orchestrator --> events : Publishes workflow events
 
-Rel(transition, state_repo, "Reads current state and persists validated transition")
-Rel(recovery, state_repo, "Reads checkpoints and records retry / resume state")
-Rel(nba, state_repo, "Reads workflow state")
-Rel(nba, gates, "Consumes gate outcomes")
-Rel(context, memory, "Retrieves confirmed and relevant knowledge")
-Rel(context, documents, "Retrieves source excerpts")
-Rel(llm_tasks, ai, "Submits typed model tasks")
-Rel(ai, llm, "Calls model API", "HTTPS")
-Rel(tools, tool_policy, "Requires policy approval before execution")
-Rel(tool_policy, authz, "Checks project and user permissions")
-Rel(tools, gates, "Invokes quality assessment when authorized")
-Rel(tools, documents, "Invokes document operations when authorized")
-Rel(gates, quality, "Evaluates versioned rules")
-Rel(memory, db, "Reads / writes knowledge items")
-Rel(state_repo, db, "Reads / writes workflow checkpoints")
-Rel(events, db, "Persists auditable events")
-Rel(human, state_repo, "Persists pending checkpoint and analyst response")
+transition --> state_repo : Reads state / persists transition
+recovery --> state_repo : Reads checkpoints / records retry state
+nba --> state_repo : Reads workflow state
+nba --> gates : Consumes gate outcomes
+context --> memory : Retrieves confirmed knowledge
+context --> documents : Retrieves source excerpts
+llm_tasks --> ai : Submits typed model tasks
+ai --> llm : Model API (HTTPS)
+tools --> tool_policy : Requires policy approval
+tool_policy --> authz : Checks user and project permissions
+tools --> gates : Invokes authorized assessment
+tools --> documents : Invokes authorized document operations
+gates --> quality : Evaluates versioned rules
+memory --> db : Reads / writes knowledge items
+state_repo --> db : Reads / writes checkpoints
+events --> db : Persists auditable events
+human --> state_repo : Persists checkpoint and response
 
-SHOW_LEGEND()
+legend right
+  |= Element |= Meaning |
+  | Component | Internal agent runtime component |
+  | <back:#DCEBFA>  </back> | Application container / boundary |
+  | <back:#E8F5E9>  </back> | Data store |
+  | <back:#FFF2CC>  </back> | External system |
+endlegend
 @enduml
 ```
 
 ## Rendering
 
-Render the embedded PlantUML blocks with a PlantUML renderer that can access the C4-PlantUML includes. If exports are needed, generate them from these blocks; do not maintain separate diagram source files.
+Render the embedded PlantUML blocks with any compatible PlantUML renderer. No remote includes or additional libraries are required. If exports are needed, generate them from these blocks; do not maintain separate diagram source files.
 
 Keep Level 1 technology-agnostic. Put implementation technologies and runtime responsibilities in Level 2 or the deployment view.
