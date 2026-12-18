@@ -32,6 +32,20 @@ Keep three distinct memory concerns:
 
 Conversation history remains an interaction log, not the source of truth. Semantic retrieval returns candidates that must be resolved against authoritative records and their statuses.
 
+## Knowledge lifecycle
+
+Use a controlled lifecycle for newly extracted or changed knowledge:
+
+1. **EXTRACT** — capture a candidate statement and its source location.
+2. **CLASSIFY** — identify its type, proposed status, owner and confidence where meaningful.
+3. **VALIDATE** — check schema, provenance, duplicates and conflicts with existing project knowledge.
+4. **CONFIRM** — obtain the required human confirmation according to the item type and project policy.
+5. **PERSIST** — write the accepted version and its audit event to Project Memory.
+
+The LLM may extract and classify candidates, but it cannot independently confirm them. Confirmation requirements are policy-driven: an analyst may accept low-risk working assumptions, while process facts, decisions or disputed claims may require an identified SME or process owner. The exact approval matrix is a product policy to be configured, not inferred by the model.
+
+Do not force every item through an identical approval path. Preserve explicit states such as ASSUMED and HYPOTHESIS when confirmation is not yet available.
+
 ## Alternatives considered
 
 1. **Conversation history as memory** — rejected because it is difficult to validate, version and query reliably.
@@ -52,14 +66,16 @@ Conversation history remains an interaction log, not the source of truth. Semant
 - Requires explicit knowledge schemas and lifecycle rules.
 - Analysts may need to confirm or resolve extracted items.
 - Provenance quality depends on disciplined ingestion and updates.
+- Approval policies must be agreed with process stakeholders.
 
 ## Guardrails
 
-- Preserve source references for extracted claims.
+- Preserve source references for extracted claims, including document version and page/section or message reference where available.
 - Do not silently overwrite conflicting knowledge; represent the conflict and request resolution.
 - Do not promote model-generated hypotheses to confirmed facts automatically.
 - Scope all memory reads and writes by project authorization.
-- Record changes to important knowledge items.
+- Record changes, confirmations, rejections and superseding versions as audit events.
+- Keep the original evidence reference even when a knowledge item is corrected or superseded.
 
 ## Revisit when
 
