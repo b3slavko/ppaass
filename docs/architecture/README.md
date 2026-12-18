@@ -8,10 +8,11 @@ This documentation describes the proposed target architecture. It is not a claim
 
 ## Views
 
-| View | Purpose | Artifact |
+| View | Purpose | Source |
 |---|---|---|
-| C4 Level 1 | System boundary, users and external dependencies | [System context](c4/level-1-context.puml) |
-| C4 Level 2 | Runtime containers and their responsibilities | [Containers](c4/level-2-containers.puml) |
+| C4 Level 1 | System boundary, users and external dependencies | [System context](c4/README.md#level-1--system-context) |
+| C4 Level 2 | Runtime containers and their responsibilities | [Containers](c4/README.md#level-2--containers) |
+| C4 Level 3 | Internal components and control flow of the agent runtime | [Agent Runtime](c4/README.md#level-3--agent-runtime) |
 | Deployment | Physical/runtime topology and trust boundaries | [Deployment docs](deployment/README.md) |
 
 ## Architectural direction
@@ -50,7 +51,7 @@ Technology choices are provisional until captured in accepted ADRs.
 
 ## How to change the architecture
 
-- Update the relevant diagram when system boundaries, responsibilities or dependencies change.
+- Update the relevant embedded diagram in [C4 diagrams](c4/README.md) when system boundaries, responsibilities or dependencies change.
 - Add an ADR for a consequential decision, including context, alternatives and consequences.
 - Keep diagrams consistent with the implementation, and mark planned components clearly.
 - Review architecture changes through pull requests.
