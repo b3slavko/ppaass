@@ -1,0 +1,56 @@
+# Architecture
+
+**Status:** Initial target-architecture baseline  
+**Scope:** Process Analysis Coach  
+**Last reviewed:** 2026-12-18
+
+This documentation describes the proposed target architecture. It is not a claim that the components have already been implemented or deployed.
+
+## Views
+
+| View | Purpose | Artifact |
+|---|---|---|
+| C4 Level 1 | System boundary, users and external dependencies | [System context](c4/level-1-context.puml) |
+| C4 Level 2 | Runtime containers and their responsibilities | [Containers](c4/level-2-containers.puml) |
+| Deployment | Physical/runtime topology and trust boundaries | [Deployment docs](deployment/README.md) |
+
+## Architectural direction
+
+Start with a **modular monolith** and an explicit agent workflow runtime. Keep responsibilities separate in code and interfaces without introducing distributed deployment complexity prematurely.
+
+Key decisions:
+
+1. The workflow orchestrator owns state transitions and tool execution.
+2. The LLM interprets, extracts, proposes and explains; it does not authoritatively approve workflow gates.
+3. Quality Gates are evaluated by deterministic rules.
+4. Project knowledge is stored as structured, traceable knowledge items—not inferred from chat history alone.
+5. PostgreSQL is the transactional source of truth; vector search is a retrieval aid, not an authority.
+6. All model calls pass through an AI Gateway/adapter.
+7. Document content is untrusted input and must never be treated as system instructions.
+
+## Container interpretation
+
+In C4, a *container* means an independently meaningful application, service, or data store—not necessarily a Docker container.
+
+The Agent Runtime, AI Gateway and Quality Engine are shown as separate containers to communicate their responsibilities. In the first implementation they may be modules deployed inside the same backend process. Split deployment only when scale, isolation, reliability or team ownership justifies it.
+
+## Technology direction (proposed)
+
+- Web: Next.js + TypeScript.
+- API and application services: Python 3.12+ / FastAPI.
+- Agent orchestration: LangGraph.
+- Contracts and validation: Pydantic / structured model outputs.
+- Persistence: PostgreSQL; pgvector where semantic retrieval is needed.
+- Files: S3-compatible object storage (e.g. MinIO).
+- Background work: optional worker/queue when long-running jobs require it.
+- Delivery: Docker Compose initially; CI via GitHub Actions.
+- Observability: structured logs, traces and metrics (OpenTelemetry).
+
+Technology choices are provisional until captured in accepted ADRs.
+
+## How to change the architecture
+
+- Update the relevant diagram when system boundaries, responsibilities or dependencies change.
+- Add an ADR for a consequential decision, including context, alternatives and consequences.
+- Keep diagrams consistent with the implementation, and mark planned components clearly.
+- Review architecture changes through pull requests.
