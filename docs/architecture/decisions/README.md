@@ -4,14 +4,35 @@ Store consequential architecture decisions in this directory.
 
 Use sequential identifiers and preserve accepted decisions. If a decision is superseded, create a new ADR and link it to the previous one rather than silently rewriting history.
 
-Suggested first decisions to record:
+## Decision index
 
-- ADR-0001 — Modular monolith as the initial deployment shape.
-- ADR-0002 — Deterministic Quality Engine separated from LLM reasoning.
-- ADR-0003 — Structured project memory with provenance and lifecycle status.
-- ADR-0004 — PostgreSQL as the transactional source of truth; pgvector as a retrieval aid.
-- ADR-0005 — Central AI Gateway/provider adapter.
+| ADR | Decision | Status |
+|---|---|---|
+| [ADR-0001](ADR-0001-modular-monolith.md) | Modular monolith as the initial deployment shape | Proposed |
+| [ADR-0002](ADR-0002-deterministic-quality-engine.md) | Deterministic Quality Engine separate from LLM reasoning | Proposed |
+| [ADR-0003](ADR-0003-structured-project-memory.md) | Structured, traceable project memory | Proposed |
+| [ADR-0004](ADR-0004-postgresql-and-vector-retrieval.md) | PostgreSQL as the source of truth; vector search as an auxiliary capability | Proposed |
+| [ADR-0005](ADR-0005-central-ai-gateway.md) | Central AI Gateway and provider adapter | Proposed |
 
-Suggested status values: Proposed, Accepted, Rejected, Superseded.
+The status shown here reflects the status recorded in each ADR. All five decisions are currently **Proposed**; this index does not imply stakeholder approval.
 
-See [Architecture overview](../README.md) for the current target direction.
+## Status lifecycle
+
+Use these status values consistently:
+
+- **Proposed** — documented and awaiting review/decision.
+- **Accepted** — explicitly approved by the decision owners.
+- **Rejected** — reviewed and not selected.
+- **Superseded** — replaced by a later ADR; retain the historical record and link to its successor.
+
+Do not change a decision to Accepted merely because it appears in the target architecture. Record approval explicitly in the ADR.
+
+## Creating or changing decisions
+
+- Use the next sequential ADR identifier.
+- Include context, decision, alternatives, consequences and revisit conditions.
+- Link related diagrams and ADRs where useful.
+- When a decision changes, create a successor ADR rather than silently rewriting an accepted historical decision.
+- Update this index whenever an ADR is added or its status changes.
+
+See the [Architecture overview](../README.md) for the current target direction.
