@@ -2,41 +2,25 @@
 
 This directory is the documentation home for Process Analysis Coach.
 
-## Structure
+## Current structure
 
 ```text
 docs/
 ├── README.md
-├── product/
-│   ├── vision.md
-│   ├── requirements.md
-│   └── glossary.md
-├── architecture/
-│   ├── README.md
-│   ├── principles.md
-│   ├── c4/
-│   │   └── README.md       # C4 Levels 1–3, embedded PlantUML
-│   ├── decisions/
-│   │   └── ADR-0001-modular-monolith.md
-│   └── deployment/
-│       └── README.md
-├── analysis/
-│   ├── process-model/
-│   ├── quality-gates/
-│   └── agent-workflow/
-├── testing/
-│   ├── strategy.md
-│   └── test-catalog.md
-├── operations/
-│   ├── security.md
-│   ├── observability.md
-│   └── runbooks/
-└── templates/
-    ├── adr-template.md
-    └── process-analysis-template.md
+└── architecture/
+    ├── README.md
+    ├── c4/
+    │   └── README.md
+    └── decisions/
+        ├── README.md
+        ├── ADR-0001-modular-monolith.md
+        ├── ADR-0002-deterministic-quality-engine.md
+        ├── ADR-0003-structured-project-memory.md
+        ├── ADR-0004-postgresql-and-vector-retrieval.md
+        └── ADR-0005-central-ai-gateway.md
 ```
 
-Git does not track empty directories. Add a README or the first real document when a section is introduced; do not create placeholder files solely to preserve folders.
+This tree reflects the documentation files currently tracked in the repository. Planned documentation areas are intentionally not listed as existing files. Git does not track empty directories; add a README or the first real document when a section is introduced rather than creating placeholders.
 
 ## Documentation rules
 
@@ -46,12 +30,10 @@ Git does not track empty directories. Add a README or the first real document wh
 - Treat embedded diagram source and ADRs as version-controlled source artifacts.
 - Record material architecture changes as ADRs.
 - Label assumptions and proposed capabilities; do not present them as implemented facts.
-- Prefer concise documents with an owner, status, and last-reviewed date where useful.
+- Keep indexes and relative links synchronized with files actually present in the repository.
 
 ## Current baseline
 
-The initial architecture baseline is in [Architecture](architecture/README.md):
-- C4 Level 1 — system context.
-- C4 Level 2 — containers.
-- C4 Level 3 — agent runtime components.
-- Architecture decisions and principles are maintained alongside the diagrams.
+The [Architecture overview](architecture/README.md) describes the proposed target architecture and links to the embedded [C4 diagrams](architecture/c4/README.md) and five [proposed Architecture Decision Records](architecture/decisions/README.md).
+
+These documents describe a proposed target architecture, not an implemented or deployed system. The status of each architectural decision is authoritative in its ADR.
