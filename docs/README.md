@@ -11,6 +11,10 @@ docs/
 ├── ACTIVE_PHASE.md
 ├── domain/
 │   └── README.md
+├── ux/
+│   ├── README.md
+│   └── wireframes/
+│       └── mvp-analyst-journey.html
 └── architecture/
     ├── README.md
     ├── c4/
@@ -39,7 +43,7 @@ This tree reflects the documentation files currently tracked in the repository. 
 ## Current baseline
 
 - The [Project Roadmap](ROADMAP.md) defines proposed delivery phases and exit criteria. It is a planning baseline, not a dated commitment or a statement of implemented functionality.
-- The [Active Phase Plan](ACTIVE_PHASE.md) contains the detailed Phase 0 execution plan. It is awaiting project-owner approval; Phase 0 work has not started.
+- The [Active Phase Plan](ACTIVE_PHASE.md) contains the detailed Phase 0 execution plan, approved for execution by the project owner. Workstream W0.1 is in progress; its [product and UX discovery draft](ux/README.md) and [low-fidelity HTML wireframe](ux/wireframes/mvp-analyst-journey.html) are proposals awaiting stakeholder review.
 - The [Domain Model and Application Contracts](domain/README.md) define the initial technology-neutral MVP domain baseline. They are design artifacts, not implemented behavior.
 - The [Architecture overview](architecture/README.md) describes the proposed target architecture and links to the embedded [C4 diagrams](architecture/c4/README.md) and five [proposed Architecture Decision Records](architecture/decisions/README.md).
 
