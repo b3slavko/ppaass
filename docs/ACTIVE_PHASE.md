@@ -98,15 +98,15 @@ Repository inspection after merging PR #23 found:
 
 ## 5. Work breakdown and execution sequence
 
-All work items below are **Not started** pending approval of this plan.
+W0.1 is **Complete for the Phase 0 baseline**: the project owner approved the single-analyst conversational workspace, four artifact views and MVP direction; the desk-based research limitation was explicitly accepted, with representative-user validation and ergonomic refinement deferred to development/pilot. W0.2–W0.5 remain **Not started**.
 
-| ID | Workstream | Issue | Planned output | Depends on |
+| ID | Workstream | Issue | Planned output | Depends on | Status |
 |---|---|---|---|---|
-| W0.1 | Persona, scenario, analyst journey, HTML wireframes and MVP boundaries | [#15](https://github.com/b3slavko/ppaass/issues/15) | Approved persona, stakeholder roles, current-state tasks/pain points, core journey, low-fidelity standalone HTML wireframes for the critical journey, UX principles, usability requirements, outputs, scope and non-goals | Representative analyst/stakeholder availability |
-| W0.2 | Architecture decisions and complete C4 L3/L4 documentation | [#16](https://github.com/b3slavko/ppaass/issues/16) | ADR dispositions; Level 3 component views for every in-scope application container; Level 4 design views/descriptions for every identified component; component catalogue and traceability matrix; rationale and approval records | W0.1 and policy inputs |
-| W0.3 | Data, evidence and operational constraints | [#17](https://github.com/b3slavko/ppaass/issues/17) | Data/trust boundaries, evidence policy, human controls, hybrid constraints and specialist review needs; include UX implications of evidence visibility and approval controls | W0.1; relevant stakeholders |
-| W0.4 | MVP and pilot success measures | [#18](https://github.com/b3slavko/ppaass/issues/18) | Metric definitions, collection/baseline method, task/usability measures, pilot evaluation and go/no-go evidence | W0.1; W0.3 |
-| W0.5 | Exit review and Phase 1 handoff | [#14](https://github.com/b3slavko/ppaass/issues/14) | Evidence-based exit assessment, updated roadmap if approved, Phase 1 planning inputs | W0.1–W0.4 |
+| W0.1 | Persona, scenario, analyst journey, HTML wireframes and MVP boundaries | [#15](https://github.com/b3slavko/ppaass/issues/15) | Approved persona, stakeholder roles, current-state tasks/pain points, core journey, low-fidelity standalone HTML wireframes for the critical journey, UX principles, usability requirements, outputs, scope and non-goals | Representative analyst/stakeholder availability | **Complete (Phase 0 baseline)** — approved direction and accepted research limitation documented in [PR #24](https://github.com/b3slavko/ppaass/pull/24) and [UX baseline](ux/README.md); representative-user validation deferred to development/pilot |
+| W0.2 | Architecture decisions and complete C4 L3/L4 documentation | [#16](https://github.com/b3slavko/ppaass/issues/16) | ADR dispositions; Level 3 component views for every in-scope application container; Level 4 design views/descriptions for every identified component; component catalogue and traceability matrix; rationale and approval records | W0.1 and policy inputs | Not started |
+| W0.3 | Data, evidence and operational constraints | [#17](https://github.com/b3slavko/ppaass/issues/17) | Data/trust boundaries, evidence policy, human controls, hybrid constraints and specialist review needs; include UX implications of evidence visibility and approval controls | W0.1; relevant stakeholders | Not started |
+| W0.4 | MVP and pilot success measures | [#18](https://github.com/b3slavko/ppaass/issues/18) | Metric definitions, collection/baseline method, task/usability measures, pilot evaluation and go/no-go evidence | W0.1; W0.3 | Not started |
+| W0.5 | Exit review and Phase 1 handoff | [#14](https://github.com/b3slavko/ppaass/issues/14) | Evidence-based exit assessment, updated roadmap if approved, Phase 1 planning inputs | W0.1–W0.4 | Not started |
 
 ### Proposed PR sequence
 
@@ -232,10 +232,12 @@ Where legal, privacy, security, procurement, accessibility or enterprise IT expe
 
 | Date | Update | Evidence |
 |---|---|---|
-| 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. Awaiting project-owner approval. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
+| 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
 | 2026-12-19 | Project owner approved the Phase 0 plan; Phase 0 execution is authorized. This approval does not approve individual ADRs or authorize Phase 1 implementation. | Project-owner approval in project conversation |
-| 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria. No wireframes have been created yet; this is a plan update only. | `docs/ACTIVE_PHASE.md`; Issue #15 |
+| 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria; implementation was pending at the time of this planning update. | `docs/ACTIVE_PHASE.md`; Issue #15 |
 | 2026-12-19 | Expanded Phase 0 architecture work to require complete C4 Level 3 decomposition for all in-scope application containers and Level 4 design documentation for every identified component, with a coverage/traceability matrix. No diagrams or component specifications have been created by this plan update. | `docs/ACTIVE_PHASE.md`; Issue #16 |
+| 2026-12-19 | Started W0.1 with a clearly labeled desk-based persona/scenario/MVP hypothesis and a static, navigable HTML wireframe. No analyst interviews or usability sessions are claimed. | [PR #24](https://github.com/b3slavko/ppaass/pull/24); [UX discovery draft](ux/README.md); [HTML wireframe](ux/wireframes/mvp-analyst-journey.html); Issue #15 |
+| 2026-12-19 | Project owner approved the single-analyst conversational workspace, four artifact views and MVP direction; accepted the desk-based research limitation and froze further wireframe iteration in Phase 0. Representative-user validation and ergonomic refinement are deferred to development/pilot. | Project-owner decisions in project conversation; [PR #24](https://github.com/b3slavko/ppaass/pull/24); Issue #15 |
 
 Update this log and the workstream status table during each substantial Phase 0 session. Do not mark work complete until its evidence is linked.
 
