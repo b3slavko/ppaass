@@ -252,3 +252,17 @@ All cross-module operations use the applicable B0 fields: operationId, projectId
 - Cross-module calls use typed application ports and B0 envelopes. This does not imply separate processes, HTTP endpoints, message broker or independent deployment.
 - No cross-module transaction is assumed. Multi-step operations expose partial/unknown outcomes and use idempotency/reconciliation; exact transaction/outbox strategy remains implementation design.
 - Assessment completeness/partial-result vocabulary, task cancellation semantics, tool descriptor registry source, idempotency retention and audit-outage handling remain open for owning designs/Issue #17. No provisional value is treated as accepted.
+
+
+### B3 D1 operation, event and lifecycle supplements
+
+The following per-component supplements complete the D1 template. Event delivery mechanism and exact telemetry backend remain implementation choices; all emitted events use B0 event identity, schema version, project scope where applicable, UTC occurrence time and correlation/causation metadata.
+
+| Component | Named operations, kind, caller and side effect | Events and observability | Configuration and lifecycle |
+|---|---|---|---|
+| AGT-01 | startAnalysis, resumeAnalysis, submitAnalystResponse, executeWorkflowStep — commands from API/application facade; mutate versioned workflow state and coordinate domain commands. | Workflow transition facts are emitted only after durable state acceptance through AGT-13; trace step and owning-module calls. | Workflow definition/state schema is versioned; workflow library and checkpoint serialization remain open. |
+| AGT-07 | runTask — task invocation command from AGT-01; invokes AI Gateway but does not mutate domain state. | No domain event owned; record invocation/task/model/prompt/schema identity, latency and safe outcome. | Task/prompt/output-schema registry is versioned; model selection and supported reasoning/temperature remain AI Gateway configuration (ADR-0005). |
+| AGT-08 | listAvailableTools/getToolDescriptor — queries; executeTool — command from AGT-01; side effects occur only in owning application handler. | Tool execution/audit facts are correlated with AUTH-05 and owning-module events; do not emit success before handler commit. | Allowlisted descriptors and input/output schemas are versioned; descriptor registration/governance source remains open. |
+| AGT-09 | authorizeToolExecution/validateApproval — policy queries from AGT-08; no business mutation, but decision audit is required through AUTH-05. | Record policy version, outcome/reason category and audit reference; no sensitive arguments or membership details. | Authorization policy configuration/version is owned by AUTH; cache freshness and audit retention remain open B1/Issue #17 decisions. |
+| AGT-10 | requestAssessment — command from AGT-01 to QLT; projectAssessmentResult — deterministic projection of QLT result. | No assessment event owned; correlate request/result and retain immutable AssessmentId and gate-fact provenance. | Gate projection mapping is versioned with contract changes; mandatory rule definitions remain owned by Quality Engine. |
+| AGT-12 | queryKnowledge/getKnowledgeHistory — queries; submitKnowledgeCandidate — command from AGT-01/AGT-06 to KnowledgeApplicationService. | Knowledge lifecycle events are owned/emitted by Project Memory only after accepted state change; Runtime records safe references and correlation. | Knowledge lifecycle/status/version policy is owned by Project Memory; Runtime has no local confirmation configuration. |
