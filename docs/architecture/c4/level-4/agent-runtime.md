@@ -92,6 +92,10 @@ Workflow library/graph representation, checkpoint serialization, event delivery,
 
 All records below are **Draft B3** pending architecture review and project-owner acceptance. They define logical application/module ports, not REST endpoints or deployment boundaries. Shared metadata and failure semantics reuse the [B0 Shared Contract Vocabulary](../../contracts/shared-vocabulary.md); trusted actor and scope resolution follows the [B1 AUTH/API contracts](authorization-project-policy.md) and [Backend API contracts](backend-api.md).
 
+#### Shared metadata and operation semantics
+All cross-module operations use the applicable B0 fields: operationId, projectId, typed resourceRefs, correlationId, causationId and contractVersion/schemaVersion. Actor identity is resolved from trusted server context, not accepted as authoritative input. Side-effecting commands carry an idempotencyKey where duplicate effects are possible; mutations carry expectedVersion where optimistic concurrency applies. Queries state their snapshot/version freshness. Commands express intent; events record only durably accepted facts. A timeout after dispatch may leave outcome unknown and requires reconciliation, not an assumed failure or success.
+
+
 ### AGT-01 — Workflow Orchestrator contract
 
 - **Owner / kind / depth:** Agent Runtime; M / D1.
@@ -109,7 +113,7 @@ All records below are **Draft B3** pending architecture review and project-owner
 
 **Preconditions and postconditions.** Validate command shape, workflow/session state, project consistency and expected versions. Reauthorize actor and resource references at owning boundaries, including after pause/resume and before side effects. On success, persist transition and stable outcome/checkpoint references. Stale versions return Conflict; no last-write-wins. Partial cross-module completion is explicit and reconciled, never represented as synthetic all-success.
 
-**Errors.** Use B0 typed outcomes: ValidationFailed, AccessDenied, NotFound, Conflict, InvalidStateTransition, PolicyNotSatisfied, InsufficientEvidence, DependencyUnavailable, DependencyFailure and InvariantViolation. Distinguish rejected commands from unknown outcomes after timeout. Retry only idempotent/reconcilable operations with the same operation key; never blindly repeat non-idempotent tools. Dependency outage leaves the workflow recoverable/paused rather than fabricating a domain result.
+**Errors.** Use B0 typed outcomes: ValidationFailed, AccessDenied, NotFound, Conflict, PolicyNotSatisfied, InsufficientEvidence, DependencyUnavailable, DependencyFailure and InvariantViolation. Distinguish rejected commands from unknown outcomes after timeout. Retry only idempotent/reconcilable operations with the same operation key; never blindly repeat non-idempotent tools. Dependency outage leaves the workflow recoverable/paused rather than fabricating a domain result.
 
 **Security and privacy.** Trust only API/AUTH-established ActorContext. Enforce project/resource scope at owning services and execution-time tool guard. Analyst text, documents, retrieved memory and model output are untrusted data. Do not place secrets or full evidence bodies in workflow state/events; retain authorized references and minimal decision context. MVP has one in-app analyst; SMEs/process owners remain offline information sources.
 
@@ -132,7 +136,7 @@ All records below are **Draft B3** pending architecture review and project-owner
 
 **Data contract.** Input is typed task envelope with minimal task-specific content and exact source/version references. Output is candidate result with schema identity, model/provider identity, prompt identity/version, completion metadata and correlation. Model identity is provenance, not proof. Candidate ProcessFinding/KnowledgeItem assertions preserve origin and confidence when supplied; confidence is never fabricated. Raw provider payloads are not promoted to domain entities.
 
-**Preconditions and postconditions.** Reject unsupported task/schema versions and unauthorized/unbounded context before invocation. On success return candidate data for owning-domain validation and analyst checkpoint; do not persist or mark confirmed. Malformed output returns typed invalid-output failure. Timeout may mean unknown invocation outcome; do not claim a negative domain result.
+**Preconditions and postconditions.** Reject unsupported task/schema versions and unauthorized/unbounded context before invocation. On success return candidate data for owning-domain validation and analyst checkpoint; do not persist or mark confirmed. Malformed output returns typed ValidationFailed. Timeout may mean unknown invocation outcome; do not claim a negative domain result.
 
 **Errors.** Propagate typed configuration/capability, validation, dependency-unavailable, dependency-failure and invalid-output categories without provider internals. Retry behavior follows task side-effect semantics; inference is not assumed deterministic. Retries are distinct attempts linked by correlation/causation and retain prior provenance.
 
@@ -159,7 +163,7 @@ All records below are **Draft B3** pending architecture review and project-owner
 
 **Preconditions and postconditions.** Reject unknown/disabled tools, unsupported versions and invalid arguments. Invoke AGT-09 immediately before dispatch; a previous allow or tool listing is not reusable after context/scope changes. Dispatch only after allow and required checkpoint. Return owning service's typed result without changing its meaning and identify whether side effect committed.
 
-**Errors.** Distinguish unknown tool, unsupported version, ValidationFailed, AccessDenied, PolicyNotSatisfied, Conflict, DependencyUnavailable, DependencyFailure and unknown outcome after timeout. Never retry non-idempotent handlers without deduplication/reconciliation. Internal exception details remain server-side.
+**Errors.** Distinguish NotFound, ValidationFailed, AccessDenied, PolicyNotSatisfied, Conflict, DependencyUnavailable, DependencyFailure and unknown outcome after timeout. Never retry non-idempotent handlers without deduplication/reconciliation. Internal exception details remain server-side.
 
 **Security and privacy.** Allowlist only; no model-provided function names, URLs or executable code are dynamically registered. Reauthorize at execution. Enforce project/resource scope and approval references. Tool arguments/results are sensitive by default and minimized/redacted in logs.
 
@@ -209,7 +213,7 @@ All records below are **Draft B3** pending architecture review and project-owner
 
 **Preconditions and postconditions.** Validate project/session/process consistency and required evidence refs. Quality Engine independently validates authorization and snapshot integrity. On success Runtime stores immutable AssessmentId/result reference and derived gate facts. Re-evaluation creates a new record. Candidate-only potential blocker does not block; analyst confirmation or deterministic mandatory-rule failure affects transition policy under ADR-0002.
 
-**Errors.** Propagate ValidationFailed, AccessDenied, NotFound, Conflict, InsufficientEvidence, DependencyUnavailable, DependencyFailure and InvariantViolation without mapping to PASS. If assessment is incomplete or required deterministic path did not complete, gate state is not pass; use typed incomplete/failure outcome until assessment vocabulary is accepted. Duplicate request IDs are reconciled according to QLT idempotency semantics.
+**Errors.** Propagate ValidationFailed, AccessDenied, NotFound, Conflict, InsufficientEvidence, DependencyUnavailable, DependencyFailure and InvariantViolation without mapping to PASS. If assessment is incomplete or required deterministic path did not complete, gate state is not pass; return InsufficientEvidence or the relevant DependencyUnavailable/DependencyFailure; never report PASS until required evaluation is complete. Duplicate request IDs are reconciled according to QLT idempotency semantics.
 
 **Security and privacy.** No client-supplied identity/project claims. Quality Engine and evidence-owning services reauthorize project/resource scope. Runtime does not broaden access by holding an AssessmentId. Store references and minimal findings needed for workflow, not source binaries.
 
