@@ -55,6 +55,7 @@ Repository inspection after merging PR #23 found:
 - Lightweight discovery with representative analysts/stakeholders: tasks, context, pain points, current workarounds, constraints and accessibility needs.
 - The core analyst journey from source/process information capture through structured findings, quality feedback and next best action; include decision points, uncertainty and exception paths.
 - Initial UX principles and usability requirements for the MVP, including understandable system status, visible evidence/provenance, uncertainty, correction/rejection of suggestions and explicit human approval boundaries.
+- Low-fidelity, static UI wireframes delivered as standalone HTML files. The wireframes should cover the agreed critical analyst journey and key screens/states, be reviewable in a browser without a build tool, and make navigation between the main steps understandable. Use lightweight CSS (including responsive behavior where useful); do not introduce a frontend framework, production application code or backend dependencies. Small amounts of JavaScript are permitted only when essential to demonstrate a prototype interaction, and must not be mistaken for implemented product behavior.
 - MVP outcome, scope boundaries, non-goals and minimum usable outputs.
 - Review and disposition of the five existing ADRs.
 - Domain policy questions that affect Phase 1 or the MVP: process representation, process versioning, knowledge confirmation, evidence provenance/retention and quality-rule ownership.
@@ -67,7 +68,7 @@ Repository inspection after merging PR #23 found:
 ### Explicitly out of scope
 
 - Application code, API endpoints, UI implementation or infrastructure provisioning.
-- High-fidelity visual design, detailed design system, frontend framework selection or production UI prototypes. These are Phase 3 activities unless a specific Phase 0 discovery artifact is needed to validate a decision.
+- High-fidelity visual design, detailed design system, frontend framework selection, production UI implementation or production-grade interactive prototypes. These are Phase 3 activities. Phase 0 HTML wireframes are deliberately low-fidelity discovery/validation artifacts, not production UI.
 - PostgreSQL schema, migrations or pgvector implementation (Issue #5).
 - Workflow state machine implementation (Issue #6).
 - Project Memory implementation or retrieval implementation (Issue #7).
@@ -86,7 +87,7 @@ Repository inspection after merging PR #23 found:
 5. PostgreSQL is the proposed transactional source of truth; pgvector is optional and should be justified by an approved retrieval use case.
 6. No provider, hosting service, legal regime, data-retention duration, numerical target or budget is assumed without evidence and approval.
 7. UX discovery should use representative users and permissioned material. Do not collect unnecessary personal, confidential or sensitive process data.
-8. Phase 0 defines user needs and interaction principles, not a final visual language or frontend technology.
+8. Phase 0 defines user needs and interaction principles, not a final visual language or frontend technology. HTML wireframes are disposable/iterable design artifacts and do not select or constrain the eventual frontend stack.
 9. Work proceeds through the existing Issues and focused PRs. No implementation phase begins before this plan is approved.
 
 ## 5. Work breakdown and execution sequence
@@ -95,7 +96,7 @@ All work items below are **Not started** pending approval of this plan.
 
 | ID | Workstream | Issue | Planned output | Depends on |
 |---|---|---|---|---|
-| W0.1 | Persona, scenario, analyst journey and MVP boundaries | [#15](https://github.com/b3slavko/ppaass/issues/15) | Approved persona, stakeholder roles, current-state tasks/pain points, core journey, UX principles, usability requirements, outputs, scope and non-goals | Representative analyst/stakeholder availability |
+| W0.1 | Persona, scenario, analyst journey, HTML wireframes and MVP boundaries | [#15](https://github.com/b3slavko/ppaass/issues/15) | Approved persona, stakeholder roles, current-state tasks/pain points, core journey, low-fidelity standalone HTML wireframes for the critical journey, UX principles, usability requirements, outputs, scope and non-goals | Representative analyst/stakeholder availability |
 | W0.2 | Architecture decision review | [#16](https://github.com/b3slavko/ppaass/issues/16) | ADR dispositions, rationale, approval records and any successor ADRs | W0.1 and policy inputs |
 | W0.3 | Data, evidence and operational constraints | [#17](https://github.com/b3slavko/ppaass/issues/17) | Data/trust boundaries, evidence policy, human controls, hybrid constraints and specialist review needs; include UX implications of evidence visibility and approval controls | W0.1; relevant stakeholders |
 | W0.4 | MVP and pilot success measures | [#18](https://github.com/b3slavko/ppaass/issues/18) | Metric definitions, collection/baseline method, task/usability measures, pilot evaluation and go/no-go evidence | W0.1; W0.3 |
@@ -103,7 +104,7 @@ All work items below are **Not started** pending approval of this plan.
 
 ### Proposed PR sequence
 
-1. **PR A — Product and UX discovery baseline:** document the persona, stakeholder roles, current analyst tasks/pain points, representative journey, expected outputs, human decision points, UX principles, usability/accessibility needs, MVP scope and non-goals. Link to Issue #15.
+1. **PR A — Product and UX discovery baseline:** document the persona, stakeholder roles, current analyst tasks/pain points, representative journey, expected outputs, human decision points, UX principles, usability/accessibility needs, MVP scope and non-goals; add low-fidelity standalone HTML wireframes for the critical analyst journey (proposed location: `docs/ux/wireframes/`). Link to Issue #15. The HTML files should include concise usage/context notes, screen/state coverage and links between relevant screens; keep them easy to open locally in a browser without a build step.
 2. **PR B — Architecture decisions:** update ADRs and the ADR index only to reflect decisions explicitly approved by the project owner/stakeholders; add successor ADRs where changing accepted history would otherwise be inappropriate. Link to Issue #16.
 3. **PR C — Constraints and governance:** document data classification, evidence handling, retention, access/human-approval expectations, untrusted-input controls, hybrid operating constraints and their implications for analyst-facing evidence and approval interactions. Link to Issue #17.
 4. **PR D — Evaluation baseline:** add MVP/pilot measurement definitions and the evaluation protocol, including task completion, comprehension, evidence use and trust/approval clarity where measurable. Link to Issue #18.
@@ -137,6 +138,7 @@ A decision can be marked **Deferred** only when its impact on Phase 1 is bounded
 - Product/MVP definition with persona, stakeholder roles, scenario, expected outputs, boundaries and non-goals.
 - Analyst discovery summary: tasks, pain points, current workarounds, accessibility needs and core journey.
 - UX principles and initial usability requirements, including evidence visibility, uncertainty communication, correction/rejection and human approval.
+- Low-fidelity HTML UI wireframes for the agreed critical analyst journey, including the key screens/states and navigable links between them; the files are design artifacts, not production implementation.
 - Updated ADRs and ADR index with explicit status and approval evidence; or a decision log explaining why an ADR remains Proposed/Deferred.
 - Data, evidence, privacy/security and human-approval constraints document.
 - Hybrid deployment and operational constraints summary.
@@ -152,6 +154,7 @@ Phase 0 is complete only when all criteria below are evidenced:
 - [ ] **MVP boundary approved:** inclusions, non-goals and expected MVP outputs are explicit and approved.
 - [ ] **User needs understood:** representative analyst input is documented, or limitations in access to representative users are explicitly recorded and accepted by the project owner.
 - [ ] **Journey and UX baseline reviewed:** the core analyst journey, key pain points, UX principles and usability requirements are documented and reviewed.
+- [ ] **HTML wireframes reviewed:** standalone HTML files cover the agreed critical journey and its key screens/states, can be opened in a browser without a build step, provide understandable navigation between screens, and have been reviewed with the project owner and, where available, representative analysts. Findings and resulting changes are recorded. The wireframes are explicitly labeled as low-fidelity concepts, not implemented product behavior.
 - [ ] **Trust and control needs explicit:** the requirements explain how users distinguish suggestions from confirmed facts, inspect evidence, correct/reject suggestions and identify required approval actions.
 - [ ] **Accessibility needs considered:** relevant accessibility needs and initial usability/accessibility acceptance considerations are documented; no unsupported conformance claim is made.
 - [ ] **ADR disposition complete:** ADR-0001 through ADR-0005 each have an explicit status and rationale; approvals are recorded and the index is consistent.
@@ -171,6 +174,7 @@ Evidence must come from merged PRs, approved decision records and documented sta
 - Check all relative Markdown links and Issue/PR references.
 - Verify ADR status consistency between each ADR and the index.
 - For product/UX decisions, retain evidence of the analyst input or review method, assumptions, findings and approval. Do not represent an unvalidated hypothesis as a user requirement.
+- Open each HTML wireframe in a browser and inspect all linked screens/states; check basic responsive behavior and keyboard-reachable links/controls. Record any manual limitations. Do not claim automated accessibility conformance from this lightweight review.
 - For product/policy decisions, retain a decision record with options considered, chosen outcome, rationale, approver and date.
 - For pilot measures, verify that each metric can actually be collected from the planned workflow without unnecessary sensitive-data capture.
 - No application tests are expected in Phase 0 because this phase is documentation and decision alignment only. Do not report application tests as passed.
@@ -188,6 +192,7 @@ Evidence must come from merged PRs, approved decision records and documented sta
 | Overly broad MVP | Delayed validation and implementation complexity | Select one representative journey and document non-goals |
 | Evidence and approval controls are hard to understand | Analysts may over-trust suggestions or miss required decisions | Make evidence visibility, uncertainty and approval actions explicit UX requirements; validate during pilot |
 | Accessibility needs are discovered too late | Costly interaction rework and exclusion | Capture known needs during discovery; validate critical journeys in later design and pilot phases |
+| HTML wireframes are mistaken for implemented UI or become an accidental technology commitment | Stakeholders may assume functionality or frontend choices that are not approved | Label wireframes as conceptual; keep them static/low-fidelity and technology-neutral; explicitly defer production UI and framework decisions to Phase 3 |
 | Arbitrary success thresholds | Misleading pilot outcome | Define measures first; establish baseline before committing numerical thresholds |
 | Unclear human authority | Model suggestions may be treated as approved facts/actions | Specify approval roles and keep model output non-authoritative |
 | Missing specialist reviewers | False confidence in security/legal decisions | Record specialist review as a prerequisite; do not claim certification |
@@ -198,7 +203,7 @@ The project owner/stakeholders must approve:
 
 1. The primary analyst persona and representative MVP scenario.
 2. MVP boundaries and explicit non-goals.
-3. The core analyst journey, UX priorities and initial usability requirements.
+3. The core analyst journey, UX priorities, initial usability requirements and low-fidelity HTML wireframes.
 4. The disposition of ADRs and any material architecture decision.
 5. Data/evidence retention, privacy, access and human-approval policies.
 6. The hybrid deployment/data-boundary assumptions.
@@ -212,6 +217,7 @@ Where legal, privacy, security, procurement, accessibility or enterprise IT expe
 | Date | Update | Evidence |
 |---|---|---|
 | 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. Awaiting project-owner approval. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
+| 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria. No wireframes have been created yet; this is a plan update only. | `docs/ACTIVE_PHASE.md`; Issue #15 |
 
 Update this log and the workstream status table during each substantial Phase 0 session. Do not mark work complete until its evidence is linked.
 
