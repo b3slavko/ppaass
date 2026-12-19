@@ -31,13 +31,17 @@ No component is automatically a REST endpoint, microservice, deployment unit, da
 
 ### 2.2 B1 — identity, authorization and API boundary
 
-B1 is tracked separately in [Issue #32](https://github.com/b3slavko/ppaass/issues/32) and its draft contract records are being delivered in [PR #34](https://github.com/b3slavko/ppaass/pull/34). Scope: AUTH-01..05 and API-01..06 (11/11 records). Records are Draft pending architecture review and project-owner acceptance. The [traceability matrix](../c4/traceability-matrix.md) links each record and marks all other component contracts Planned. B1 depends on the B0 vocabulary in [PR #33](https://github.com/b3slavko/ppaass/pull/33).
+B1 is delivered in [PR #34](https://github.com/b3slavko/ppaass/pull/34), tracked by [Issue #32](https://github.com/b3slavko/ppaass/issues/32). Scope: AUTH-01..05 and API-01..06 (11/11 Draft contract records). B1 reuses the merged B0 vocabulary in [PR #33](https://github.com/b3slavko/ppaass/pull/33).
 
 ### 2.1 B0 — shared vocabulary baseline
 
 B0 is delivered as a shared cross-cutting reference in [Shared Contract Vocabulary and Cross-cutting Semantics](shared-vocabulary.md), tracked by [Issue #31](https://github.com/b3slavko/ppaass/issues/31). It standardizes actor/authority and project/resource scope, identifiers and version kinds, provenance, domain terms, operation metadata, idempotency/concurrency, result/failure categories, event semantics and security handling. B1–B9 MUST reuse it; amendments discovered by later batches must be reviewed and propagated rather than creating competing definitions.
 
 B0 is a prerequisite for B1. The first component-contract batch is tracked separately in [Issue #32](https://github.com/b3slavko/ppaass/issues/32) and covers AUTH-01..05 and API-01..06. Later batches remain subject to the dependency order below and separate Issues/PRs.
+
+### 2.3 B2 — Web Application boundary
+
+B2 is delivered as seven Draft contract records in [Web Application L4](../c4/level-4/web-application.md#contract-records--b2-web-application-boundary), tracked by [Issue #35](https://github.com/b3slavko/ppaass/issues/35). Scope: WEB-07 API Client (M+E/D1), then WEB-01..06 UI collaborators (I/D2). B2 defines the browser/API consumer boundary and presentation semantics while preserving server authority, project/resource authorization, versioning, provenance and the separation of LLM candidates, analyst dispositions and deterministic quality outcomes. It depends on merged B0 and B1.
 
 ## 3. Contract coverage register
 
@@ -151,7 +155,7 @@ Batches are ordered to resolve shared semantics and boundary dependencies before
 |---|---|---|---|
 | B0 | Shared contract vocabulary, domain types, envelope/error semantics and cross-cutting policy | Canonical shared types, naming/version rules, contract record skeleton | Existing domain baseline; ADR-0001..0005 |
 | B1 | Identity, authorization and API boundary: AUTH-01..05; API-01..06 | Authenticated context, policy/resource-scope contracts, API transport and application facade | B0; Issue #17 policy inputs where relevant |
-| B2 | Web/API consumer boundary: WEB-07; then WEB-01..06 | Client/server contract, UI view-model/interaction records and provenance/status display semantics | B1 |
+| B2 | Web/API consumer boundary: WEB-07; then WEB-01..06 | Client/server contract, UI view-model/interaction records and provenance/status display semantics | B0–B1 |
 | B3 | Cross-module runtime orchestration: AGT-01, AGT-07..10, AGT-12; QLT-01, QLT-02, QLT-04, QLT-07 | Agent↔Quality, Agent↔AI, Agent↔Memory and Agent↔Authorization contract set | B0–B1 |
 | B4 | AI Gateway internals and provider boundary: AI-01..06 | Task config/capability/invocation/result contracts and provider/secret/telemetry boundary | B0; B3 consumer needs |
 | B5 | Quality Engine internals: QLT-03, QLT-05, QLT-06 | Finding schema normalization, versioned deterministic rule input/output and registry contracts | B0, B3 |
