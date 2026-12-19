@@ -1,6 +1,6 @@
 # C4 Component Catalogue — Level 3 and Level 4
 
-**Status:** Proposed target architecture; Level 3 baseline  
+**Status:** Proposed target architecture; Level 3/4 design baseline  
 **Issue:** [#26 — Complete C4 Level 4 and traceability documentation](https://github.com/b3slavko/ppaass/issues/26)  
 **Source:** [C4 diagrams](README.md)  
 **Scope:** All eight application containers retained in the approved Level 2 view.
@@ -149,7 +149,7 @@ The [traceability matrix](traceability-matrix.md) maps every L3 component ID to 
 - The MVP has one in-app analyst per analysis. Process owners and SMEs are offline information sources, not in-app approvers.
 - Planned components are architectural design artifacts, not implementation claims.
 
-## Level 3 completion checklist
+## Architecture documentation completion checklist
 
 - [x] Every L2 application container has an L3 decomposition.
 - [x] Each L3 document describes component responsibilities.
