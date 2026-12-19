@@ -30,7 +30,7 @@ actor "Platform Administrator" as admin
 rectangle "Process Analysis Coach\n(System)" as pac #DCEBFA {
   note bottom
     Guides analysts through a controlled process-analysis workflow;
-    manages process knowledge, quality gates and analysis outputs.\n  In the MVP, one analyst is the sole in-app user;\n  process owners and SMEs provide information offline.
+    manages process knowledge, quality gates and analysis outputs.\n    In the MVP, one analyst is the sole in-app user;\n    process owners and SMEs supply information offline.\n  In the MVP, one analyst is the sole in-app user;\n  process owners and SMEs provide information offline.
   end note
 }
 
