@@ -71,7 +71,7 @@ The project maintains two planning levels:
 The agent MUST:
 1. Read this file, `docs/ROADMAP.md`, the current active-phase plan if present, relevant architecture/domain documentation and ADRs, and linked GitHub Issues/PRs.
 2. Inspect repository evidence and reconcile the actual state against the overall roadmap. Do not infer completion from an old plan or an unmerged PR.
-3. Draft or update `docs/ACTIVE_PHASE.md` with: phase goal and status; scope and explicit exclusions; assumptions and constraints; deliverables; task breakdown; Issue/PR mapping and dependencies; acceptance and measurable exit criteria; validation/test strategy and expected evidence; risks, open decisions and required human approvals.
+3. Draft or update `docs/ACTIVE_PHASE.md` with: phase goal and status; scope and explicit exclusions; assumptions and constraints; deliverables; task breakdown; Issue/PR mapping and dependencies; acceptance and measurable exit criteria; validation/test strategy and expected evidence; risks, open decisions and required human approvals. For user-facing work, include a UX/UI applicability assessment, relevant user journeys, interaction/design artifacts, accessibility considerations and usability validation.
 4. Create missing GitHub Issues for substantial work before implementation, and outline a sequence of focused PRs.
 5. Present the detailed plan and any material decisions for human review. Do not begin phase implementation until the project owner approves the plan. Approval of the overall roadmap does not approve the detailed phase plan.
 
@@ -81,6 +81,7 @@ The agent MUST:
 - Keep `docs/ACTIVE_PHASE.md` current: task status, linked Issues/PRs, validation evidence, blockers, risks and deviations.
 - Re-check `docs/ROADMAP.md` whenever evidence suggests a change to scope, sequencing, dependencies, phase gates or assumptions.
 - Proactively propose roadmap corrections when the plan is stale or infeasible. Explain evidence, impact, alternatives and recommendation; obtain human approval for material changes and implement the approved change through a focused Issue/PR. Never silently change agreed scope or success criteria.
+- Include UX/UI review in user-facing PRs: verify that implemented flows match agreed user journeys and interaction designs, and that usability/accessibility implications are documented.
 - Stop and request a human decision for material architecture, security, data, cost or user-facing decisions not already covered by an accepted ADR or explicit project decision.
 
 ### At phase completion
