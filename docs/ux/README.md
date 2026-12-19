@@ -1,10 +1,10 @@
 # Product and UX Discovery — Phase 0 / W0.1
 
-- **Status:** Draft proposal for project-owner and representative-analyst review
+- **Status:** Project-owner-approved Phase 0 product/UX baseline; representative-user validation deferred to development and pilot
 - **Related work:** [Issue #15](https://github.com/b3slavko/ppaass/issues/15)
 - **Phase plan:** [Phase 0](../ACTIVE_PHASE.md)
 - **Wireframe:** [MVP analyst journey (standalone HTML)](wireframes/mvp-analyst-journey.html)
-- **Evidence status:** Desk-based hypothesis only; no representative analyst interviews or usability sessions have been conducted for this draft.
+- **Evidence status:** Desk-based hypothesis reviewed and accepted by the project owner. No representative analyst interviews, observed task walkthroughs or usability sessions have been conducted; this limitation is explicit and remains a validation item for development/pilot.
 
 ## 1. Purpose and evidence boundary
 
@@ -32,7 +32,11 @@ The project owner confirmed the following UX and scope decisions on 2026-12-19:
 - Each analysis has exactly one analyst. That analyst is the only in-product user, supplies all information and context, and makes all analysis decisions.
 - Multi-analyst collaboration and separate in-product reviewer/approver roles are outside MVP scope.
 
-These decisions define the current design baseline. The detailed persona, task assumptions and usability of the proposed interaction still require validation; this confirmation is not evidence of completed user research.
+These decisions define the current design baseline. The project owner approved retaining the four artifact views and the conversational workspace direction, and confirmed that further wireframe optimization is deferred until development, when ergonomics can be improved using feedback and ideas from actual users. This approval is not evidence of completed user research.
+
+### Project-owner disposition (2026-12-19)
+
+The project owner accepted this desk-based product/UX baseline as the Phase 0 direction and closed the current wireframe-design activity. The HTML wireframe is frozen as a conceptual reference; no further mockup iteration is planned in Phase 0. UX ergonomics and detailed interaction refinements will be revisited during development using feedback from intended users. This disposition accepts the research limitation for this phase; it does not convert persona or workflow hypotheses into empirically validated user needs.
 
 ## 3. Proposed primary persona
 
@@ -108,7 +112,9 @@ These are proposed product outputs, not implemented capabilities.
 
 ### Include in the MVP hypothesis
 
-- Exactly one analyst per analysis; that analyst is the sole in-product user, information provider and decision-maker.\n- One conversational analyst–agent workspace as the primary interaction surface.\n- Four dedicated artifact views: analysis setup/context, process structure, findings/evidence, and quality/next action.
+- Exactly one analyst per analysis; that analyst is the sole in-product user, information provider and decision-maker.
+- One conversational analyst–agent workspace as the primary interaction surface.
+- Four dedicated artifact views: analysis setup/context, process structure, findings/evidence, and quality/next action.
 - One project and one bounded process context per analysis.
 - Source references and provenance metadata for permissioned material.
 - Structured, editable process activities and roles; use a lightweight ordered representation initially.
@@ -172,22 +178,22 @@ The four existing screens are retained as artifact views, not sequential wizard 
 
 ## 10. Discovery and review plan
 
-Before treating the persona, pain points, single-analyst boundary or scenario as approved:
+The Phase 0 review is complete as a desk-based baseline and project-owner direction, with the following explicit limitation:
 
-1. Review this proposal with the project owner and at least one representative process analyst, if available.
-2. Walk through a recent, permissioned process-analysis task; record steps, artifacts, workarounds, decisions and exceptions without collecting unnecessary sensitive content.
-3. Ask the analyst to use the conversational work area and open artifact views using a realistic but sanitized example. Observe the analyst–agent conversation, question quality, evidence inspection, correction/rejection and next-action selection; check whether artifact views are discoverable without displacing the conversation.
-4. Record findings, changed assumptions and unresolved questions in this document or a linked decision record.
-5. Obtain explicit project-owner approval for persona, scenario, MVP boundary and wireframe baseline. Record the approver and date; keep the issue open until its acceptance criteria are evidenced.
+1. The project owner reviewed and approved the single-analyst boundary, conversational workspace, four artifact views and MVP direction on 2026-12-19.
+2. No representative analyst was available for an interview, observed task walkthrough or usability session during this workstream.
+3. The project owner accepted this limitation for Phase 0 and deferred validation to development/pilot.
+4. The persona, current-state pain points and detailed usability assumptions remain hypotheses until validated with intended users.
+5. During development, usability findings and resulting changes must be recorded in focused Issues/PRs; do not treat the current HTML wireframe as production behavior or a frontend commitment.
 
 ### Review record
 
 | Review | Status | Evidence / outcome |
 |---|---|---|
 | Desk-based concept draft | Complete | Existing project concept and domain baseline |
-| Project-owner review | Pending | To be recorded |
-| Representative analyst review | Pending | Participant and method to be recorded; if unavailable, record limitation and obtain explicit acceptance |
-| Wireframe walkthrough | Pending | Tasks, observations and resulting changes to be recorded |
+| Project-owner review | Complete | Project owner approved the interaction direction and accepted the desk-based baseline on 2026-12-19; see the disposition above and Issue #15. |
+| Representative analyst review | Deferred | No representative analyst interview or observed task walkthrough was conducted in Phase 0; project owner accepted this limitation and deferred validation to development/pilot. |
+| Wireframe walkthrough | Deferred | Mockup iteration is frozen for Phase 0; ergonomics will be revisited with actual user feedback during development. |
 
 ## 11. References
 
