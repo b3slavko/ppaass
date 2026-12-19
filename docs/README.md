@@ -7,6 +7,7 @@ This directory is the documentation home for Process Analysis Coach.
 ```text
 docs/
 ├── README.md
+├── ROADMAP.md
 ├── domain/
 │   └── README.md
 └── architecture/
@@ -36,7 +37,8 @@ This tree reflects the documentation files currently tracked in the repository. 
 
 ## Current baseline
 
+- The [Project Roadmap](ROADMAP.md) defines proposed delivery phases and exit criteria. It is a planning baseline, not a dated commitment or a statement of implemented functionality.
 - The [Domain Model and Application Contracts](domain/README.md) define the initial technology-neutral MVP domain baseline. They are design artifacts, not implemented behavior.
 - The [Architecture overview](architecture/README.md) describes the proposed target architecture and links to the embedded [C4 diagrams](architecture/c4/README.md) and five [proposed Architecture Decision Records](architecture/decisions/README.md).
 
-These documents describe a proposed target architecture and domain baseline, not an implemented or deployed system. The status of each architectural decision is authoritative in its ADR.
+These documents describe a proposed target architecture, domain baseline and delivery plan, not an implemented or deployed system. The status of each architectural decision is authoritative in its ADR.
