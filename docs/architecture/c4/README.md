@@ -30,6 +30,42 @@ actor "Platform Administrator" as admin
 rectangle "Process Analysis Coach\n(System)" as pac #DCEBFA {
   note bottom
     Guides analysts through a controlled process-analysis workflow;
+    manages process knowledge, quality gates and analysis outputs.
+    In the MVP, one analyst is the sole in-app user.
+    Process owners and SMEs supply information offline.
+  end note
+} C4 diagrams
+
+The diagrams below are the authoritative, version-controlled source. They are embedded in this Markdown file so that documentation remains in Markdown.
+
+The diagrams use **standard PlantUML syntax only**. They do not depend on C4-PlantUML or any remote `!include`, so browser extensions and renderers do not need network access to external diagram libraries. The notation is intentionally C4-inspired: boundaries, actors, containers, components, data stores and relationships are represented with native PlantUML elements.
+
+## Level 1 — System Context
+
+Shows Process Analysis Coach, its users and external systems. This view remains technology-agnostic.
+
+```plantuml
+@startuml ProcessAnalysisCoach_Context
+title Process Analysis Coach — C4 Level 1: System Context
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ArrowColor #52606D
+skinparam rectangle {
+  BackgroundColor #F7F9FC
+  BorderColor #52606D
+}
+skinparam actor {
+  BorderColor #52606D
+}
+
+actor "Process Analyst" as analyst
+actor "Platform Administrator" as admin
+
+rectangle "Process Analysis Coach\n(System)" as pac #DCEBFA {
+  note bottom
+    Guides analysts through a controlled process-analysis workflow;
     manages process knowledge, quality gates and analysis outputs.\n    In the MVP, one analyst is the sole in-app user;\n    process owners and SMEs supply information offline.\n  In the MVP, one analyst is the sole in-app user;\n  process owners and SMEs provide information offline.
   end note
 }
