@@ -21,6 +21,7 @@ At phase exit, the project should have:
 6. Confirmed initial deployment and operational constraints.
 7. Approved MVP and pilot evaluation measures, including a method for baselines and target setting.
 8. A reviewed handoff to Phase 1, with unresolved decisions assigned to an owner and a later decision point.
+9. A coherent C4 architecture baseline covering Level 3 component decomposition for every in-scope application container and Level 4 design documentation for every identified component, with explicit traceability and documented exclusions.
 
 This is a planning document, not evidence that these outcomes have been achieved.
 
@@ -58,6 +59,9 @@ Repository inspection after merging PR #23 found:
 - Low-fidelity, static UI wireframes delivered as standalone HTML files. The wireframes should cover the agreed critical analyst journey and key screens/states, be reviewable in a browser without a build tool, and make navigation between the main steps understandable. Use lightweight CSS (including responsive behavior where useful); do not introduce a frontend framework, production application code or backend dependencies. Small amounts of JavaScript are permitted only when essential to demonstrate a prototype interaction, and must not be mistaken for implemented product behavior.
 - MVP outcome, scope boundaries, non-goals and minimum usable outputs.
 - Review and disposition of the five existing ADRs.
+- Complete C4 Level 3 component documentation for every application container in the approved Level 2 view (Web Application, Backend API, Authorization and Project Policy, Agent Runtime, Quality Engine, AI Gateway, Document Service and Background Worker where retained; data stores are documented through their interfaces, responsibilities and data boundaries).
+- C4 Level 4 design documentation for every component identified at Level 3. Use implementation-neutral code-level views (for example, module/package/class and key sequence views) to show responsibilities, interfaces, important dependencies, data structures and control flow where meaningful. Avoid speculative class-by-class designs where implementation choices are not yet approved.
+- A component catalogue and traceability matrix linking Level 2 containers → Level 3 components → Level 4 design elements → relevant ADRs, domain concepts and planned implementation Issues.
 - Domain policy questions that affect Phase 1 or the MVP: process representation, process versioning, knowledge confirmation, evidence provenance/retention and quality-rule ownership.
 - Data classification assumptions, project isolation, access-control expectations, human approval and treatment of untrusted documents.
 - Hybrid deployment boundaries and initial operational constraints.
@@ -68,6 +72,7 @@ Repository inspection after merging PR #23 found:
 ### Explicitly out of scope
 
 - Application code, API endpoints, UI implementation or infrastructure provisioning.
+- Exhaustive source-code/API signatures, final class designs or implementation-specific Level 4 detail for technology choices that remain undecided; document options, constraints and open decisions instead.
 - High-fidelity visual design, detailed design system, frontend framework selection, production UI implementation or production-grade interactive prototypes. These are Phase 3 activities. Phase 0 HTML wireframes are deliberately low-fidelity discovery/validation artifacts, not production UI.
 - PostgreSQL schema, migrations or pgvector implementation (Issue #5).
 - Workflow state machine implementation (Issue #6).
@@ -89,6 +94,7 @@ Repository inspection after merging PR #23 found:
 7. UX discovery should use representative users and permissioned material. Do not collect unnecessary personal, confidential or sensitive process data.
 8. Phase 0 defines user needs and interaction principles, not a final visual language or frontend technology. HTML wireframes are disposable/iterable design artifacts and do not select or constrain the eventual frontend stack.
 9. Work proceeds through the existing Issues and focused PRs. No implementation phase begins before this plan is approved.
+10. C4 Level 3/4 documentation describes the proposed target architecture, not implemented software. Its depth must be sufficient to guide Phase 1–3 without prematurely freezing details that belong to implementation.
 
 ## 5. Work breakdown and execution sequence
 
@@ -97,7 +103,7 @@ All work items below are **Not started** pending approval of this plan.
 | ID | Workstream | Issue | Planned output | Depends on |
 |---|---|---|---|---|
 | W0.1 | Persona, scenario, analyst journey, HTML wireframes and MVP boundaries | [#15](https://github.com/b3slavko/ppaass/issues/15) | Approved persona, stakeholder roles, current-state tasks/pain points, core journey, low-fidelity standalone HTML wireframes for the critical journey, UX principles, usability requirements, outputs, scope and non-goals | Representative analyst/stakeholder availability |
-| W0.2 | Architecture decision review | [#16](https://github.com/b3slavko/ppaass/issues/16) | ADR dispositions, rationale, approval records and any successor ADRs | W0.1 and policy inputs |
+| W0.2 | Architecture decisions and complete C4 L3/L4 documentation | [#16](https://github.com/b3slavko/ppaass/issues/16) | ADR dispositions; Level 3 component views for every in-scope application container; Level 4 design views/descriptions for every identified component; component catalogue and traceability matrix; rationale and approval records | W0.1 and policy inputs |
 | W0.3 | Data, evidence and operational constraints | [#17](https://github.com/b3slavko/ppaass/issues/17) | Data/trust boundaries, evidence policy, human controls, hybrid constraints and specialist review needs; include UX implications of evidence visibility and approval controls | W0.1; relevant stakeholders |
 | W0.4 | MVP and pilot success measures | [#18](https://github.com/b3slavko/ppaass/issues/18) | Metric definitions, collection/baseline method, task/usability measures, pilot evaluation and go/no-go evidence | W0.1; W0.3 |
 | W0.5 | Exit review and Phase 1 handoff | [#14](https://github.com/b3slavko/ppaass/issues/14) | Evidence-based exit assessment, updated roadmap if approved, Phase 1 planning inputs | W0.1–W0.4 |
@@ -105,7 +111,7 @@ All work items below are **Not started** pending approval of this plan.
 ### Proposed PR sequence
 
 1. **PR A — Product and UX discovery baseline:** document the persona, stakeholder roles, current analyst tasks/pain points, representative journey, expected outputs, human decision points, UX principles, usability/accessibility needs, MVP scope and non-goals; add low-fidelity standalone HTML wireframes for the critical analyst journey (proposed location: `docs/ux/wireframes/`). Link to Issue #15. The HTML files should include concise usage/context notes, screen/state coverage and links between relevant screens; keep them easy to open locally in a browser without a build step.
-2. **PR B — Architecture decisions:** update ADRs and the ADR index only to reflect decisions explicitly approved by the project owner/stakeholders; add successor ADRs where changing accepted history would otherwise be inappropriate. Link to Issue #16.
+2. **PR B — Architecture and C4 decomposition:** first validate Level 2 container boundaries; add a Level 3 component view for every in-scope application container and Level 4 design documentation for every component identified in those views. Add a component catalogue and traceability matrix. Update ADRs/index only to reflect decisions explicitly approved by the project owner/stakeholders; add successor ADRs where needed. Keep unresolved technology choices explicitly open. Link to Issue #16.
 3. **PR C — Constraints and governance:** document data classification, evidence handling, retention, access/human-approval expectations, untrusted-input controls, hybrid operating constraints and their implications for analyst-facing evidence and approval interactions. Link to Issue #17.
 4. **PR D — Evaluation baseline:** add MVP/pilot measurement definitions and the evaluation protocol, including task completion, comprehension, evidence use and trust/approval clarity where measurable. Link to Issue #18.
 5. **PR E — Phase closure:** consolidate evidence, mark the Phase 0 exit gate, archive this plan under `docs/phase-plans/`, prepare a Phase 1 plan and update the roadmap only where approved decisions require it. Link to Issue #14.
@@ -140,6 +146,9 @@ A decision can be marked **Deferred** only when its impact on Phase 1 is bounded
 - UX principles and initial usability requirements, including evidence visibility, uncertainty communication, correction/rejection and human approval.
 - Low-fidelity HTML UI wireframes for the agreed critical analyst journey, including the key screens/states and navigable links between them; the files are design artifacts, not production implementation.
 - Updated ADRs and ADR index with explicit status and approval evidence; or a decision log explaining why an ADR remains Proposed/Deferred.
+- Complete C4 Level 3 component decomposition for every application container in the approved Level 2 scope, including responsibilities, interfaces, dependencies and external interactions.
+- Level 4 design documentation for every Level 3 component, covering its logical structure, key types/modules, contracts, important data and control flows where useful; mark implementation-dependent details as provisional.
+- A component catalogue and traceability matrix connecting L2 containers, L3 components, L4 elements, ADRs, domain concepts and implementation Issues.
 - Data, evidence, privacy/security and human-approval constraints document.
 - Hybrid deployment and operational constraints summary.
 - MVP/pilot measurement specification and evaluation protocol, including relevant UX measures.
@@ -157,6 +166,9 @@ Phase 0 is complete only when all criteria below are evidenced:
 - [ ] **HTML wireframes reviewed:** standalone HTML files cover the agreed critical journey and its key screens/states, can be opened in a browser without a build step, provide understandable navigation between screens, and have been reviewed with the project owner and, where available, representative analysts. Findings and resulting changes are recorded. The wireframes are explicitly labeled as low-fidelity concepts, not implemented product behavior.
 - [ ] **Trust and control needs explicit:** the requirements explain how users distinguish suggestions from confirmed facts, inspect evidence, correct/reject suggestions and identify required approval actions.
 - [ ] **Accessibility needs considered:** relevant accessibility needs and initial usability/accessibility acceptance considerations are documented; no unsupported conformance claim is made.
+- [ ] **C4 Level 3 coverage complete:** every in-scope application container in the approved Level 2 view has a component decomposition, or an explicit rationale for being treated as a simple container with no meaningful internal components. Responsibilities, interfaces, dependencies and trust/data boundaries are clear.
+- [ ] **C4 Level 4 coverage complete:** every component identified at Level 3 has corresponding Level 4 design documentation, or an explicit rationale why a code-level view is not meaningful at this stage. The documentation identifies key modules/types, contracts, data/control flows and unresolved implementation choices without pretending they are implemented.
+- [ ] **Architecture traceability complete:** a catalogue/matrix maps all L2 containers to L3 components and L4 elements and links them to relevant ADRs, domain concepts and implementation Issues; no component is silently omitted.
 - [ ] **ADR disposition complete:** ADR-0001 through ADR-0005 each have an explicit status and rationale; approvals are recorded and the index is consistent.
 - [ ] **Domain policies bounded:** process notation/versioning, knowledge confirmation, evidence policy and quality-rule ownership are decided or explicitly deferred with owner, impact and revisit trigger.
 - [ ] **Data/security constraints documented:** data categories, project access boundaries, untrusted-document treatment, model data minimization and human-approval requirements are documented; specialist review needs are assigned.
@@ -171,6 +183,9 @@ Evidence must come from merged PRs, approved decision records and documented sta
 ## 9. Validation and evidence strategy
 
 - Review every deliverable for consistency with `AGENTS.md`, `docs/ROADMAP.md`, the domain baseline, C4 views and ADRs.
+- Validate C4 coverage systematically: enumerate Level 2 containers, verify one Level 3 decomposition per applicable container, enumerate all Level 3 components, and verify Level 4 documentation or a recorded exclusion for each.
+- Check consistency of component names, responsibilities, interfaces and dependencies across L2/L3/L4; check links from the component catalogue to diagrams, ADRs, domain concepts and Issues.
+- Keep Level 4 at logical/code-structure design level. Do not invent concrete class signatures or technology choices that depend on ADRs still awaiting approval.
 - Check all relative Markdown links and Issue/PR references.
 - Verify ADR status consistency between each ADR and the index.
 - For product/UX decisions, retain evidence of the analyst input or review method, assumptions, findings and approval. Do not represent an unvalidated hypothesis as a user requirement.
@@ -193,6 +208,7 @@ Evidence must come from merged PRs, approved decision records and documented sta
 | Evidence and approval controls are hard to understand | Analysts may over-trust suggestions or miss required decisions | Make evidence visibility, uncertainty and approval actions explicit UX requirements; validate during pilot |
 | Accessibility needs are discovered too late | Costly interaction rework and exclusion | Capture known needs during discovery; validate critical journeys in later design and pilot phases |
 | HTML wireframes are mistaken for implemented UI or become an accidental technology commitment | Stakeholders may assume functionality or frontend choices that are not approved | Label wireframes as conceptual; keep them static/low-fidelity and technology-neutral; explicitly defer production UI and framework decisions to Phase 3 |
+| C4 L3/L4 documentation becomes speculative or inconsistent | Prematurely frozen design, gaps between containers/components, or expensive implementation rework | Derive decomposition from approved L2 boundaries and domain/ADR evidence; maintain a coverage matrix; label assumptions and unresolved choices; review all levels together |
 | Arbitrary success thresholds | Misleading pilot outcome | Define measures first; establish baseline before committing numerical thresholds |
 | Unclear human authority | Model suggestions may be treated as approved facts/actions | Specify approval roles and keep model output non-authoritative |
 | Missing specialist reviewers | False confidence in security/legal decisions | Record specialist review as a prerequisite; do not claim certification |
@@ -218,6 +234,7 @@ Where legal, privacy, security, procurement, accessibility or enterprise IT expe
 |---|---|---|
 | 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. Awaiting project-owner approval. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
 | 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria. No wireframes have been created yet; this is a plan update only. | `docs/ACTIVE_PHASE.md`; Issue #15 |
+| 2026-12-19 | Expanded Phase 0 architecture work to require complete C4 Level 3 decomposition for all in-scope application containers and Level 4 design documentation for every identified component, with a coverage/traceability matrix. No diagrams or component specifications have been created by this plan update. | `docs/ACTIVE_PHASE.md`; Issue #16 |
 
 Update this log and the workstream status table during each substantial Phase 0 session. Do not mark work complete until its evidence is linked.
 
