@@ -29,6 +29,12 @@ No component is automatically a REST endpoint, microservice, deployment unit, da
 7. Record unresolved policy/technology choices as open questions with owner and decision point; do not silently guess.
 8. Do not start implementation Issues #5–#10 as part of this plan.
 
+### 2.1 B0 — shared vocabulary baseline
+
+B0 is delivered as a shared cross-cutting reference in [Shared Contract Vocabulary and Cross-cutting Semantics](shared-vocabulary.md), tracked by [Issue #31](https://github.com/b3slavko/ppaass/issues/31). It standardizes actor/authority and project/resource scope, identifiers and version kinds, provenance, domain terms, operation metadata, idempotency/concurrency, result/failure categories, event semantics and security handling. B1–B9 MUST reuse it; amendments discovered by later batches must be reviewed and propagated rather than creating competing definitions.
+
+B0 is a prerequisite for B1. The first component-contract batch is tracked separately in [Issue #32](https://github.com/b3slavko/ppaass/issues/32) and covers AUTH-01..05 and API-01..06. Later batches remain subject to the dependency order below and separate Issues/PRs.
+
 ## 3. Contract coverage register
 
 The following register is the execution checklist. Every canonical component ID appears exactly once. Depth is the initial planning recommendation and may be changed only with a documented rationale during contract definition.
