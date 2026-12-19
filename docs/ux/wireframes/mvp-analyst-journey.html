@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Process Analysis Coach — MVP analyst journey wireframe</title>
+<title>Process Analysis Coach — analyst and agent workspace wireframe</title>
 <style>
 :root{color-scheme:light;--ink:#20242a;--muted:#626b75;--line:#d9dee4;--paper:#f4f6f8;--panel:#fff;--accent:#f36f21;--accent-soft:#fff1e8;--blue:#245a82;--blue-soft:#eaf3f9;--green:#256b4b;--green-soft:#e9f5ee;--amber:#815a12;--amber-soft:#fff6df;--red:#9c3d35;--red-soft:#fff0ee;--radius:12px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -14,6 +14,23 @@ h1{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.15;margin:.45rem 0}.subtitle
 main{max-width:1180px;margin:24px auto;padding:0 20px 56px}
 .notice{border:1px solid #e8c39e;background:var(--accent-soft);border-radius:var(--radius);padding:13px 16px;margin-bottom:20px;color:#653d22}
 .layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
+.workspace{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,3vw,26px);margin-bottom:20px;box-shadow:0 2px 8px #17202a0a}
+.workspacegrid{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px}
+.chat{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fbfcfd}
+.chathead{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;background:white}
+.messages{padding:15px;display:grid;gap:13px}
+.message{max-width:88%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:white}
+.message.agent{border-left:4px solid var(--blue)}.message.analyst{justify-self:end;background:var(--accent-soft);border-color:#f1d0bc}
+.message small{display:block;color:var(--muted);font-size:.76rem;font-weight:700;margin-bottom:4px}
+.message p{margin:0;color:var(--ink)}.message ul{margin:7px 0 0;padding-left:18px}
+.decision{background:var(--blue-soft);border:1px solid #c8dce9;border-radius:8px;padding:10px 12px;margin-top:9px;font-size:.9rem}
+.composer{padding:13px;border-top:1px solid var(--line);background:white}
+.composerbox{border:1px solid #aeb8c2;border-radius:9px;padding:12px;color:var(--muted);min-height:64px;background:#fff}
+.composerfoot{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:9px}
+.context{border:1px solid var(--line);border-radius:10px;padding:14px;background:white}
+.context h3{margin:0 0 9px;font-size:1rem}.contextitem{padding:9px 0;border-bottom:1px solid var(--line);font-size:.88rem}.contextitem:last-child{border:0}.contextitem small{display:block;color:var(--muted)}
+.artifactlabel{margin:25px 0 12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.artifactlabel h2{margin:0}.artifactlabel p{margin:3px 0 0;color:var(--muted);font-size:.9rem}
 nav{position:sticky;top:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 nav strong{display:block;margin-bottom:10px}nav a{display:block;padding:9px 10px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:.94rem}nav a:hover{background:var(--blue-soft)}
 .step{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,3vw,28px);margin-bottom:20px;scroll-margin-top:16px;box-shadow:0 2px 8px #17202a0a}
@@ -39,26 +56,58 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
 <header>
   <div class="eyebrow">Concept wireframe · Phase 0 · W0.1</div>
   <h1>Process Analysis Coach</h1>
-  <p class="subtitle">A proposed analyst journey: from permissioned source material to structured process findings, explainable quality feedback and a human-chosen next action.</p>
+  <p class="subtitle">A single analyst works with an agent in a conversational workspace. Structured analysis artifacts remain one click away.</p>
 </header>
 <main>
-  <div class="notice"><strong>Concept only — not implemented software.</strong> Static, low-fidelity HTML for product discussion. Sample process, evidence and results are illustrative; no real source files, AI extraction, authorization or quality evaluation are connected.</div>
+  <div class="notice"><strong>Concept only — not implemented software.</strong> Static, low-fidelity HTML for product discussion. One analysis has one analyst, who supplies all information and decisions. The agent interaction, sample process, evidence and results are illustrative; no real AI, persistence, authorization or quality evaluation is connected.</div>
   <div class="layout">
-    <nav aria-label="Wireframe screens">
-      <strong>Journey navigation</strong>
-      <a href="#setup">01 · Analysis setup</a>
+    <nav aria-label="Workspace and artifact views">
+      <strong>Analysis workspace</strong>
+      <a href="#workspace">Conversation with agent</a>
+      <hr>
+      <strong>Analysis artifacts</strong>
+      <a href="#setup">01 · Analysis context</a>
       <a href="#structure">02 · Process structure</a>
-      <a href="#findings">03 · Findings review</a>
+      <a href="#findings">03 · Findings & evidence</a>
       <a href="#quality">04 · Quality & next action</a>
     </nav>
     <div>
+      <section class="workspace" id="workspace" aria-labelledby="workspace-title">
+        <div class="stephead"><div><div class="kicker">Primary work area · default screen</div><h2 id="workspace-title">Work with your analysis agent</h2><p>One analyst, one analysis. The agent helps structure and challenge the work; you provide the context and make every decision.</p></div><span class="pill blue">Conversation active</span></div>
+        <div class="workspacegrid">
+          <div class="chat" aria-label="Illustrative analyst and agent conversation">
+            <div class="chathead"><strong>Customer onboarding · Analysis conversation</strong><span class="pill amber">Needs input</span></div>
+            <div class="messages">
+              <article class="message analyst"><small>YOU · ANALYST</small><p>I want to understand handoff gaps and missing controls between receiving a customer request and activating the service. I have a procedure and notes from an interview.</p></article>
+              <article class="message agent"><small>PROCESS ANALYSIS COACH · AGENT</small><p>I'll help build the process incrementally. I'll keep source-backed information separate from assumptions and ask you when something material is unclear.</p><div class="decision"><strong>First, let's establish the boundary.</strong><br>Does the analysis start when any customer request is received, or only after the request is formally registered?</div></article>
+              <article class="message analyst"><small>YOU · ANALYST</small><p>Start when the request is received, including requests that arrive by email.</p></article>
+              <article class="message agent"><small>PROCESS ANALYSIS COACH · AGENT</small><p>Understood. From the material registered so far, I can propose three candidate activities. The second has no clearly identified responsible role.</p><ul><li>Receive customer request — source-backed</li><li>Validate request information — role not identified</li><li>Approve onboarding — appears in interview notes, not in the procedure</li></ul><div class="decision"><strong>Decision needed:</strong> Should I keep “Approve onboarding” as a disputed candidate, or do you have additional information that resolves the conflict?</div></article>
+            </div>
+            <div class="composer">
+              <div class="composerbox" aria-label="Illustrative message composer">Write a response, add context, correct the process, or ask the agent to inspect an artifact…</div>
+              <div class="composerfoot"><span class="hint">Attach source · Mention an activity · Ask a question</span><span class="pill">Send ↗</span></div>
+            </div>
+          </div>
+          <aside class="context" aria-label="Analysis context">
+            <h3>Analysis at a glance</h3>
+            <div class="contextitem"><strong>Process scope</strong><small>Request received → service activation</small></div>
+            <div class="contextitem"><strong>Sources</strong><small>2 references · access/version verification pending</small></div>
+            <div class="contextitem"><strong>Open questions</strong><small>2 questions need analyst input</small></div>
+            <div class="contextitem"><strong>Quality status</strong><small><span class="pill amber">Attention required</span></small></div>
+            <div class="contextitem"><strong>Next action</strong><small>Resolve validation responsibility</small></div>
+            <div class="contextitem"><strong>Decision authority</strong><small>You — sole analyst for this analysis</small></div>
+          </aside>
+        </div>
+        <div class="actionrow"><a class="action" href="#structure">Open process structure</a><a class="action secondary" href="#findings">Inspect findings</a><a class="action secondary" href="#quality">View quality results</a></div>
+      </section>
+      <div class="artifactlabel"><div><div class="kicker">Persistent structured outputs</div><h2>Analysis artifacts</h2><p>Four inspectable views support the conversation; they are not a four-step wizard.</p></div><span class="pill">4 views</span></div>
       <section class="step" id="setup" aria-labelledby="setup-title">
-        <div class="stephead"><div><div class="kicker">Screen 01 / 04</div><h2 id="setup-title">Set up an analysis</h2><p>Define a bounded process and identify the material that may be used.</p></div><span class="pill orange">Draft context</span></div>
+        <div class="stephead"><div><div class="kicker">Artifact view 01 / 04</div><h2 id="setup-title">Analysis context</h2><p>Inspect the agreed process boundary, objective and source references. Update context through the agent conversation.</p></div><span class="pill orange">Draft context</span></div>
         <div class="grid2">
           <div class="field"><label>PROJECT</label><div class="value">Customer operations improvement</div><div class="hint">Project access must be checked before content is opened.</div></div>
           <div class="field"><label>PROCESS</label><div class="value">Customer onboarding</div><div class="hint">Scope: from request received to service activation.</div></div>
           <div class="field"><label>ANALYSIS OBJECTIVE</label><div class="value">Identify handoff gaps and missing controls</div></div>
-          <div class="field"><label>PROCESS OWNER / REVIEWER</label><div class="value">Not assigned</div><div class="hint">Authority to confirm facts must be explicit.</div></div>
+          <div class="field"><label>ANALYST</label><div class="value">Single analyst for this analysis</div><div class="hint">All information and decisions are supplied by this analyst.</div></div>
         </div>
         <h3>Source material</h3>
         <div class="source"><span class="file" aria-hidden="true">▤</span><div><strong>Onboarding procedure.docx</strong><small>Reference only · version/date to verify · access pending</small></div><span class="pill amber">Unverified</span></div>
@@ -68,7 +117,7 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
       </section>
 
       <section class="step" id="structure" aria-labelledby="structure-title">
-        <div class="stephead"><div><div class="kicker">Screen 02 / 04</div><h2 id="structure-title">Review process structure</h2><p>Candidate activities are editable; unknowns remain visible rather than being silently filled.</p></div><span class="pill blue">Candidate structure</span></div>
+        <div class="stephead"><div><div class="kicker">Artifact view 02 / 04</div><h2 id="structure-title">Review process structure</h2><p>Candidate activities are editable; unknowns remain visible rather than being silently filled.</p></div><span class="pill blue">Candidate structure</span></div>
         <div class="steps">
           <article class="activity"><span class="pill green">Analyst reviewed</span><b>1. Receive request</b><small>Role: Customer service</small><small>Input: Customer request</small></article>
           <article class="activity"><span class="pill amber">Needs confirmation</span><b>2. Validate information</b><small>Role: <strong>Unknown</strong></small><small>Output: Validated request</small></article>
@@ -79,7 +128,7 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
       </section>
 
       <section class="step" id="findings" aria-labelledby="findings-title">
-        <div class="stephead"><div><div class="kicker">Screen 03 / 04</div><h2 id="findings-title">Inspect findings and evidence</h2><p>Each candidate explains what is unclear and where the supporting material comes from.</p></div><span class="pill amber">2 items need review</span></div>
+        <div class="stephead"><div><div class="kicker">Artifact view 03 / 04</div><h2 id="findings-title">Inspect findings and evidence</h2><p>Each candidate explains what is unclear and where the supporting material comes from.</p></div><span class="pill amber">2 items need review</span></div>
         <article class="finding">
           <span class="pill amber">Suggested · medium confidence</span>
           <h3>F-01 · Validation responsibility is unclear</h3>
@@ -99,18 +148,18 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
       </section>
 
       <section class="step" id="quality" aria-labelledby="quality-title">
-        <div class="stephead"><div><div class="kicker">Screen 04 / 04</div><h2 id="quality-title">Quality assessment and next action</h2><p>Rule-based results are separate from AI-generated candidates and remain tied to a versioned rule set.</p></div><span class="pill amber">Attention required</span></div>
+        <div class="stephead"><div><div class="kicker">Artifact view 04 / 04</div><h2 id="quality-title">Quality assessment and next action</h2><p>Rule-based results are separate from AI-generated candidates and remain tied to a versioned rule set.</p></div><span class="pill amber">Attention required</span></div>
         <div class="quality">
           <div class="metric"><span class="pill green">Satisfied</span><b>3</b><small>Illustrative checks</small></div>
           <div class="metric"><span class="pill amber">Incomplete</span><b>2</b><small>Missing role / approval evidence</small></div>
           <div class="metric"><span class="pill red">Not assessed</span><b>1</b><small>Insufficient source material</small></div>
         </div>
         <p class="hint">Assessment: Process draft v0.1 · Quality ruleset Q-BASE v0.1 · illustrative values only. A model response cannot change these deterministic results.</p>
-        <div class="next"><span class="pill blue">Suggested next best action</span><h3>Confirm who owns request validation</h3><p>Ask the process owner or relevant SME to identify the accountable role and provide the governing source or decision record. This addresses an incomplete quality check and clarifies F-01.</p><div class="actionrow"><a class="action" href="#setup">Prepare clarification request</a><a class="action secondary" href="#findings">Review evidence again</a></div></div>
-        <div class="review"><strong>Human decision</strong><p>The analyst chooses whether to request clarification, record an explicit assumption, revise the process draft or stop the analysis. No approval or external action is executed automatically.</p><span class="pill amber">Awaiting analyst decision</span></div>
+        <div class="next"><span class="pill blue">Suggested next best action</span><h3>Confirm who owns request validation</h3><p>Ask the analyst to provide the source or context that identifies the accountable role, or explicitly leave the role unknown. This addresses an incomplete quality check and clarifies F-01.</p><div class="actionrow"><a class="action" href="#setup">Prepare clarification request</a><a class="action secondary" href="#findings">Review evidence again</a></div></div>
+        <div class="review"><strong>Human decision</strong><p>The sole analyst chooses whether to provide more context, record an explicit assumption, revise the process draft or stop the analysis. The agent never makes a decision on the analyst's behalf.</p><span class="pill amber">Awaiting analyst decision</span></div>
         <div class="actionrow"><a class="action secondary" href="#setup">← Return to analysis</a><a class="action link" href="#structure">Review process structure</a></div>
       </section>
-      <footer>W0.1 discussion artifact · sample data only · keyboard navigation via screen links · responsive layout · no JavaScript or external dependencies.</footer>
+      <footer>W0.1 discussion artifact · one analyst per analysis · sample data only · keyboard navigation via screen links · responsive layout · no JavaScript or external dependencies.</footer>
     </div>
   </div>
 </main>
