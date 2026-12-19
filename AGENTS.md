@@ -17,9 +17,10 @@ This file defines the working rules for AI agents and human contributors in this
 
 - Work against a GitHub Issue when the task is substantial, requires a decision, or spans multiple changes. If no suitable Issue exists, create one before implementation.
 - Keep each change focused on one objective. Do not mix unrelated refactoring, documentation, and feature work.
+- **Architecture-decision exception:** evaluating options, requesting and recording human approval, and creating or updating an Architecture Decision Record (ADR) and its index do not require a GitHub Issue or Pull Request. Make these decision-record changes directly on the current working branch (or directly on `main` when no task branch is active), with a concise commit message. This exception does not waive the human-approval requirement for material decisions. Implementation work resulting from an architectural decision, and other substantial follow-up work, still follows the normal Issue/PR workflow.
 - **Planning-document exception:** routine creation, correction, and maintenance of `docs/ROADMAP.md`, `docs/ACTIVE_PHASE.md`, and archived phase plans under `docs/phase-plans/` do not require a separate GitHub Issue or Pull Request. The agent may update these planning files directly on the current working branch, or directly on `main` when the change is plan-only and no task branch is active. This exception applies only to the planning records themselves; implementation work, product changes, and consequential decisions still follow the normal Issue/PR and human-approval rules. Keep plan changes traceable with a concise commit message and preserve the distinction between proposed, approved, and completed work.
-- Make changes on a dedicated branch; do not commit directly to `main`.
-- Submit changes through a Pull Request (PR) targeting `main`.
+- Make changes on a dedicated branch; do not commit directly to `main`, except where an explicit exception above permits it.
+- Submit changes through a Pull Request (PR) targeting `main`, except where an explicit exception above waives the PR requirement.
 - A PR description must state the purpose, scope, relevant Issue (using `Closes #N` where appropriate), and validation performed.
 - Do not merge a PR unless explicitly authorized by the repository owner or an applicable project workflow.
 
