@@ -232,9 +232,9 @@ Where legal, privacy, security, procurement, accessibility or enterprise IT expe
 
 | Date | Update | Evidence |
 |---|---|---|
-| 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. Awaiting project-owner approval. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
+| 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
 | 2026-12-19 | Project owner approved the Phase 0 plan; Phase 0 execution is authorized. This approval does not approve individual ADRs or authorize Phase 1 implementation. | Project-owner approval in project conversation |
-| 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria. No wireframes have been created yet; this is a plan update only. | `docs/ACTIVE_PHASE.md`; Issue #15 |
+| 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria; implementation was pending at the time of this planning update. | `docs/ACTIVE_PHASE.md`; Issue #15 |
 | 2026-12-19 | Expanded Phase 0 architecture work to require complete C4 Level 3 decomposition for all in-scope application containers and Level 4 design documentation for every identified component, with a coverage/traceability matrix. No diagrams or component specifications have been created by this plan update. | `docs/ACTIVE_PHASE.md`; Issue #16 |\n| 2026-12-19 | Started W0.1 with a clearly labeled desk-based persona/scenario/MVP hypothesis and a static, navigable HTML wireframe. No analyst interviews, usability sessions or product decisions are claimed; stakeholder validation remains pending. | [PR #24](https://github.com/b3slavko/ppaass/pull/24); [UX discovery draft](ux/README.md); [HTML wireframe](ux/wireframes/mvp-analyst-journey.html); Issue #15 |
 
 Update this log and the workstream status table during each substantial Phase 0 session. Do not mark work complete until its evidence is linked.
