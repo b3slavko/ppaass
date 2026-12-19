@@ -162,7 +162,7 @@ Batches are ordered to resolve shared semantics and boundary dependencies before
 | B0 | Shared contract vocabulary, domain types, envelope/error semantics and cross-cutting policy | Canonical shared types, naming/version rules, contract record skeleton | Existing domain baseline; ADR-0001..0005 |
 | B1 | Identity, authorization and API boundary: AUTH-01..05; API-01..06 | Authenticated context, policy/resource-scope contracts, API transport and application facade | B0; Issue #17 policy inputs where relevant |
 | B2 | Web/API consumer boundary: WEB-07; then WEB-01..06 | Client/server contract, UI view-model/interaction records and provenance/status display semantics | B0–B1 |
-| B3 | Cross-module runtime orchestration: AGT-01, AGT-07..10, AGT-12; QLT-01, QLT-02, QLT-04, QLT-07 | Agent↔Quality, Agent↔AI, Agent↔Memory and Agent↔Authorization contract set | B0–B1 |
+| B3 | Cross-module runtime orchestration: AGT-01, AGT-07..10, AGT-12; QLT-01, QLT-02, QLT-04, QLT-07 | Agent↔Quality, Agent↔AI, Agent↔Memory and Agent↔Authorization contract set | B0–B2 |
 | B4 | AI Gateway internals and provider boundary: AI-01..06 | Task config/capability/invocation/result contracts and provider/secret/telemetry boundary | B0; B3 consumer needs |
 | B5 | Quality Engine internals: QLT-03, QLT-05, QLT-06 | Finding schema normalization, versioned deterministic rule input/output and registry contracts | B0, B3 |
 | B6 | Document Service: DOC-01..07 | Identity/version/storage-port/adapter/sync/ingestion contracts | B0–B1; ADR-0004; evidence policy input |
