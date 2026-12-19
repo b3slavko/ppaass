@@ -32,8 +32,8 @@ Repository inspection after merging PR #23 found:
 - `main` contains the overall roadmap, agent guidance, domain baseline, C4 architecture views and five ADRs.
 - PR #23 is merged. UX/UI activities are now part of the roadmap, and `AGENTS.md` requires UX/UI assessment in active-phase plans for user-facing work.
 - The repository contains documentation baselines only; no application implementation artifacts were found in the reviewed project structure. Treat planned capabilities as not implemented.
-- ADR-0001 through ADR-0005 are all **Proposed**. None is approved by virtue of appearing in the architecture overview.
-- Issues #14–#18 remain open and define the Phase 0 workstreams. Issues #5–#10 remain the implementation backlog and must not be treated as completed.
+- ADR-0001 through ADR-0005 are all **Accepted** by the project owner; their decision records and the ADR index are aligned.
+- Issue #14 is the Phase 0 exit tracker; #17 and #18 remain open Phase 0 work items. Issue #16 (ADR disposition) is complete. Issue #26 tracks the remaining C4 Level 4 documentation and traceability. Issues #5–#10 remain the implementation backlog and must not be treated as completed.
 - The former Phase 0 plan was present only on the branch associated with closed, unmerged PR #19. This document supersedes that draft on `main`, incorporating the merged UX/UI planning requirements.
 
 ### Existing inputs
@@ -42,9 +42,9 @@ Repository inspection after merging PR #23 found:
 |---|---|---|
 | `docs/domain/README.md` | Initial domain baseline | Validate vocabulary, invariants and open modeling questions |
 | `docs/architecture/README.md` and C4 views | Proposed target architecture | Validate boundaries and deployment assumptions |
-| ADR-0001…ADR-0005 | Proposed | Review and explicitly disposition |
+| ADR-0001…ADR-0005 | Accepted | Preserve accepted decisions; update only through explicit successor decisions |
 | Issues #5…#10 | Open implementation backlog | Check readiness and dependencies; do not start implementation |
-| Issues #14…#18 | Open Phase 0 work items | Track decisions and deliverables |
+| Issues #14, #17, #18, #26 | Open Phase 0 tracking/work items | Track exit, constraints, evaluation, and remaining C4 L4/traceability deliverables |
 | `docs/ROADMAP.md` | Planning baseline, including UX/UI work | Phase outcomes and exit gate |
 | `AGENTS.md` | Current agent operating rules | Planning, human approval and UX/UI review requirements |
 
@@ -86,10 +86,10 @@ Repository inspection after merging PR #23 found:
 ## 4. Assumptions and constraints
 
 1. Initial context remains **hybrid**, **small scale**, with **quality as the primary priority**. Phase 0 must translate this direction into concrete data-location, access and operating constraints rather than silently treating it as a complete deployment design.
-2. The modular-monolith direction is a proposal, not an accepted decision, until ADR-0001 is explicitly dispositioned.
-3. Human analysts/process owners retain authority over business facts, process decisions and high-impact actions. The precise approval matrix must be agreed; the model must not infer authority.
+2. The modular-monolith direction is accepted under ADR-0001, including enforced module boundaries and evidence-based service extraction.
+3. In the MVP, exactly one analyst is the sole in-app user and decision-maker for each analysis. Process owners and SMEs are offline information sources; they are not in-app reviewers or approvers. The analyst remains subject to organizational authority outside the application.
 4. LLM output is untrusted candidate material. It cannot itself confirm facts, authorize access, execute privileged actions or override deterministic Quality Gates.
-5. PostgreSQL is the proposed transactional source of truth; pgvector is optional and should be justified by an approved retrieval use case.
+5. PostgreSQL is the accepted transactional source of truth; pgvector remains optional and requires a concrete retrieval use case (ADR-0004).
 6. No provider, hosting service, legal regime, data-retention duration, numerical target or budget is assumed without evidence and approval.
 7. UX discovery should use representative users and permissioned material. Do not collect unnecessary personal, confidential or sensitive process data.
 8. Phase 0 defines user needs and interaction principles, not a final visual language or frontend technology. HTML wireframes are disposable/iterable design artifacts and do not select or constrain the eventual frontend stack.
@@ -98,12 +98,12 @@ Repository inspection after merging PR #23 found:
 
 ## 5. Work breakdown and execution sequence
 
-W0.1 is **Complete for the Phase 0 baseline**: the project owner approved the single-analyst conversational workspace, four artifact views and MVP direction; the desk-based research limitation was explicitly accepted, with representative-user validation and ergonomic refinement deferred to development/pilot. W0.2–W0.5 remain **Not started**.
+W0.1 is **Complete for the Phase 0 baseline**: the project owner approved the single-analyst conversational workspace, four artifact views and MVP direction; the desk-based research limitation was explicitly accepted, with representative-user validation and ergonomic refinement deferred to development/pilot. W0.2 is **partially complete**: ADR-0001–0005 are Accepted, all eight L2 application containers have L3 views (56 components) merged in PR #27, while L4 coverage and the complete traceability matrix remain open under Issue #26. W0.3 (#17), W0.4 (#18) and W0.5 (#14) remain **Not started**.
 
 | ID | Workstream | Issue | Planned output | Depends on | Status |
 |---|---|---|---|---|
 | W0.1 | Persona, scenario, analyst journey, HTML wireframes and MVP boundaries | [#15](https://github.com/b3slavko/ppaass/issues/15) | Approved persona, stakeholder roles, current-state tasks/pain points, core journey, low-fidelity standalone HTML wireframes for the critical journey, UX principles, usability requirements, outputs, scope and non-goals | Representative analyst/stakeholder availability | **Complete (Phase 0 baseline)** — approved direction and accepted research limitation documented in [PR #24](https://github.com/b3slavko/ppaass/pull/24) and [UX baseline](ux/README.md); representative-user validation deferred to development/pilot |
-| W0.2 | Architecture decisions and complete C4 L3/L4 documentation | [#16](https://github.com/b3slavko/ppaass/issues/16) | ADR dispositions; Level 3 component views for every in-scope application container; Level 4 design views/descriptions for every identified component; component catalogue and traceability matrix; rationale and approval records | W0.1 and policy inputs | Not started |
+| W0.2 | Architecture decisions and complete C4 L3/L4 documentation | [#16](https://github.com/b3slavko/ppaass/issues/16) (ADR dispositions — complete); [#26](https://github.com/b3slavko/ppaass/issues/26) (L4 and traceability — open) | Accepted ADR dispositions; L3 views for all 8 in-scope application containers (56 components); L4 design for every L3 component or justified exclusion; complete L2→L3→L4→ADR→Domain→Issue traceability | W0.1 and policy inputs | **Partially complete** — ADRs accepted; L3 merged in [PR #27](https://github.com/b3slavko/ppaass/pull/27); L4 and traceability remain open in [Issue #26](https://github.com/b3slavko/ppaass/issues/26) |
 | W0.3 | Data, evidence and operational constraints | [#17](https://github.com/b3slavko/ppaass/issues/17) | Data/trust boundaries, evidence policy, human controls, hybrid constraints and specialist review needs; include UX implications of evidence visibility and approval controls | W0.1; relevant stakeholders | Not started |
 | W0.4 | MVP and pilot success measures | [#18](https://github.com/b3slavko/ppaass/issues/18) | Metric definitions, collection/baseline method, task/usability measures, pilot evaluation and go/no-go evidence | W0.1; W0.3 | Not started |
 | W0.5 | Exit review and Phase 1 handoff | [#14](https://github.com/b3slavko/ppaass/issues/14) | Evidence-based exit assessment, updated roadmap if approved, Phase 1 planning inputs | W0.1–W0.4 | Not started |
@@ -111,7 +111,7 @@ W0.1 is **Complete for the Phase 0 baseline**: the project owner approved the si
 ### Proposed PR sequence
 
 1. **PR A — Product and UX discovery baseline:** document the persona, stakeholder roles, current analyst tasks/pain points, representative journey, expected outputs, human decision points, UX principles, usability/accessibility needs, MVP scope and non-goals; add low-fidelity standalone HTML wireframes for the critical analyst journey (proposed location: `docs/ux/wireframes/`). Link to Issue #15. The HTML files should include concise usage/context notes, screen/state coverage and links between relevant screens; keep them easy to open locally in a browser without a build step.
-2. **PR B — Architecture and C4 decomposition:** first validate Level 2 container boundaries; add a Level 3 component view for every in-scope application container and Level 4 design documentation for every component identified in those views. Add a component catalogue and traceability matrix. Update ADRs/index only to reflect decisions explicitly approved by the project owner/stakeholders; add successor ADRs where needed. Keep unresolved technology choices explicitly open. Link to Issue #16.
+2. **PR B — Architecture and C4 decomposition:** ADR dispositions are complete in [Issue #16](https://github.com/b3slavko/ppaass/issues/16), and the eight L3 views plus 56-component catalogue are merged in [PR #27](https://github.com/b3slavko/ppaass/pull/27). Complete the remaining Level 4 design documentation for every L3 component (or justify exclusions) and the L2→L3→L4→ADR→Domain→Issue traceability matrix under [Issue #26](https://github.com/b3slavko/ppaass/issues/26). Preserve accepted ADRs; any material new decision requires explicit project-owner approval.
 3. **PR C — Constraints and governance:** document data classification, evidence handling, retention, access/human-approval expectations, untrusted-input controls, hybrid operating constraints and their implications for analyst-facing evidence and approval interactions. Link to Issue #17.
 4. **PR D — Evaluation baseline:** add MVP/pilot measurement definitions and the evaluation protocol, including task completion, comprehension, evidence use and trust/approval clarity where measurable. Link to Issue #18.
 5. **PR E — Phase closure:** consolidate evidence, mark the Phase 0 exit gate, archive this plan under `docs/phase-plans/`, prepare a Phase 1 plan and update the roadmap only where approved decisions require it. Link to Issue #14.
@@ -233,6 +233,8 @@ Where legal, privacy, security, procurement, accessibility or enterprise IT expe
 | Date | Update | Evidence |
 |---|---|---|
 | 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
+| 2026-12-19 | ADR-0001 through ADR-0005 explicitly accepted by the project owner; ADR index aligned. | [ADR index](architecture/decisions/README.md); Issue #16 |
+| 2026-12-19 | C4 Level 3 complete for all 8 in-scope application containers (56 components); L4 coverage and full traceability remain outstanding. | [PR #27](https://github.com/b3slavko/ppaass/pull/27); [Issue #26](https://github.com/b3slavko/ppaass/issues/26) |
 | 2026-12-19 | Project owner approved the Phase 0 plan; Phase 0 execution is authorized. This approval does not approve individual ADRs or authorize Phase 1 implementation. | Project-owner approval in project conversation |
 | 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria; implementation was pending at the time of this planning update. | `docs/ACTIVE_PHASE.md`; Issue #15 |
 | 2026-12-19 | Expanded Phase 0 architecture work to require complete C4 Level 3 decomposition for all in-scope application containers and Level 4 design documentation for every identified component, with a coverage/traceability matrix. No diagrams or component specifications have been created by this plan update. | `docs/ACTIVE_PHASE.md`; Issue #16 |
