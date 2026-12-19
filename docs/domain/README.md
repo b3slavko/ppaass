@@ -3,7 +3,7 @@
 - **Status:** Initial MVP domain baseline
 - **Issue:** [#4 — Define core domain model and contracts](https://github.com/b3slavko/ppaass/issues/4)
 - **Architecture context:** [Target architecture](../architecture/README.md)
-- **Decision context:** ADRs in [Architecture Decision Records](../architecture/decisions/README.md) remain **Proposed**.
+- **Decision context:** ADR-0001 through ADR-0005 in [Architecture Decision Records](../architecture/decisions/README.md) are **Accepted** by the project owner.
 
 This document defines a technology-neutral domain baseline for Process Analysis Coach. It is a design artifact, not a description of implemented software. It deliberately separates business concepts and invariants from persistence, HTTP, workflow-engine and LLM implementation details.
 
