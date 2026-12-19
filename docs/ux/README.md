@@ -44,20 +44,15 @@ All statements about user needs below are therefore **hypotheses to validate** u
 
 **Needs to validate:** role seniority, process-analysis method, notation familiarity, common source types, collaboration model, accessibility needs, expected deliverable formats and authority to confirm business facts.
 
-### Secondary stakeholders
+### MVP collaboration boundary: one analyst per analysis
 
-| Stakeholder | Proposed responsibility | Boundary |
-|---|---|---|
-| Process owner / SME | Supplies context; reviews process facts and findings; confirms decisions within delegated authority | Not assumed to be the primary day-to-day user |
-| Project sponsor | Defines desired outcome and accepts MVP/pilot scope | Does not automatically approve process facts |
-| Security / data owner | Defines permitted data, access, retention and source handling | Must approve relevant data policies |
-| IT / platform operator | Confirms deployment, identity, backup and operational constraints | Not a product persona unless research shows otherwise |
+An MVP analysis has exactly one assigned analyst as its sole in-product user and decision-maker. That analyst supplies all context and source material, answers the agent's questions, corrects generated candidates, and makes every analysis decision. The MVP does not include multi-analyst collaboration, shared editing, role-based review queues, or separate in-product approver personas.
 
-This stakeholder split is provisional and requires project-owner confirmation.
+Process owners, SMEs, sponsors, security/data owners and IT operators may exist around the analyst as offline information sources or organizational stakeholders. They are not additional users participating in the same MVP analysis. The analyst gathers and enters any relevant information from them and remains responsible for recording its provenance and status. This boundary does not grant the analyst authority to make organizational decisions outside their remit; it only defines who interacts with the MVP.
 
 ## 3. Proposed MVP scenario
 
-**Scenario:** An analyst prepares a structured assessment of one bounded business process from permissioned documents and/or interview notes, reviews candidate process activities and roles, examines evidence-linked findings, and receives a deterministic quality assessment plus a suggested next action.
+**Scenario:** One analyst works with the Process Analysis Coach agent in a continuous conversational workspace to prepare a structured assessment of one bounded business process from permissioned documents and/or information gathered by the analyst. The agent asks focused questions, structures candidate activities and roles, identifies gaps and evidence-linked findings, invokes deterministic quality assessment, and proposes the next useful action. The analyst supplies all information, resolves ambiguity and makes every decision.
 
 ### Preconditions
 
@@ -74,7 +69,7 @@ This stakeholder split is provisional and requires project-owner confirmation.
 4. **Review findings.** The system presents candidate gaps, risks or improvement opportunities with evidence references, explanation and uncertainty. The analyst inspects the supporting passage/source and corrects or rejects unsupported suggestions.
 5. **Evaluate quality.** A deterministic quality assessment evaluates the structured process against a named, versioned rule set. Results explain missing or insufficient information; model-generated text does not override the assessment.
 6. **Choose the next action.** The system recommends one actionable next step grounded in current gaps and workflow state. The analyst decides whether to perform it, request clarification or stop.
-7. **Share/review.** The analyst prepares a structured analysis summary for process-owner/SME review. Confirmation of business facts remains an explicit human decision.
+7. **Inspect artifacts and conclude.** The analyst opens the generated process structure, findings and quality assessment as dedicated artifact views, corrects them through the conversation or direct editing, and prepares an output for use outside the MVP. All analysis decisions remain with the sole analyst.
 
 ### Exception and uncertainty paths
 
@@ -102,14 +97,14 @@ These are proposed product outputs, not implemented capabilities.
 
 ### Include in the MVP hypothesis
 
-- One analyst-led process-analysis journey.
+- Exactly one analyst per analysis; that analyst is the sole in-product user, information provider and decision-maker.\n- One conversational analyst–agent workspace as the primary interaction surface.\n- Four dedicated artifact views: analysis setup/context, process structure, findings/evidence, and quality/next action.
 - One project and one bounded process context per analysis.
 - Source references and provenance metadata for permissioned material.
 - Structured, editable process activities and roles; use a lightweight ordered representation initially.
 - Candidate findings with visible evidence, uncertainty and human review.
 - Deterministic, versioned quality rules and explainable results.
 - One context-aware next-best-action recommendation.
-- A review-ready summary with clear status distinctions.
+- A review-ready summary with clear status distinctions, prepared by the analyst for use outside the MVP.
 
 ### Explicit non-goals
 
@@ -134,42 +129,43 @@ These are proposed product outputs, not implemented capabilities.
 | Make uncertainty actionable | State what is unknown, why it matters and what the analyst can do next. |
 | Preserve context | Keep project, process version, source provenance and current analysis status visible. |
 | Prevent silent destructive changes | Show meaningful status/version changes and require confirmation for consequential actions. |
-| Reduce cognitive load | Present one primary next action at a time; progressively disclose detailed evidence and rule explanations. |
+| Conversation as the primary workspace | Keep the analyst–agent conversation central; use focused prompts, concise answers, contextual evidence and visible decision requests. The agent should ask rather than silently fill material gaps. |\n| Artifacts remain inspectable | Keep the four artifact views accessible from the workspace; they are persistent, structured representations of the analysis, not the primary navigation flow. |\n| Reduce cognitive load | Present one primary next action at a time; progressively disclose detailed evidence and rule explanations. |
 | Accessible by default | Use semantic headings/controls, keyboard-reachable navigation, visible focus, readable contrast, non-color status labels and responsive layouts. Validate with representative users and applicable accessibility guidance later. |
 | Honest system status | Separate completed, in-progress, blocked, failed and awaiting-human-review states; do not imply background work or synchronization has completed without evidence. |
 
 ## 7. Wireframe coverage
 
-The [standalone HTML wireframe](wireframes/mvp-analyst-journey.html) covers these conceptual screens in one navigable document:
+The [standalone HTML wireframe](wireframes/mvp-analyst-journey.html) is organized around one primary work area plus four artifact views:
 
-| Screen | User goal | Key states represented |
+| Surface | User goal | Key states represented |
 |---|---|---|
-| 01 — Analysis setup | Define project/process context and source material | Ready to continue; source access/provenance reminder |
-| 02 — Process structure | Review candidate activities, roles and unknowns | Suggested vs analyst-reviewed; missing role/owner |
-| 03 — Findings review | Inspect evidence-linked candidates | Needs review; disputed/unsupported; accept/edit/reject |
-| 04 — Quality and next action | Understand deterministic quality outcome and choose next step | Pass/attention/blocked; recommendation awaiting analyst decision |
+| Main work area — analyst ↔ agent | Explain the task, provide information, answer agent questions, inspect suggestions and decide what happens next | Agent asks for missing context; source-backed proposal; uncertainty; analyst decision; waiting/working states |
+| Artifact 01 — Analysis context | Inspect project/process scope and registered source material | Scope, objective, source provenance and access status |
+| Artifact 02 — Process structure | Inspect candidate activities, roles and unknowns | Suggested vs analyst-reviewed; missing role/owner |
+| Artifact 03 — Findings and evidence | Inspect evidence-linked candidates | Needs review; disputed/unsupported; analyst decision |
+| Artifact 04 — Quality and next action | Understand deterministic quality outcome and recommendation | Pass/attention/blocked; next action awaiting analyst decision |
 
-The wireframe is static and illustrative. Links demonstrate navigation only; no backend, persistence, authorization or real AI/quality evaluation is implemented.
+The four existing screens are retained as artifact views, not sequential wizard steps. The conversational work area is the default landing surface and the primary interaction model. The wireframe is static and illustrative; it does not implement a real agent, persistence, authorization or quality evaluation.
 
 ## 8. Open questions for review
 
 | Question | Initial recommendation | Required input |
 |---|---|---|
-| Is the process analyst the single primary MVP persona? | Yes; treat process owner/SME as reviewer unless discovery indicates otherwise. | Project owner and representative analysts |
+| Is one analyst the only in-product user for each MVP analysis? | Yes; one analyst supplies all information and makes all decisions. External stakeholders are offline information sources, not additional in-product participants. | Project owner |
 | What is the first process-analysis method and output format? | Start with structured activities/roles and a review-ready report; defer BPMN. | Analysts / domain stakeholders |
 | Which source types must the first journey support? | Choose one or two permissioned source types after observing current practice. | Analysts / data owner |
-| Who may confirm process facts and knowledge claims? | Explicit human authority by claim/risk type; never infer authority. | Process owner / governance |
+| How should the sole analyst record facts they cannot personally verify? | Preserve source provenance and distinguish reported, inferred, disputed and analyst-confirmed information; organizational authority remains outside the MVP's user-role model. | Project owner / governance |
 | Is the proposed end-to-end journey representative and valuable? | Validate using a recent, bounded process-analysis task. | Representative analysts / sponsor |
 | What must the review-ready summary contain? | Process scope, activities, roles, evidence-linked findings, quality results and next action. | Analysts / process owners |
 | Which accessibility requirements or assistive technologies are relevant? | Gather organizational standards and user needs before detailed UI design. | Intended users / accessibility reviewer |
 
 ## 9. Discovery and review plan
 
-Before treating the persona, pain points or scenario as approved:
+Before treating the persona, pain points, single-analyst boundary or scenario as approved:
 
 1. Review this proposal with the project owner and at least one representative process analyst, if available.
 2. Walk through a recent, permissioned process-analysis task; record steps, artifacts, workarounds, decisions and exceptions without collecting unnecessary sensitive content.
-3. Ask the analyst to complete the wireframe journey using a realistic but sanitized example. Observe comprehension, evidence inspection, correction/rejection and next-action selection.
+3. Ask the analyst to use the conversational work area and open artifact views using a realistic but sanitized example. Observe the analyst–agent conversation, question quality, evidence inspection, correction/rejection and next-action selection; check whether artifact views are discoverable without displacing the conversation.
 4. Record findings, changed assumptions and unresolved questions in this document or a linked decision record.
 5. Obtain explicit project-owner approval for persona, scenario, MVP boundary and wireframe baseline. Record the approver and date; keep the issue open until its acceptance criteria are evidenced.
 
