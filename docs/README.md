@@ -8,6 +8,7 @@ This directory is the documentation home for Process Analysis Coach.
 docs/
 ├── README.md
 ├── ROADMAP.md
+├── ACTIVE_PHASE.md
 ├── domain/
 │   └── README.md
 └── architecture/
@@ -38,6 +39,7 @@ This tree reflects the documentation files currently tracked in the repository. 
 ## Current baseline
 
 - The [Project Roadmap](ROADMAP.md) defines proposed delivery phases and exit criteria. It is a planning baseline, not a dated commitment or a statement of implemented functionality.
+- The [Active Phase Plan](ACTIVE_PHASE.md) is the detailed, proposed execution plan for Phase 0. It is awaiting project-owner approval; it does not authorize implementation.
 - The [Domain Model and Application Contracts](domain/README.md) define the initial technology-neutral MVP domain baseline. They are design artifacts, not implemented behavior.
 - The [Architecture overview](architecture/README.md) describes the proposed target architecture and links to the embedded [C4 diagrams](architecture/c4/README.md) and five [proposed Architecture Decision Records](architecture/decisions/README.md).
 
