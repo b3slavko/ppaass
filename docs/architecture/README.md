@@ -13,6 +13,7 @@ This documentation describes the proposed target architecture. It is not a claim
 | C4 Level 1 | System boundary, users and external dependencies | [System context](c4/README.md#level-1--system-context) |
 | C4 Level 2 | Runtime containers and their responsibilities | [Containers](c4/README.md#level-2--containers) |
 | C4 Level 3 | Component decomposition for all eight application containers | [L3 index](c4/README.md#level-3--component-decompositions); [component catalogue](c4/component-catalogue.md) |
+| C4 Level 4 | Logical design for all 56 L3 components | [L4 index](c4/README.md#level-4--component-design-views); [traceability matrix](c4/traceability-matrix.md) |
 | Deployment | Physical/runtime topology and trust boundaries | Deferred — no deployment view is maintained yet |
 
 ## Architectural direction
@@ -51,9 +52,13 @@ The Agent Runtime, AI Gateway and Quality Engine are shown as separate container
 
 The relevant ADRs have been explicitly accepted. Technology details not fixed by those ADRs remain provisional.
 
-## C4 Level 3 coverage
+## C4 Level 3 and Level 4 coverage
 
-All eight application containers in the Level 2 view have a documented component decomposition. The [component catalogue](c4/component-catalogue.md) enumerates 56 components and provides the coverage register. Level 4 documentation for every component remains a separate outstanding deliverable under Issue #26.
+All eight application containers in the Level 2 view have documented component decompositions. The [component catalogue](c4/component-catalogue.md) enumerates 56 stable component IDs. Every component has an implementation-neutral Level 4 design in one of the [eight L4 views](c4/README.md#level-4--component-design-views).
+
+The [traceability matrix](c4/traceability-matrix.md) maps all 56 L3 components to their L4 design elements, relevant accepted ADRs, domain concepts/contracts and related GitHub Issues. Optional Background Worker components and alternative DOC storage providers are documented, not treated as missing coverage.
+
+These documents describe a proposed target architecture; they do not claim that the components are implemented or deployed.
 
 ## How to change the architecture
 
