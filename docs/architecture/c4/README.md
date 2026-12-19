@@ -30,43 +30,7 @@ actor "Platform Administrator" as admin
 rectangle "Process Analysis Coach\n(System)" as pac #DCEBFA {
   note bottom
     Guides analysts through a controlled process-analysis workflow;
-    manages process knowledge, quality gates and analysis outputs.
-    In the MVP, one analyst is the sole in-app user.
-    Process owners and SMEs supply information offline.
-  end note
-} C4 diagrams
-
-The diagrams below are the authoritative, version-controlled source. They are embedded in this Markdown file so that documentation remains in Markdown.
-
-The diagrams use **standard PlantUML syntax only**. They do not depend on C4-PlantUML or any remote `!include`, so browser extensions and renderers do not need network access to external diagram libraries. The notation is intentionally C4-inspired: boundaries, actors, containers, components, data stores and relationships are represented with native PlantUML elements.
-
-## Level 1 — System Context
-
-Shows Process Analysis Coach, its users and external systems. This view remains technology-agnostic.
-
-```plantuml
-@startuml ProcessAnalysisCoach_Context
-title Process Analysis Coach — C4 Level 1: System Context
-left to right direction
-skinparam packageStyle rectangle
-skinparam shadowing false
-skinparam defaultTextAlignment center
-skinparam ArrowColor #52606D
-skinparam rectangle {
-  BackgroundColor #F7F9FC
-  BorderColor #52606D
-}
-skinparam actor {
-  BorderColor #52606D
-}
-
-actor "Process Analyst" as analyst
-actor "Platform Administrator" as admin
-
-rectangle "Process Analysis Coach\n(System)" as pac #DCEBFA {
-  note bottom
-    Guides analysts through a controlled process-analysis workflow;
-    manages process knowledge, quality gates and analysis outputs.\n    In the MVP, one analyst is the sole in-app user;\n    process owners and SMEs supply information offline.\n  In the MVP, one analyst is the sole in-app user;\n  process owners and SMEs provide information offline.
+    manages process knowledge, quality gates and analysis outputs.\n    In the MVP, one analyst is the sole in-app user;\n    process owners and SMEs supply information offline.
   end note
 }
 
@@ -104,6 +68,7 @@ skinparam defaultTextAlignment center
 skinparam ArrowColor #52606D
 
 actor "Process Analyst" as analyst
+actor "Process Owner / SME" as owner
 actor "Platform Administrator" as admin
 
 package "Process Analysis Coach" #EAF2F8 {
@@ -135,8 +100,6 @@ web --> api : HTTPS / JSON
 api --> authz : Checks identity, role\nand project permissions
 api --> agent : Starts, resumes and queries\nanalysis workflows
 api --> documents : Manages authorized\ndocument operations
-api --> db : Reads / writes application data
-
 agent --> authz : Checks project scope\nand tool permissions
 agent --> quality : Evaluates gates\nand readiness
 agent --> ai : Requests interpretation,\nextraction and synthesis
@@ -160,10 +123,6 @@ endlegend
 ```
 
 ## Level 3 — Component decompositions
-
-The canonical component-level views are maintained as separate documents. The Agent Runtime decomposition has been moved to the same structure as the other containers to avoid maintaining a stale duplicate diagram.
-
-
 
 The canonical Level 3 component views are maintained as separate documents:
 
