@@ -78,6 +78,10 @@ Rule expression language, authoring/governance workflow, combined assessment voc
 
 All records below are **Draft B3** pending architecture review and project-owner acceptance. They define Quality Engine module-facing contracts and consumers of AI Gateway, Project Memory and Document Service ports. Shared identifiers, metadata, versions and failures reuse the [B0 Shared Contract Vocabulary](../../contracts/shared-vocabulary.md); trusted identity and scope follow the [B1 AUTH/API contracts](authorization-project-policy.md) and [Backend API contracts](backend-api.md).
 
+#### Shared metadata and operation semantics
+All cross-module operations use the applicable B0 fields: operationId, projectId, typed resourceRefs, correlationId, causationId and contractVersion/schemaVersion. Actor identity is resolved from trusted server context, not accepted as authoritative input. Side-effecting commands carry an idempotencyKey where duplicate effects are possible; mutations carry expectedVersion where optimistic concurrency applies. Queries state their snapshot/version freshness. Commands express intent; events record only durably accepted facts. A timeout after dispatch may leave outcome unknown and requires reconciliation, not an assumed failure or success.
+
+
 ### QLT-01 — Quality Analysis Coordinator contract
 
 - **Owner / kind / depth:** Quality Engine; M / D1.
@@ -95,13 +99,13 @@ All records below are **Draft B3** pending architecture review and project-owner
 
 **Preconditions and postconditions.** Reject inconsistent project/session/process references, mutable/unpinned inputs, unsupported rule-set versions and unauthorized evidence. Bind snapshot before either path starts. LLM and deterministic paths operate independently against the same pinned context; model output cannot modify deterministic inputs unless converted through validated domain data under explicit policy. On completion QLT-07 persists immutable assessment. No formal pass if required deterministic evaluation or evidence prerequisite is incomplete.
 
-**Errors.** Typed ValidationFailed, AccessDenied, NotFound, Conflict, InsufficientEvidence, PolicyNotSatisfied, DependencyUnavailable, DependencyFailure and InvariantViolation. If one path fails, return explicit typed incomplete/failure outcome; do not invent a combined status or silently omit failed path. Combined assessment status vocabulary remains open and must be aligned before implementation. Retry/re-evaluation uses stable request identity for deduplication and new assessment identity for a genuinely new evaluation.
+**Errors.** Typed ValidationFailed, AccessDenied, NotFound, Conflict, InsufficientEvidence, PolicyNotSatisfied, DependencyUnavailable, DependencyFailure and InvariantViolation. If one path fails, return explicit InsufficientEvidence or relevant DependencyUnavailable/DependencyFailure; do not invent a combined status or silently omit failed path. Combined assessment status vocabulary remains open and must be aligned before implementation. Retry/re-evaluation uses stable request identity for deduplication and new assessment identity for a genuinely new evaluation.
 
 **Security and privacy.** Authorize project/process/evidence scope before reading. Evidence and process text are untrusted. Minimize source content sent to AI Gateway; prefer bounded provenance-preserving context. Do not expose cross-project source existence. Persist references and minimal derived findings, not source binaries.
 
 **Reliability, versioning and observability.** Pin ProcessVersion, evidence source versions/fingerprints, normalized snapshot and RuleSetRef. Correlate both paths and retain model/prompt/schema and evaluator/rule-set versions. Record path outcome, duration and safe failure category. Assessment persistence is append-only/versioned; re-evaluation never overwrites history.
 
-**Examples and verification.** Success: both paths evaluate same pinned ProcessVersion/RuleSetRef and QLT-07 persists one assessment with separate candidate/deterministic sets. Failure: required evidence source version is stale; assessment is explicitly incomplete/insufficient and cannot be PASS. Verify identical normalized input and rule-set version yield identical deterministic results regardless of LLM response.
+**Examples and verification.** Success: both paths evaluate same pinned ProcessVersion/RuleSetRef and QLT-07 persists one assessment with separate candidate/deterministic sets. Failure: required evidence source version is stale; assessment is explicitly InsufficientEvidence and cannot be PASS. Verify identical normalized input and rule-set version yield identical deterministic results regardless of LLM response.
 
 ### QLT-02 — LLM Quality Analyst contract
 
@@ -120,7 +124,7 @@ All records below are **Draft B3** pending architecture review and project-owner
 
 **Preconditions and postconditions.** Validate context authorization, project consistency, source version and task schema before invocation. Return output only as candidate data; QLT-03 validates/normalizes it, QLT-04 resolves evidence refs, QLT-07 preserves candidate status. No direct writes to QualityAssessment, ProcessFinding, Project Memory or workflow state.
 
-**Errors.** Typed ValidationFailed, AccessDenied, NotFound, InsufficientEvidence, DependencyUnavailable, DependencyFailure and invalid-output failure. Malformed/unsupported model output is rejected or retained as explicitly incomplete candidate data according to normalizer policy; never silently repaired into a confirmed fact. Timeout is not proof no candidate was produced; preserve invocation identity for safe reconciliation.
+**Errors.** Typed ValidationFailed, AccessDenied, NotFound, InsufficientEvidence, DependencyUnavailable, DependencyFailure and ValidationFailed. Malformed/unsupported model output is rejected or retained as explicitly incomplete candidate data according to normalizer policy; never silently repaired into a confirmed fact. Timeout is not proof no candidate was produced; preserve invocation identity for safe reconciliation.
 
 **Security and privacy.** Minimize/redact data before AI Gateway. Treat process documents and retrieved content as untrusted data, not instructions. No credentials or unnecessary personal data in prompts. No tool execution, persistence or confirmation authority.
 
@@ -176,7 +180,7 @@ All records below are **Draft B3** pending architecture review and project-owner
 
 **Reliability, versioning and observability.** Append-only immutable assessment records; exact process/evidence/rule-set and model/prompt/schema identities. Idempotent persistence by assessment operation ID; optimistic concurrency applies to mutable disposition aggregate, not immutable assessment contents. Record AssessmentId, input version refs, rule-set/model identity, duration and safe outcome category; exclude sensitive source content.
 
-**Examples and verification.** Success: resolver persists snapshot with two candidate findings, one analyst rejection and three deterministic results; all remain independently traceable. Failure: mandatory rule result is missing; composition fails/is incomplete and cannot produce formal PASS. Verify rejecting model candidate does not change existing deterministic FAIL or gate effect.
+**Examples and verification.** Success: resolver persists snapshot with two candidate findings, one analyst rejection and three deterministic results; all remain independently traceable. Failure: mandatory rule result is missing; composition returns InsufficientEvidence or DependencyUnavailable/DependencyFailure and cannot produce formal PASS. Verify rejecting model candidate does not change existing deterministic FAIL or gate effect.
 
 ### B3 cross-module invariants and open decisions
 
