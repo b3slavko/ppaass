@@ -11,6 +11,10 @@ docs/
 ├── ACTIVE_PHASE.md
 ├── domain/
 │   └── README.md
+├── ux/
+│   ├── README.md
+│   └── wireframes/
+│       └── mvp-analyst-journey.html
 └── architecture/
     ├── README.md
     ├── c4/
