@@ -5,7 +5,7 @@
 **Source:** [C4 diagrams](README.md)  
 **Scope:** All eight application containers retained in the approved Level 2 view.
 
-This catalogue is the authoritative coverage register for the proposed target architecture at Levels 3 and 4. It does not claim that any component is implemented. Level 4 logical design coverage is recorded in the [traceability matrix](traceability-matrix.md).
+This catalogue is the authoritative coverage register for the proposed target architecture at Levels 3 and 4. It does not claim that any component is implemented. Level 4 logical design coverage is recorded in the [traceability matrix](traceability-matrix.md). The contract taxonomy and coverage/depth plan for all 56 IDs are defined in the [Component Contract Standard](../contracts/component-contract-standard.md) and [Component Contract Definition Plan](../contracts/component-contract-plan.md). Detailed contract records are a follow-up deliverable tracked by [Issue #29](https://github.com/b3slavko/ppaass/issues/29).
 
 ## Container coverage
 
@@ -123,6 +123,10 @@ DOC-04 and DOC-06 are alternative implementations of DOC-03, not a requirement t
 | WRK-04 | Job Recovery Manager |
 | WRK-05 | Job State Repository |
 
+## Contract planning coverage
+
+The proposed contract-definition plan covers all 56 component IDs exactly once and assigns each an initial contract kind and depth. This is planning coverage, not completion of the detailed contracts. See the [56-component contract register](../contracts/component-contract-plan.md#3-contract-coverage-register).
+
 ## Level 4 coverage
 
 | L2 container | L3 components | L4 design | Coverage |
@@ -160,3 +164,5 @@ The [traceability matrix](traceability-matrix.md) maps every L3 component ID to 
 - [x] Every L3 component has corresponding L4 design documentation; no exclusions are recorded.
 - [x] The traceability matrix maps all 56 components to L4 elements, ADRs, domain concepts/contracts and related Issues.
 - [x] Optional worker components and alternative document-storage providers are explicitly distinguished from mandatory/simultaneous deployment.
+- [x] A proposed contract kind/depth and definition sequence are registered for all 56 components ([Issue #29](https://github.com/b3slavko/ppaass/issues/29)).
+- [ ] Detailed component contract records are defined, reviewed and accepted for all 56 components.

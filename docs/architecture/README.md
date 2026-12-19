@@ -60,6 +60,10 @@ The [traceability matrix](c4/traceability-matrix.md) maps all 56 L3 components t
 
 These documents describe a proposed target architecture; they do not claim that the components are implemented or deployed.
 
+## Component contracts
+
+The [Component Contract Standard](contracts/component-contract-standard.md) defines module-boundary, external-adapter and internal-component contracts. The [56-component definition plan](contracts/component-contract-plan.md) assigns a contract kind/depth to every catalogue ID and sequences the follow-up work. These are proposed design artifacts; detailed component contracts remain to be defined and reviewed.
+
 ## How to change the architecture
 
 - Update the relevant embedded diagram in [C4 diagrams](c4/README.md) when system boundaries, responsibilities or dependencies change.
