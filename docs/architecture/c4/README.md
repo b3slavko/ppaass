@@ -123,99 +123,11 @@ endlegend
 @enduml
 ```
 
-## Level 3 — Agent Runtime
-
-Shows the internal components and control flow of the agent workflow runtime.
-
-```plantuml
-@startuml ProcessAnalysisCoach_AgentRuntime
-title Process Analysis Coach — C4 Level 3: Agent Runtime
-left to right direction
-skinparam packageStyle rectangle
-skinparam shadowing false
-skinparam componentStyle rectangle
-skinparam defaultTextAlignment center
-skinparam ArrowColor #52606D
-
-actor "Process Analyst" as analyst
-
-rectangle "Web Application\n[Next.js, TypeScript]" as web #DCEBFA
-rectangle "Backend API\n[Python, FastAPI]" as api #DCEBFA
-rectangle "Authorization and Project Policy\n[Application module]" as authz #DCEBFA
-
-package "Process Analysis Coach" #EAF2F8 {
-  package "Agent Runtime — LangGraph" #DCEBFA {
-    component "Workflow Orchestrator\nRuns workflow and coordinates execution" as orchestrator
-    component "Transition Policy\nValidates state transitions and invariants" as transition
-    component "Workflow State Repository\nLoads and persists state and checkpoints" as state_repo
-    component "Workflow Recovery Manager\nRetries, resume, timeouts and idempotency" as recovery
-    component "Next Best Action Selector\nSelects the next useful action" as nba
-    component "Context Builder\nBuilds bounded, source-aware context" as context
-    component "LLM Task Coordinator\nRuns typed tasks and validates results" as llm_tasks
-    component "Tool Registry and Executor\nExecutes approved tool calls" as tools
-    component "Tool Policy Guard\nChecks permissions, constraints and approvals" as tool_policy
-    component "Quality Gate Coordinator\nCoordinates deterministic gate evaluation" as gates
-    component "Human Checkpoint Manager\nPauses for input and explicit approval" as human
-    component "Project Memory Access\nReads and proposes traceable knowledge updates" as memory
-    component "Agent Event Publisher\nEmits traceable workflow and audit events" as events
-  }
-
-  rectangle "Quality Engine\n[Deterministic rules]" as quality #DCEBFA
-  rectangle "AI Gateway\n[Provider adapter]" as ai #DCEBFA
-  rectangle "Document Service\n[Application module]" as documents #DCEBFA
-  database "Application Database\n[PostgreSQL]" as db #E8F5E9
-}
-
-rectangle "LLM Provider\n(External system)" as llm #FFF2CC
-
-analyst --> web : Provides evidence /\nresponds to checkpoints
-web --> api : HTTPS / JSON
-api --> authz : Checks caller and\nproject permissions
-api --> orchestrator : Starts, resumes and queries\nauthorized workflows
-api --> human : Submits analyst response\nor approval
-api --> web : Returns state, checkpoint\nand next action
-
-orchestrator --> transition : Validates state transition
-orchestrator --> state_repo : Loads / saves checkpoints
-orchestrator --> recovery : Coordinates resumable execution
-orchestrator --> nba : Requests next best action
-orchestrator --> context : Requests task context
-orchestrator --> llm_tasks : Runs interpretation\nand synthesis tasks
-orchestrator --> tools : Executes approved tool calls
-orchestrator --> gates : Requests gate evaluation
-orchestrator --> human : Creates / waits for checkpoints
-orchestrator --> memory : Reads / proposes knowledge changes
-orchestrator --> events : Publishes workflow events
-
-transition --> state_repo : Reads state / persists transition
-recovery --> state_repo : Reads checkpoints / records retry state
-nba --> state_repo : Reads workflow state
-nba --> gates : Consumes gate outcomes
-context --> memory : Retrieves confirmed knowledge
-context --> documents : Retrieves source excerpts
-llm_tasks --> ai : Submits typed model tasks
-ai --> llm : Model API (HTTPS)
-tools --> tool_policy : Requires policy approval
-tool_policy --> authz : Checks user and project permissions
-tools --> gates : Invokes authorized assessment
-tools --> documents : Invokes authorized document operations
-gates --> quality : Evaluates versioned rules
-memory --> db : Reads / writes knowledge items
-state_repo --> db : Reads / writes checkpoints
-events --> db : Persists auditable events
-human --> state_repo : Persists checkpoint and response
-
-legend right
-  |= Element |= Meaning |
-  | Component | Internal agent runtime component |
-  | <back:#DCEBFA>  </back> | Application container / boundary |
-  | <back:#E8F5E9>  </back> | Data store |
-  | <back:#FFF2CC>  </back> | External system |
-endlegend
-@enduml
-```
-
 ## Level 3 — Component decompositions
+
+The canonical component-level views are maintained as separate documents. The Agent Runtime decomposition has been moved to the same structure as the other containers to avoid maintaining a stale duplicate diagram.
+
+
 
 The canonical Level 3 component views are maintained as separate documents:
 
