@@ -115,7 +115,11 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 **Scope**
 - Implement a provider-neutral AI Gateway with structured-output validation, timeouts, error handling and observability.
 - Keep provider-specific behavior behind adapters; keep secrets out of source control.
-- Orchestrate the agreed analyst scenario through application services, workflow, memory and quality components.
+- Orchestrate the agreed analyst scenario through application services, workflow, memory and quality components using an explicit durable agent-turn loop (LLM/tool cycles, analyst checkpoints, pause, recovery and resume).
+- Implement versioned prompt assembly within AGT-07 and allowlisted tool discovery/dispatch through AGT-08 with execution-time policy enforcement through AGT-09.
+- Support evidence-aware document retrieval and acquisition, including exact source-version/location provenance and safe resume after analyst upload.
+- Preserve the distinction between operational state, structured Project Memory, artifacts/evidence, quality assessments and conversation history.
+- Validate the complete continuous analyst–agent journey against the [Agent Collaboration architecture](architecture/agent-collaboration-execution.md) and [E2E acceptance suite](testing/agent-collaboration-e2e.md).
 - Design the end-to-end interaction flow, information architecture and key screen states before or alongside implementation.
 - Produce low- or mid-fidelity prototypes for the core analyst journey and review them with stakeholders/representative users.
 - Establish a lightweight UI foundation (design tokens/components/patterns) sufficient for a coherent MVP; defer premature visual-system or framework commitments.
@@ -131,16 +135,21 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 - A working end-to-end MVP path.
 - Reviewed interaction flows/prototypes and a documented lightweight UI foundation for the MVP.
 - Persisted project/workflow context, structured findings and next-best-action response.
-- Automated end-to-end tests and setup instructions.
+- Versioned prompt/task/schema/model provenance and guarded application-tool interaction.
+- Automated end-to-end tests covering document acquisition, coaching, evidence, analyst decisions, Quality Gates, authorization, interruption/recovery and completion.
 
 **Success criteria / exit gate**
-- [ ] The agreed happy-path scenario runs end to end through the application entry point.
+- [ ] The agreed happy-path scenario runs end to end through the application entry point as a continuous analyst–agent conversation, not a sequential wizard.
+- [ ] The agent turn loop supports multiple LLM/tool cycles, durable analyst checkpoints, pause, restart and resume without treating transcript as source of truth.
+- [ ] Prompt assembly is versioned within AGT-07; tools are allowlisted in AGT-08 and authorized at execution through AGT-09.
+- [ ] Document retrieval/acquisition preserves exact version and source-location provenance; missing, inaccessible or failed extraction never produces fabricated content.
 - [ ] Core interaction flows and key screen states have been reviewed against the Phase 0 user journey and usability requirements.
 - [ ] Project and workflow state survive application restart.
 - [ ] AI responses conform to validated contracts; provider failures and malformed output are handled safely.
-- [ ] Quality findings are produced by deterministic rules, not model assertions.
+- [ ] Mandatory Quality Gate outcomes are produced by deterministic rules; LLM expert findings remain evidence-linked candidates and do not replace formal assessment.
 - [ ] The analyst receives an actionable next best action grounded in current workflow state and quality findings.
-- [ ] Integration tests cover the happy path and at least one failure/recovery path.
+- [ ] E2E tests cover the happy path, missing-document acquisition, contradiction/correction/rejection, deterministic gate failure, tool authorization/prompt injection, timeout reconciliation, restart/resume and analysis completion.
+- [ ] Integration tests cover the happy path and failure/recovery paths; prompt-behavior evaluation is separate from deterministic security and gate assertions.
 - [ ] No provider SDK dependency leaks into the domain layer.
 
 **Dependencies:** Phase 2 core capabilities; stable application contracts; Phase 0 provider, privacy and approval decisions.
