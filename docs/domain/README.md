@@ -5,7 +5,7 @@
 - **Architecture context:** [Target architecture](../architecture/README.md)
 - **Decision context:** ADR-0001 through ADR-0005 in [Architecture Decision Records](../architecture/decisions/README.md) are **Accepted** by the project owner.
 
-This document defines a technology-neutral domain baseline for Process Analysis Coach. It is a design artifact, not a description of implemented software. It deliberately separates business concepts and invariants from persistence, HTTP, workflow-engine and LLM implementation details.
+This document defines a technology-neutral domain baseline for Process Analysis Coach. It is a design artifact, not a description of implemented software. It deliberately separates business concepts and invariants from persistence, HTTP, workflow-engine and LLM implementation details. Cross-component contract authors should also use the [Shared Contract Vocabulary and Cross-cutting Semantics](../architecture/contracts/shared-vocabulary.md); domain definitions in this document remain authoritative for domain concepts.
 
 ## 1. Domain boundaries
 
