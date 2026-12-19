@@ -8,7 +8,7 @@
 
 ## Purpose and interpretation
 
-This matrix provides a row-level trace from every L3 component to its L4 design location, relevant accepted ADRs, domain concepts/contracts and planned implementation work. An Issue reference identifies planned implementation scope, not a claim that work has started or shipped. A component may map to more than one Issue because its dependencies cross workstreams.
+This matrix provides a row-level trace from every L3 component to its L4 design location, relevant accepted ADRs, domain concepts/contracts and planned implementation work. Issue references identify related workstreams, not a claim that work has started or shipped. Issues #5–#10 are implementation backlog; #17 and #18 are Phase 0 policy/evaluation workstreams. A component may map to more than one Issue because its dependencies cross workstreams.
 
 L4 designs are logical and implementation-neutral. They describe responsibilities, contracts, data/control flow and open choices; they do not prescribe final classes, method signatures, database schema, deployment topology or unapproved technology decisions.
 
@@ -28,7 +28,7 @@ L4 designs are logical and implementation-neutral. They describe responsibilitie
 
 ## Component-level traceability
 
-| L2 | L3 ID | Component | L4 design element | Relevant ADRs | Domain concepts / contracts | Planned implementation Issues |
+| L2 | L3 ID | Component | L4 design element | Relevant ADRs | Domain concepts / contracts | Related GitHub Issues |
 |---|---|---|---|---|---|---|
 | WEB | WEB-01 | Workspace Shell | [Workspace composition, project/session context and ephemeral navigation state](level-4/web-application.md#component-level-l4-designs) | [ADR-0001](../decisions/ADR-0001-modular-monolith.md), [ADR-0003](../decisions/ADR-0003-structured-project-memory.md) |Project; AnalysisSession; application read models ([domain](../../domain/README.md#22-entities-and-aggregate-roots)) | [#10](https://github.com/b3slavko/ppaass/issues/10), [#18](https://github.com/b3slavko/ppaass/issues/18) |
 | WEB | WEB-02 | Conversation Panel | [Message timeline, analyst composer and checkpoint response flow](level-4/web-application.md#component-level-l4-designs) | [ADR-0002](../decisions/ADR-0002-deterministic-quality-engine.md), [ADR-0003](../decisions/ADR-0003-structured-project-memory.md), [ADR-0005](../decisions/ADR-0005-central-ai-gateway.md) |AnalysisSession; ProcessFinding; KnowledgeItem; application commands/events ([domain](../../domain/README.md#51-initial-command-set)) | [#6](https://github.com/b3slavko/ppaass/issues/6), [#7](https://github.com/b3slavko/ppaass/issues/7), [#9](https://github.com/b3slavko/ppaass/issues/9), [#10](https://github.com/b3slavko/ppaass/issues/10) |
