@@ -70,7 +70,6 @@ skinparam defaultTextAlignment center
 skinparam ArrowColor #52606D
 
 actor "Process Analyst" as analyst
-actor "Process Owner / SME" as owner
 actor "Platform Administrator" as admin
 
 package "Process Analysis Coach" #EAF2F8 {
@@ -78,11 +77,11 @@ package "Process Analysis Coach" #EAF2F8 {
   rectangle "Backend API\n[Python, FastAPI]\n\nHTTP boundary, authentication integration,\nproject-scoped authorization and workflow API" as api #DCEBFA
   rectangle "Authorization and Project Policy\n[Application module]\n\nEnforces roles, project membership,\nresource scope and policy checks" as authz #DCEBFA
   rectangle "Agent Runtime\n[LangGraph]\n\nWorkflow execution, state transitions,\ncheckpoints, tool coordination and NBA" as agent #DCEBFA
-  rectangle "Quality Engine\n[Python rules / policies]\n\nDeterministic Quality Gates, evidence,\nconstraints and readiness" as quality #DCEBFA
-  rectangle "AI Gateway\n[Provider adapter]\n\nModel access, structured outputs, retries,\ntimeouts, usage controls and data minimization" as ai #DCEBFA
+  rectangle "Quality Engine\n[LLM-assisted expert + deterministic rules]\n\nProactive quality findings and formal\nmandatory gates" as quality #DCEBFA
+  rectangle "AI Gateway\n[OpenAI-compatible provider adapter]\n\nTask-specific model configuration, structured\noutputs, retries, telemetry and data minimization" as ai #DCEBFA
   rectangle "Document Service\n[Application module]\n\nIngests, extracts, versions and retrieves\nsource documents and metadata" as documents #DCEBFA
   database "Application Database\n[PostgreSQL + pgvector]\n\nUsers, projects, process versions, workflow state,\nknowledge, decisions, assessments and audit events" as db #E8F5E9
-  database "Document Storage\n[S3-compatible]\n\nOriginal files and generated artifacts" as objects #E8F5E9
+  database "Document Storage\n[Provider-independent abstraction]\n\nMVP: local filesystem synchronized with\nSharePoint; S3-compatible alternative" as objects #E8F5E9
   rectangle "Background Worker\n[Python worker; optional]\n\nLong-running ingestion, exports\nand asynchronous jobs" as worker #DCEBFA
 }
 
@@ -91,13 +90,19 @@ rectangle "Enterprise Systems\n(External systems)" as enterprise #FFF2CC
 rectangle "Identity Provider\n(External system)" as identity #FFF2CC
 
 analyst --> web : Uses
-owner --> web : Provides and validates information
 admin --> web : Administers
+note right of web
+  MVP: one analyst is the sole in-app user
+  for an analysis. Process owners and SMEs
+  provide information offline; they are not
+  separate in-app users or approvers.
+end note
 web --> api : HTTPS / JSON
 api --> authz : Checks identity, role\nand project permissions
 api --> agent : Starts, resumes and queries\nanalysis workflows
 api --> documents : Manages authorized\ndocument operations
 api --> db : Reads / writes application data
+
 agent --> authz : Checks project scope\nand tool permissions
 agent --> quality : Evaluates gates\nand readiness
 agent --> ai : Requests interpretation,\nextraction and synthesis
@@ -211,6 +216,24 @@ legend right
 endlegend
 @enduml
 ```
+
+## Level 3 — Component decompositions
+
+The canonical Level 3 component views are maintained as separate documents:
+
+| L2 container | Level 3 view | Component count |
+|---|---|---:|
+| Web Application | [WEB](level-3/web-application.md) | 7 |
+| Backend API | [API](level-3/backend-api.md) | 6 |
+| Authorization and Project Policy | [AUTH](level-3/authorization-project-policy.md) | 5 |
+| Agent Runtime | [AGT](level-3/agent-runtime.md) | 13 |
+| Quality Engine | [QLT](level-3/quality-engine.md) | 7 |
+| AI Gateway | [AI](level-3/ai-gateway.md) | 6 |
+| Document Service | [DOC](level-3/document-service.md) | 7 |
+| Background Worker (optional) | [WRK](level-3/background-worker.md) | 5 |
+| **Total** | **8 container views** | **56 components** |
+
+The component catalogue is available in [component-catalogue.md](component-catalogue.md). Level 4 design coverage is tracked separately and is not implied by the existence of these L3 views.
 
 ## Rendering
 
