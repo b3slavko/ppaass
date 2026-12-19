@@ -11,7 +11,7 @@ This roadmap describes a proposed path from the current design baseline to a pro
 
 The repository currently contains:
 - an initial technology-neutral [domain model and application contracts](domain/README.md), tracked by [Issue #4](https://github.com/b3slavko/ppaass/issues/4) and completed through PR #11;
-- a proposed [target architecture](architecture/README.md), C4 views and five ADRs, all currently marked **Proposed**;
+- an approved [target architecture](architecture/README.md), C4 views and five ADRs (ADR-0001 through ADR-0005), all **Accepted** by the project owner;
 - an initial implementation backlog: [#5 persistence](https://github.com/b3slavko/ppaass/issues/5), [#6 workflow state machine](https://github.com/b3slavko/ppaass/issues/6), [#7 structured project memory](https://github.com/b3slavko/ppaass/issues/7), [#8 deterministic Quality Engine](https://github.com/b3slavko/ppaass/issues/8), [#9 AI Gateway](https://github.com/b3slavko/ppaass/issues/9) and [#10 first vertical slice](https://github.com/b3slavko/ppaass/issues/10).
 
 The roadmap builds on these artifacts. It does not replace the detailed acceptance criteria in individual Issues.

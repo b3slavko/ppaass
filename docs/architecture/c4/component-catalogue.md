@@ -1,11 +1,11 @@
-# C4 Component Catalogue — Level 3
+# C4 Component Catalogue — Level 3 and Level 4
 
-**Status:** Proposed target architecture; Level 3 baseline  
-**Issue:** [#26 — Complete C4 Level 3 and Level 4 architecture documentation](https://github.com/b3slavko/ppaass/issues/26)  
+**Status:** Proposed target architecture; Level 3/4 design baseline  
+**Issue:** [#26 — Complete C4 Level 4 and traceability documentation](https://github.com/b3slavko/ppaass/issues/26)  
 **Source:** [C4 diagrams](README.md)  
 **Scope:** All eight application containers retained in the approved Level 2 view.
 
-This catalogue is the coverage register for Level 3. It does not claim that any component is implemented. Level 4 coverage is a separate deliverable and remains pending.
+This catalogue is the authoritative coverage register for the proposed target architecture at Levels 3 and 4. It does not claim that any component is implemented. Level 4 logical design coverage is recorded in the [traceability matrix](traceability-matrix.md).
 
 ## Container coverage
 
@@ -123,6 +123,22 @@ DOC-04 and DOC-06 are alternative implementations of DOC-03, not a requirement t
 | WRK-04 | Job Recovery Manager |
 | WRK-05 | Job State Repository |
 
+## Level 4 coverage
+
+| L2 container | L3 components | L4 design | Coverage |
+|---|---:|---|---|
+| Web Application (WEB) | 7 | [web-application.md](level-4/web-application.md) | 7/7 |
+| Backend API (API) | 6 | [backend-api.md](level-4/backend-api.md) | 6/6 |
+| Authorization and Project Policy (AUTH) | 5 | [authorization-project-policy.md](level-4/authorization-project-policy.md) | 5/5 |
+| Agent Runtime (AGT) | 13 | [agent-runtime.md](level-4/agent-runtime.md) | 13/13 |
+| Quality Engine (QLT) | 7 | [quality-engine.md](level-4/quality-engine.md) | 7/7 |
+| AI Gateway (AI) | 6 | [ai-gateway.md](level-4/ai-gateway.md) | 6/6 |
+| Document Service (DOC) | 7 | [document-service.md](level-4/document-service.md) | 7/7 |
+| Background Worker (WRK, optional) | 5 | [background-worker.md](level-4/background-worker.md) | 5/5 |
+| **Total** | **56** | **8 L4 views** | **56/56** |
+
+The [traceability matrix](traceability-matrix.md) maps every L3 component ID to its L4 design element, relevant ADRs, domain concepts/contracts and related GitHub Issues. No L4 exclusions are recorded: optional/alternative components are documented with their deployment semantics.
+
 ## Cross-level design constraints
 
 - L2 logical containers do not imply separate deployment units; see accepted ADR-0001.
@@ -133,7 +149,7 @@ DOC-04 and DOC-06 are alternative implementations of DOC-03, not a requirement t
 - The MVP has one in-app analyst per analysis. Process owners and SMEs are offline information sources, not in-app approvers.
 - Planned components are architectural design artifacts, not implementation claims.
 
-## Level 3 completion checklist
+## Architecture documentation completion checklist
 
 - [x] Every L2 application container has an L3 decomposition.
 - [x] Each L3 document describes component responsibilities.
@@ -141,4 +157,6 @@ DOC-04 and DOC-06 are alternative implementations of DOC-03, not a requirement t
 - [x] Each L3 document identifies external interactions and relevant trust/data boundaries.
 - [x] The catalogue enumerates every L3 component with a stable ID.
 - [x] The L2 and architecture indexes link to the L3 views.
-- [ ] Level 4 design documentation for every component — tracked separately; not part of this L3 completion status.
+- [x] Every L3 component has corresponding L4 design documentation; no exclusions are recorded.
+- [x] The traceability matrix maps all 56 components to L4 elements, ADRs, domain concepts/contracts and related Issues.
+- [x] Optional worker components and alternative document-storage providers are explicitly distinguished from mandatory/simultaneous deployment.

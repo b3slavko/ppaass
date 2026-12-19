@@ -139,7 +139,25 @@ The canonical Level 3 component views are maintained as separate documents:
 | Background Worker (optional) | [WRK](level-3/background-worker.md) | 5 |
 | **Total** | **8 container views** | **56 components** |
 
-The component catalogue is available in [component-catalogue.md](component-catalogue.md). Level 4 design coverage is tracked separately and is not implied by the existence of these L3 views.
+The [component catalogue](component-catalogue.md) records the 56 stable L3 component IDs and their L4 coverage.
+
+## Level 4 — Component design views
+
+Each Level 4 view decomposes the components in its owning L3 container into logical modules, contracts, data/control flows, invariants and unresolved implementation choices. These are proposed target designs, not implementation claims.
+
+| L2 container | Level 4 view | Components |
+|---|---|---:|
+| Web Application | [WEB L4](level-4/web-application.md) | 7 |
+| Backend API | [API L4](level-4/backend-api.md) | 6 |
+| Authorization and Project Policy | [AUTH L4](level-4/authorization-project-policy.md) | 5 |
+| Agent Runtime | [AGT L4](level-4/agent-runtime.md) | 13 |
+| Quality Engine | [QLT L4](level-4/quality-engine.md) | 7 |
+| AI Gateway | [AI L4](level-4/ai-gateway.md) | 6 |
+| Document Service | [DOC L4](level-4/document-service.md) | 7 |
+| Background Worker (optional) | [WRK L4](level-4/background-worker.md) | 5 |
+| **Total** | **8 views** | **56** |
+
+The [cross-level traceability matrix](traceability-matrix.md) provides the complete L2 → L3 → L4 → ADR → Domain → Issue mapping. No component is excluded from L4; optional and alternative deployment roles are documented explicitly.
 
 ## Rendering
 
