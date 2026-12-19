@@ -122,6 +122,10 @@ At least one representative success and failure example for D1; contract tests/a
 
 ## 6. Cross-cutting envelope and semantics
 
+Use the canonical [Shared Contract Vocabulary and Cross-cutting Semantics](shared-vocabulary.md) for common identity, scope, version, provenance, operation metadata, result and failure terminology. This standard defines the contract-record requirements; the shared vocabulary defines reusable meanings. Component contracts MUST link to both rather than redefine shared terms.
+
+
+
 For D1 commands and events, consider a shared metadata envelope containing:
 - stable request/operation or event ID;
 - project and resource scope where applicable;
