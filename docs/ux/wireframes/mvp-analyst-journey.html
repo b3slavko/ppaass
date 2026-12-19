@@ -3,105 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Process Analysis Coach — analyst and agent workspace wireframe</title>
+<title>Process Analysis Coach — analyst and agent workspace</title>
 <style>
-:root{color-scheme:light;--ink:#20242a;--muted:#626b75;--line:#d9dee4;--paper:#f4f6f8;--panel:#fff;--accent:#f36f21;--accent-soft:#fff1e8;--blue:#245a82;--blue-soft:#eaf3f9;--green:#256b4b;--green-soft:#e9f5ee;--amber:#815a12;--amber-soft:#fff6df;--red:#9c3d35;--red-soft:#fff0ee;--radius:12px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-a{color:var(--blue);text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-header{background:#20242a;color:white;padding:28px max(22px,calc((100vw - 1180px)/2)) 24px;border-bottom:5px solid var(--accent)}
-.eyebrow{font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:#ffd2b8;font-weight:700}
-h1{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.15;margin:.45rem 0}.subtitle{color:#d8dde2;max-width:760px;margin:0}
-main{max-width:1180px;margin:24px auto;padding:0 20px 56px}
-.notice{border:1px solid #e8c39e;background:var(--accent-soft);border-radius:var(--radius);padding:13px 16px;margin-bottom:20px;color:#653d22}
-.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
-.workspace{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,3vw,26px);margin-bottom:20px;box-shadow:0 2px 8px #17202a0a}
-.workspacegrid{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px}
-.chat{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fbfcfd}
-.chathead{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;background:white}
-.messages{padding:15px;display:grid;gap:13px}
-.message{max-width:88%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:white}
-.message.agent{border-left:4px solid var(--blue)}.message.analyst{justify-self:end;background:var(--accent-soft);border-color:#f1d0bc}
-.message small{display:block;color:var(--muted);font-size:.76rem;font-weight:700;margin-bottom:4px}
-.message p{margin:0;color:var(--ink)}.message ul{margin:7px 0 0;padding-left:18px}
-.decision{background:var(--blue-soft);border:1px solid #c8dce9;border-radius:8px;padding:10px 12px;margin-top:9px;font-size:.9rem}
-.composer{padding:13px;border-top:1px solid var(--line);background:white}
-.composerbox{border:1px solid #aeb8c2;border-radius:9px;padding:12px;color:var(--muted);min-height:64px;background:#fff}
-.composerfoot{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:9px}
-.context{border:1px solid var(--line);border-radius:10px;padding:14px;background:white}
-.context h3{margin:0 0 9px;font-size:1rem}.contextitem{padding:9px 0;border-bottom:1px solid var(--line);font-size:.88rem}.contextitem:last-child{border:0}.contextitem small{display:block;color:var(--muted)}
-.artifactlabel{margin:25px 0 12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.artifactlabel h2{margin:0}.artifactlabel p{margin:3px 0 0;color:var(--muted);font-size:.9rem}
-nav{position:sticky;top:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
-nav strong{display:block;margin-bottom:10px}nav a{display:block;padding:9px 10px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:.94rem}nav a:hover{background:var(--blue-soft)}
-.step{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(18px,3vw,28px);margin-bottom:20px;scroll-margin-top:16px;box-shadow:0 2px 8px #17202a0a}
-.stephead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px}
-.kicker{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
-h2{font-size:1.35rem;margin:.15rem 0}.step p{color:var(--muted);margin:.35rem 0 1rem}
-.pill{display:inline-flex;align-items:center;border-radius:999px;padding:4px 9px;font-size:.78rem;font-weight:700;background:#edf0f3;color:#46515c;white-space:nowrap}
-.pill.orange{background:var(--accent-soft);color:#8c4315}.pill.blue{background:var(--blue-soft);color:var(--blue)}.pill.green{background:var(--green-soft);color:var(--green)}.pill.amber{background:var(--amber-soft);color:var(--amber)}.pill.red{background:var(--red-soft);color:var(--red)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fff}.field label{display:block;font-size:.78rem;color:var(--muted);font-weight:700;margin-bottom:5px}.value{font-weight:600}.hint{font-size:.82rem;color:var(--muted);margin-top:5px}
-.source{display:flex;gap:10px;align-items:center;border:1px dashed #b8c2cc;border-radius:9px;padding:12px;margin:8px 0}.source .file{font-size:1.3rem}.source small{display:block;color:var(--muted)}
-.actionrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.action{display:inline-block;padding:10px 15px;border-radius:8px;background:var(--accent);color:#21160f;text-decoration:none;font-weight:750}.action.secondary{background:#eef1f4;color:#29323b;border:1px solid var(--line)}.action.link{background:transparent;color:var(--blue);padding-left:0}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.activity{border:1px solid var(--line);border-radius:9px;padding:13px;background:#fff}.activity b{display:block;margin:4px 0}.activity small{color:var(--muted)}
-.finding{border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:9px;padding:14px;margin:12px 0}.finding.redline{border-left-color:var(--red)}.finding h3{margin:5px 0;font-size:1rem}.evidence{background:#f4f6f8;border-radius:7px;padding:9px 11px;font-size:.88rem;margin-top:10px}.evidence strong{color:var(--blue)}
-.quality{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metric{border:1px solid var(--line);border-radius:9px;padding:13px}.metric b{display:block;font-size:1.25rem}.metric small{color:var(--muted)}
-.next{background:var(--blue-soft);border:1px solid #c8dce9;border-radius:10px;padding:16px;margin-top:16px}.next h3{margin:0 0 5px}
-.review{border:1px solid var(--line);border-radius:9px;padding:14px;margin-top:14px}.review ul{margin:.5rem 0;padding-left:1.2rem}
-footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
-@media(max-width:760px){.layout{grid-template-columns:1fr}nav{position:static}.grid2,.steps,.quality{grid-template-columns:1fr}.stephead{display:block}.stephead .pill{margin-top:8px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+:root{color-scheme:light;--ink:#20242a;--muted:#626b75;--line:#d9dee4;--paper:#f4f6f8;--panel:#fff;--accent:#f36f21;--accent-soft:#fff1e8;--blue:#245a82;--blue-soft:#eaf3f9;--green:#256b4b;--green-soft:#e9f5ee;--amber:#815a12;--amber-soft:#fff6df;--red:#9c3d35;--red-soft:#fff0ee;--radius:10px}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,a{font:inherit}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.topbar{height:64px;background:#20242a;color:#fff;border-bottom:4px solid var(--accent);display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:16px}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}.brandmark{width:32px;height:32px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#24170f;font-weight:900}.brand h1{font-size:1.05rem;margin:0}.brand small{display:block;color:#cbd2d9;font-size:.75rem}.topmeta{display:flex;align-items:center;gap:12px;color:#e3e7eb;font-size:.82rem}.status{border:1px solid #6b747d;border-radius:99px;padding:5px 10px;white-space:nowrap}
+.app{height:calc(100dvh - 64px);display:grid;grid-template-columns:220px minmax(360px,1fr) minmax(380px,42vw);gap:0;min-height:0}
+.menu,.conversation,.artifacts{min-width:0;min-height:0;overflow:auto}.menu{background:#fff;border-right:1px solid var(--line);padding:18px 12px}.menu-title{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:800;padding:0 10px;margin:4px 0 10px}
+.menu button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;color:var(--ink);padding:11px 10px;border-radius:8px;cursor:pointer;margin:2px 0}.menu button:hover{background:#f1f4f6}.menu button[aria-pressed=true]{background:var(--accent-soft);color:#77380f;font-weight:750}.menu .num{font-size:.72rem;color:var(--muted);width:22px}.menu .menu-note{margin:22px 8px 0;padding:12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:.78rem}
+.conversation{display:flex;flex-direction:column;background:#f7f8fa;border-right:1px solid var(--line)}.panehead{padding:16px 20px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px}.panehead h2{font-size:1rem;margin:0}.panehead p{font-size:.78rem;color:var(--muted);margin:3px 0 0}.messages{padding:20px;display:flex;flex-direction:column;gap:14px;overflow:auto;flex:1}
+.message{max-width:min(760px,88%);padding:13px 15px;border-radius:12px;border:1px solid var(--line);background:#fff;box-shadow:0 1px 3px #17202a08}.message.agent{border-left:4px solid var(--blue)}.message.analyst{align-self:flex-end;background:var(--accent-soft);border-color:#f1d0bc}.message small{display:block;color:var(--muted);font-size:.72rem;font-weight:800;letter-spacing:.04em;margin-bottom:5px}.message p{margin:0}.message ul{margin:7px 0 0;padding-left:18px}.decision{background:var(--blue-soft);border:1px solid #c8dce9;border-radius:8px;padding:10px 12px;margin-top:10px}
+.composer{padding:14px 18px;background:#fff;border-top:1px solid var(--line)}.composer textarea{display:block;width:100%;min-height:76px;resize:vertical;border:1px solid #aeb8c2;border-radius:9px;padding:12px;font:inherit;color:var(--ink)}.composerfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px}.hint{font-size:.78rem;color:var(--muted)}.send{border:0;border-radius:8px;background:var(--accent);color:#24170f;font-weight:800;padding:9px 16px;cursor:pointer}.send:hover{filter:brightness(.96)}
+.artifacts{background:#fff;padding:0 18px 22px}.artifact-head{position:sticky;top:0;background:#fff;z-index:2;padding:16px 0 13px;border-bottom:1px solid var(--line);margin-bottom:16px}.artifact-head h2{font-size:1rem;margin:0}.artifact-head p{font-size:.78rem;color:var(--muted);margin:4px 0 0}.artifact-view{display:none;padding:0 0 20px;scroll-margin-top:12px}.artifact-view.active{display:block}.artifact-view .stephead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}.artifact-view .kicker{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}.artifact-view h2{font-size:1.2rem;margin:.15rem 0}.artifact-view h3{font-size:1rem}.artifact-view p{color:var(--muted);margin:.35rem 0 1rem}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:4px 9px;font-size:.72rem;font-weight:750;background:#edf0f3;color:#46515c;white-space:nowrap}.pill.orange{background:var(--accent-soft);color:#8c4315}.pill.blue{background:var(--blue-soft);color:var(--blue)}.pill.green{background:var(--green-soft);color:var(--green)}.pill.amber{background:var(--amber-soft);color:var(--amber)}.pill.red{background:var(--red-soft);color:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff}.field label{display:block;font-size:.7rem;color:var(--muted);font-weight:800;margin-bottom:4px}.value{font-weight:650}.hint{font-size:.76rem;color:var(--muted);margin-top:5px}
+.source{display:flex;gap:9px;align-items:center;border:1px dashed #b8c2cc;border-radius:8px;padding:10px;margin:7px 0}.source .file{font-size:1.1rem}.source small{display:block;color:var(--muted)}.actionrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.action{display:inline-block;padding:8px 11px;border-radius:7px;background:var(--accent);color:#21160f;text-decoration:none;font-weight:750;font-size:.8rem}.action.secondary{background:#eef1f4;color:#29323b;border:1px solid var(--line)}.action.link{background:transparent;color:var(--blue);padding-left:0}
+.steps{display:grid;grid-template-columns:1fr;gap:8px}.activity{border:1px solid var(--line);border-radius:8px;padding:11px;background:#fff}.activity b{display:block;margin:4px 0}.activity small{color:var(--muted);display:block}.finding{border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:8px;padding:12px;margin:10px 0}.finding.redline{border-left-color:var(--red)}.finding h3{margin:5px 0;font-size:.95rem}.evidence{background:#f4f6f8;border-radius:7px;padding:9px 10px;font-size:.8rem;margin-top:9px}.evidence strong{color:var(--blue)}
+.quality{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.metric{border:1px solid var(--line);border-radius:8px;padding:9px}.metric b{display:block;font-size:1.1rem}.metric small{color:var(--muted);font-size:.72rem}.next{background:var(--blue-soft);border:1px solid #c8dce9;border-radius:9px;padding:13px;margin-top:14px}.next h3{margin:5px 0}.review{border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:12px}.review ul{margin:.5rem 0;padding-left:1.2rem}
+.notice{background:var(--amber-soft);border-bottom:1px solid #ead8a8;padding:8px 14px;font-size:.76rem;color:#684b16}
+@media(max-width:1050px){.app{grid-template-columns:180px minmax(320px,1fr) minmax(320px,38vw)}}
+@media(max-width:780px){body{overflow:auto}.topbar{height:auto;min-height:60px;padding:10px 14px}.topmeta{display:none}.app{height:auto;min-height:calc(100dvh - 60px);grid-template-columns:1fr;grid-template-rows:auto minmax(520px,65vh) auto}.menu{border-right:0;border-bottom:1px solid var(--line);padding:8px;display:flex;flex-wrap:wrap;gap:4px}.menu-title,.menu-note{display:none!important}.menu button{width:auto;padding:8px 10px}.conversation{border-right:0;border-bottom:1px solid var(--line);min-height:520px}.artifacts{overflow:visible;padding:0 14px 20px}.artifact-head{position:static}.grid2{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.menu button,.send{transition:background .15s ease,filter .15s ease}.artifact-view.active{animation:appear .16s ease-out}@keyframes appear{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}}
 </style>
 </head>
 <body>
-<header>
-  <div class="eyebrow">Concept wireframe · Phase 0 · W0.1</div>
-  <h1>Process Analysis Coach</h1>
-  <p class="subtitle">A single analyst works with an agent in a conversational workspace. Structured analysis artifacts remain one click away.</p>
-</header>
-<main>
-  <div class="notice"><strong>Concept only — not implemented software.</strong> Static, low-fidelity HTML for product discussion. One analysis has one analyst, who supplies all information and decisions. The agent interaction, sample process, evidence and results are illustrative; no real AI, persistence, authorization or quality evaluation is connected.</div>
-  <div class="layout">
-    <nav aria-label="Workspace and artifact views">
-      <strong>Analysis workspace</strong>
-      <a href="#workspace">Conversation with agent</a>
-      <hr>
-      <strong>Analysis artifacts</strong>
-      <a href="#setup">01 · Analysis context</a>
-      <a href="#structure">02 · Process structure</a>
-      <a href="#findings">03 · Findings & evidence</a>
-      <a href="#quality">04 · Quality & next action</a>
-    </nav>
-    <div>
-      <section class="workspace" id="workspace" aria-labelledby="workspace-title">
-        <div class="stephead"><div><div class="kicker">Primary work area · default screen</div><h2 id="workspace-title">Work with your analysis agent</h2><p>One analyst, one analysis. The agent helps structure and challenge the work; you provide the context and make every decision.</p></div><span class="pill blue">Conversation active</span></div>
-        <div class="workspacegrid">
-          <div class="chat" aria-label="Illustrative analyst and agent conversation">
-            <div class="chathead"><strong>Customer onboarding · Analysis conversation</strong><span class="pill amber">Needs input</span></div>
-            <div class="messages">
-              <article class="message analyst"><small>YOU · ANALYST</small><p>I want to understand handoff gaps and missing controls between receiving a customer request and activating the service. I have a procedure and notes from an interview.</p></article>
-              <article class="message agent"><small>PROCESS ANALYSIS COACH · AGENT</small><p>I'll help build the process incrementally. I'll keep source-backed information separate from assumptions and ask you when something material is unclear.</p><div class="decision"><strong>First, let's establish the boundary.</strong><br>Does the analysis start when any customer request is received, or only after the request is formally registered?</div></article>
-              <article class="message analyst"><small>YOU · ANALYST</small><p>Start when the request is received, including requests that arrive by email.</p></article>
-              <article class="message agent"><small>PROCESS ANALYSIS COACH · AGENT</small><p>Understood. From the material registered so far, I can propose three candidate activities. The second has no clearly identified responsible role.</p><ul><li>Receive customer request — source-backed</li><li>Validate request information — role not identified</li><li>Approve onboarding — appears in interview notes, not in the procedure</li></ul><div class="decision"><strong>Decision needed:</strong> Should I keep “Approve onboarding” as a disputed candidate, or do you have additional information that resolves the conflict?</div></article>
-            </div>
-            <div class="composer">
-              <div class="composerbox" aria-label="Illustrative message composer">Write a response, add context, correct the process, or ask the agent to inspect an artifact…</div>
-              <div class="composerfoot"><span class="hint">Attach source · Mention an activity · Ask a question</span><span class="pill">Send ↗</span></div>
-            </div>
-          </div>
-          <aside class="context" aria-label="Analysis context">
-            <h3>Analysis at a glance</h3>
-            <div class="contextitem"><strong>Process scope</strong><small>Request received → service activation</small></div>
-            <div class="contextitem"><strong>Sources</strong><small>2 references · access/version verification pending</small></div>
-            <div class="contextitem"><strong>Open questions</strong><small>2 questions need analyst input</small></div>
-            <div class="contextitem"><strong>Quality status</strong><small><span class="pill amber">Attention required</span></small></div>
-            <div class="contextitem"><strong>Next action</strong><small>Resolve validation responsibility</small></div>
-            <div class="contextitem"><strong>Decision authority</strong><small>You — sole analyst for this analysis</small></div>
-          </aside>
-        </div>
-        <div class="actionrow"><a class="action" href="#structure">Open process structure</a><a class="action secondary" href="#findings">Inspect findings</a><a class="action secondary" href="#quality">View quality results</a></div>
-      </section>
-      <div class="artifactlabel"><div><div class="kicker">Persistent structured outputs</div><h2>Analysis artifacts</h2><p>Four inspectable views support the conversation; they are not a four-step wizard.</p></div><span class="pill">4 views</span></div>
-      <section class="step" id="setup" aria-labelledby="setup-title">
+<header class="topbar"><div class="brand"><div class="brandmark">P</div><div><h1>Process Analysis Coach</h1><small>Customer onboarding · Process analysis</small></div></div><div class="topmeta"><span>Analysis draft v0.1</span><span class="status">● Attention required</span><span>Analyst workspace</span></div></header>
+<div class="notice"><strong>Concept only.</strong> Sample content and agent messages are illustrative. One analysis has one analyst, who supplies all information and decisions. No real AI, persistence or quality evaluation is connected.</div>
+<main class="app">
+<aside class="menu" aria-label="Artifact navigation">
+<div class="menu-title">Workspace</div>
+<button type="button" class="artifact-nav" data-view="setup" aria-pressed="true"><span class="num">01</span> Analysis context</button>
+<button type="button" class="artifact-nav" data-view="structure" aria-pressed="false"><span class="num">02</span> Process structure</button>
+<button type="button" class="artifact-nav" data-view="findings" aria-pressed="false"><span class="num">03</span> Findings & evidence</button>
+<button type="button" class="artifact-nav" data-view="quality" aria-pressed="false"><span class="num">04</span> Quality & next action</button>
+<div class="menu-note"><strong>One analyst per analysis</strong><br>You provide the context and make decisions. The agent helps structure, challenge and document the work.</div>
+</aside>
+<section class="conversation" aria-label="Conversation with analysis agent">
+<div class="panehead"><div><h2>Conversation with your agent</h2><p>Ask, explain, correct, decide — the analysis evolves with the conversation.</p></div><span class="pill blue">Agent active</span></div>
+<div class="messages" id="messages" aria-live="polite">
+<article class="message analyst"><small>YOU · ANALYST</small><p>I want to understand handoff gaps and missing controls between receiving a customer request and activating the service. I have a procedure and notes from an interview.</p></article>
+<article class="message agent"><small>PROCESS ANALYSIS COACH · AGENT</small><p>I'll help build the process incrementally. I'll keep source-backed information separate from assumptions and ask you when something material is unclear.</p><div class="decision"><strong>First, let's establish the boundary.</strong><br>Does the analysis start when any customer request is received, or only after the request is formally registered?</div></article>
+<article class="message analyst"><small>YOU · ANALYST</small><p>Start when the request is received, including requests that arrive by email.</p></article>
+<article class="message agent"><small>PROCESS ANALYSIS COACH · AGENT</small><p>Understood. From the material registered so far, I can propose three candidate activities. The second has no clearly identified responsible role.</p><ul><li>Receive customer request — source-backed</li><li>Validate request information — role not identified</li><li>Approve onboarding — appears in interview notes, not in the procedure</li></ul><div class="decision"><strong>Decision needed:</strong> Should I keep “Approve onboarding” as a disputed candidate, or do you have additional information that resolves the conflict?</div></article>
+</div>
+<form class="composer" id="composer"><textarea id="message-input" aria-label="Message to agent" placeholder="Write a response, add context, correct the process, or ask the agent to inspect an artifact…"></textarea><div class="composerfoot"><span class="hint">Prototype interaction · messages are not saved</span><button class="send" type="submit">Send message ↗</button></div></form>
+</section>
+<section class="artifacts" aria-label="Selected analysis artifact">
+<div class="artifact-head"><h2 id="artifact-title">Analysis context</h2><p id="artifact-subtitle">Structured view · select another artifact from the menu</p></div>
+<section class="artifact-view" id="setup" aria-labelledby="setup-title">
         <div class="stephead"><div><div class="kicker">Artifact view 01 / 04</div><h2 id="setup-title">Analysis context</h2><p>Inspect the agreed process boundary, objective and source references. Update context through the agent conversation.</p></div><span class="pill orange">Draft context</span></div>
         <div class="grid2">
           <div class="field"><label>PROJECT</label><div class="value">Customer operations improvement</div><div class="hint">Project access must be checked before content is opened.</div></div>
@@ -115,8 +66,7 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
         <p class="hint">The analyst confirms that sources are in scope. A filename or AI suggestion is not proof of access, currency or permission.</p>
         <div class="actionrow"><a class="action" href="#structure">Continue to process structure →</a><a class="action secondary" href="#findings">Review existing findings</a></div>
       </section>
-
-      <section class="step" id="structure" aria-labelledby="structure-title">
+<section class="artifact-view" id="structure" aria-labelledby="structure-title">
         <div class="stephead"><div><div class="kicker">Artifact view 02 / 04</div><h2 id="structure-title">Review process structure</h2><p>Candidate activities are editable; unknowns remain visible rather than being silently filled.</p></div><span class="pill blue">Candidate structure</span></div>
         <div class="steps">
           <article class="activity"><span class="pill green">Analyst reviewed</span><b>1. Receive request</b><small>Role: Customer service</small><small>Input: Customer request</small></article>
@@ -126,8 +76,7 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
         <div class="review"><strong>Open question</strong><p>Who validates the request, and what evidence shows that the information is complete?</p><div class="actionrow"><a class="action secondary" href="#findings">Inspect related finding</a><a class="action link" href="#quality">Leave unknown and continue →</a></div></div>
         <div class="actionrow"><a class="action" href="#findings">Review findings →</a><a class="action secondary" href="#setup">← Back to setup</a></div>
       </section>
-
-      <section class="step" id="findings" aria-labelledby="findings-title">
+<section class="artifact-view" id="findings" aria-labelledby="findings-title">
         <div class="stephead"><div><div class="kicker">Artifact view 03 / 04</div><h2 id="findings-title">Inspect findings and evidence</h2><p>Each candidate explains what is unclear and where the supporting material comes from.</p></div><span class="pill amber">2 items need review</span></div>
         <article class="finding">
           <span class="pill amber">Suggested · medium confidence</span>
@@ -146,8 +95,7 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
         <p class="hint">Accepting a candidate means the analyst accepts it as a finding to investigate; it does not automatically confirm the underlying business fact.</p>
         <div class="actionrow"><a class="action" href="#quality">Continue to quality assessment →</a><a class="action secondary" href="#structure">← Back to structure</a></div>
       </section>
-
-      <section class="step" id="quality" aria-labelledby="quality-title">
+<section class="artifact-view" id="quality" aria-labelledby="quality-title">
         <div class="stephead"><div><div class="kicker">Artifact view 04 / 04</div><h2 id="quality-title">Quality assessment and next action</h2><p>Rule-based results are separate from AI-generated candidates and remain tied to a versioned rule set.</p></div><span class="pill amber">Attention required</span></div>
         <div class="quality">
           <div class="metric"><span class="pill green">Satisfied</span><b>3</b><small>Illustrative checks</small></div>
@@ -159,9 +107,61 @@ footer{color:var(--muted);font-size:.85rem;padding:4px 2px}
         <div class="review"><strong>Human decision</strong><p>The sole analyst chooses whether to provide more context, record an explicit assumption, revise the process draft or stop the analysis. The agent never makes a decision on the analyst's behalf.</p><span class="pill amber">Awaiting analyst decision</span></div>
         <div class="actionrow"><a class="action secondary" href="#setup">← Return to analysis</a><a class="action link" href="#structure">Review process structure</a></div>
       </section>
-      <footer>W0.1 discussion artifact · one analyst per analysis · sample data only · keyboard navigation via screen links · responsive layout · no JavaScript or external dependencies.</footer>
-    </div>
-  </div>
+</section>
 </main>
+<script>
+(() => {
+  const views = [...document.querySelectorAll('.artifact-view')];
+  const buttons = [...document.querySelectorAll('.artifact-nav')];
+  const titles = {
+    setup: ['Analysis context', 'Scope, objective and source references'],
+    structure: ['Process structure', 'Activities, roles, inputs and outputs'],
+    findings: ['Findings & evidence', 'Candidate findings, traceability and uncertainty'],
+    quality: ['Quality & next action', 'Deterministic checks and analyst decision']
+  };
+  function showArtifact(id) {
+    if (!titles[id]) return;
+    views.forEach(view => {
+      const active = view.id === id;
+      view.classList.toggle('active', active);
+      view.hidden = !active;
+    });
+    buttons.forEach(button => {
+      const active = button.dataset.view === id;
+      button.setAttribute('aria-pressed', String(active));
+    });
+    document.getElementById('artifact-title').textContent = titles[id][0];
+    document.getElementById('artifact-subtitle').textContent = titles[id][1];
+    document.querySelector('.artifacts').scrollTop = 0;
+  }
+  buttons.forEach(button => button.addEventListener('click', () => showArtifact(button.dataset.view)));
+  document.querySelector('.artifacts').addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const id = link.getAttribute('href').slice(1);
+    if (titles[id]) {
+      event.preventDefault();
+      showArtifact(id);
+    }
+  });
+  document.getElementById('composer').addEventListener('submit', event => {
+    event.preventDefault();
+    const input = document.getElementById('message-input');
+    const value = input.value.trim();
+    if (!value) return;
+    const message = document.createElement('article');
+    message.className = 'message analyst';
+    const label = document.createElement('small');
+    label.textContent = 'YOU · ANALYST';
+    const body = document.createElement('p');
+    body.textContent = value;
+    message.append(label, body);
+    document.getElementById('messages').append(message);
+    input.value = '';
+    message.scrollIntoView({block:'nearest'});
+  });
+  showArtifact('setup');
+})();
+</script>
 </body>
 </html>
