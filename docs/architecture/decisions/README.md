@@ -8,13 +8,13 @@ Use sequential identifiers and preserve accepted decisions. If a decision is sup
 
 | ADR | Decision | Status |
 |---|---|---|
-| [ADR-0001](ADR-0001-modular-monolith.md) | Modular monolith as the initial deployment shape | Proposed |
+| [ADR-0001](ADR-0001-modular-monolith.md) | Modular monolith as the initial deployment shape | Accepted |
 | [ADR-0002](ADR-0002-deterministic-quality-engine.md) | Deterministic Quality Engine separate from LLM reasoning | Proposed |
 | [ADR-0003](ADR-0003-structured-project-memory.md) | Structured, traceable project memory | Proposed |
 | [ADR-0004](ADR-0004-postgresql-and-vector-retrieval.md) | PostgreSQL as the source of truth; vector search as an auxiliary capability | Proposed |
 | [ADR-0005](ADR-0005-central-ai-gateway.md) | Central AI Gateway and provider adapter | Proposed |
 
-The status shown here reflects the status recorded in each ADR. All five decisions are currently **Proposed**; this index does not imply stakeholder approval.
+ADR-0001 has been explicitly accepted by the project owner. ADR-0002 through ADR-0005 remain **Proposed** and require separate review and approval.
 
 ## Status lifecycle
 
