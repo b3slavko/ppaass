@@ -25,13 +25,12 @@ skinparam actor {
 }
 
 actor "Process Analyst" as analyst
-actor "Process Owner / SME" as owner
 actor "Platform Administrator" as admin
 
 rectangle "Process Analysis Coach\n(System)" as pac #DCEBFA {
   note bottom
     Guides analysts through a controlled process-analysis workflow;
-    manages process knowledge, quality gates and analysis outputs.
+    manages process knowledge, quality gates and analysis outputs.\n  In the MVP, one analyst is the sole in-app user;\n  process owners and SMEs provide information offline.
   end note
 }
 
@@ -40,7 +39,6 @@ rectangle "Enterprise Systems\n(External systems)" as enterprise #FFF2CC
 rectangle "Identity Provider\n(External system)" as identity #FFF2CC
 
 analyst --> pac : Conducts analysis and\nreviews recommendations
-owner --> pac : Supplies facts and\nvalidates findings
 admin --> pac : Administers
 pac --> llm : Sends minimized prompts;\nreceives structured outputs
 pac --> enterprise : Reads permitted process data\n(API / export)
@@ -74,13 +72,13 @@ actor "Platform Administrator" as admin
 
 package "Process Analysis Coach" #EAF2F8 {
   rectangle "Web Application\n[Next.js, TypeScript]\n\nChat/workspace UI, process views,\nquality dashboard and report review" as web #DCEBFA
-  rectangle "Backend API\n[Python, FastAPI]\n\nHTTP boundary, authentication integration,\nproject-scoped authorization and workflow API" as api #DCEBFA
+  rectangle "Backend API\n[Python, FastAPI]\n\nHTTP boundary, authentication integration,\nrequest validation and application use cases" as api #DCEBFA
   rectangle "Authorization and Project Policy\n[Application module]\n\nEnforces roles, project membership,\nresource scope and policy checks" as authz #DCEBFA
   rectangle "Agent Runtime\n[LangGraph]\n\nWorkflow execution, state transitions,\ncheckpoints, tool coordination and NBA" as agent #DCEBFA
   rectangle "Quality Engine\n[LLM-assisted expert + deterministic rules]\n\nProactive quality findings and formal\nmandatory gates" as quality #DCEBFA
   rectangle "AI Gateway\n[OpenAI-compatible provider adapter]\n\nTask-specific model configuration, structured\noutputs, retries, telemetry and data minimization" as ai #DCEBFA
   rectangle "Document Service\n[Application module]\n\nIngests, extracts, versions and retrieves\nsource documents and metadata" as documents #DCEBFA
-  database "Application Database\n[PostgreSQL + pgvector]\n\nUsers, projects, process versions, workflow state,\nknowledge, decisions, assessments and audit events" as db #E8F5E9
+  database "Application Database\n[PostgreSQL; optional pgvector]\n\nUsers, projects, process versions, workflow state,\nknowledge, decisions, assessments and audit events" as db #E8F5E9
   database "Document Storage\n[Provider-independent abstraction]\n\nMVP: local filesystem synchronized with\nSharePoint; S3-compatible alternative" as objects #E8F5E9
   rectangle "Background Worker\n[Python worker; optional]\n\nLong-running ingestion, exports\nand asynchronous jobs" as worker #DCEBFA
 }
