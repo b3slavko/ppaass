@@ -18,7 +18,17 @@ docs/
 └── architecture/
     ├── README.md
     ├── c4/
-    │   └── README.md
+    │   ├── README.md
+    │   ├── component-catalogue.md
+    │   └── level-3/
+    │       ├── web-application.md
+    │       ├── backend-api.md
+    │       ├── authorization-project-policy.md
+    │       ├── agent-runtime.md
+    │       ├── quality-engine.md
+    │       ├── ai-gateway.md
+    │       ├── document-service.md
+    │       └── background-worker.md
     └── decisions/
         ├── README.md
         ├── ADR-0001-modular-monolith.md
