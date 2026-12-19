@@ -70,7 +70,6 @@ skinparam defaultTextAlignment center
 skinparam ArrowColor #52606D
 
 actor "Process Analyst" as analyst
-actor "Process Owner / SME" as owner
 actor "Platform Administrator" as admin
 
 package "Process Analysis Coach" #EAF2F8 {
