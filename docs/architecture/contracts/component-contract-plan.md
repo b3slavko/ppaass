@@ -43,6 +43,12 @@ B0 is a prerequisite for B1. The first component-contract batch is tracked separ
 
 B2 is delivered as seven Draft contract records in [Web Application L4](../c4/level-4/web-application.md#contract-records--b2-web-application-boundary), tracked by [Issue #35](https://github.com/b3slavko/ppaass/issues/35). Scope: WEB-07 API Client (M+E/D1), then WEB-01..06 UI collaborators (I/D2). B2 defines the browser/API consumer boundary and presentation semantics while preserving server authority, project/resource authorization, versioning, provenance and the separation of LLM candidates, analyst dispositions and deterministic quality outcomes. It depends on merged B0 and B1.
 
+### 2.4 B3 — cross-module runtime orchestration
+
+B3 is delivered as ten Draft contract records in [Agent Runtime L4](../c4/level-4/agent-runtime.md#contract-records--b3-cross-module-runtime-boundaries) and [Quality Engine L4](../c4/level-4/quality-engine.md#contract-records--b3-cross-module-quality-boundaries), tracked by [Issue #37](https://github.com/b3slavko/ppaass/issues/37). Scope: AGT-01, AGT-07..10, AGT-12 and QLT-01, QLT-02, QLT-04, QLT-07; all ten are M/D1 module-boundary contracts.
+
+B3 establishes these provider/consumer seams: Runtime↔Quality assessment request/result and gate projection; Runtime/Quality↔AI Gateway typed task invocation and candidate result; Runtime↔Project Memory query/proposal with analyst confirmation authority retained by Memory; Quality↔Document Service/Memory evidence resolution with exact source versions; Runtime↔AUTH execution-time authorization and tool policy. Cross-module calls remain logical application ports inside the modular-monolith boundary, not a mandate for REST endpoints or separate deployments. B3 depends on B0/B1 semantics and B2's authenticated Web/API boundary. Open assessment partial-result vocabulary, audit-outage policy and implementation-specific retry/cancellation remain explicit.
+
 ## 3. Contract coverage register
 
 The following register is the execution checklist. Every canonical component ID appears exactly once. Depth is the initial planning recommendation and may be changed only with a documented rationale during contract definition.
