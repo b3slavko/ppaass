@@ -1,8 +1,9 @@
 # ADR-0001: Modular monolith as the initial deployment shape
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-18
 - **Decision owners:** Project architecture stakeholders
+- **Approval:** Accepted by the project owner on 2026-12-19
 - **Related:** C4 Level 2 container diagram
 
 ## Context
@@ -24,6 +25,12 @@ Start with a **modular monolith**: one deployable backend application with expli
 - reporting.
 
 The web frontend may be deployed separately. Background workers may be introduced when asynchronous workloads justify them. Logical C4 containers do not imply that every component must initially be a separately deployed process.
+
+The project owner explicitly accepted this decision on 2026-12-19, subject to the following guardrails:
+
+1. **Enforced modularity:** modules must expose explicit interfaces and must not depend directly on another module's internal implementation or data structures.
+2. **Logical boundaries are not deployment boundaries:** Agent Runtime, Quality Engine and AI Gateway may initially run within the same backend process while retaining distinct responsibilities and contracts.
+3. **Evidence-based service extraction:** extract a module into a separately deployed service only when supported by a measurable need, such as independent scaling, security isolation, reliability, release cadence or team ownership.
 
 ## Alternatives considered
 
