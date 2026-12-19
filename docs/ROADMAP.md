@@ -24,6 +24,9 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 
 **Scope**
 - Validate the primary analyst persona, target process-analysis scenario and MVP boundaries.
+- Conduct lightweight user research with representative analysts: tasks, context, pain points, accessibility needs and current workarounds.
+- Map the core analyst journey and identify usability risks, user goals, key decisions and moments requiring human confirmation.
+- Define UX principles and initial usability requirements for the MVP; keep visual styling and frontend technology choices open.
 - Review the five proposed ADRs and explicitly accept, reject or revise the decisions needed for implementation.
 - Confirm security, privacy, evidence-source, data-retention and human-approval expectations.
 - Agree the initial deployment environment, operational constraints and success measures.
@@ -31,12 +34,14 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 
 **Deliverables**
 - Agreed MVP use case and non-goals.
+- Validated primary persona, core user journey, UX principles and initial usability requirements.
 - ADR statuses updated only after explicit approval.
 - Initial risk, assumption and decision log.
 - Agreed acceptance measures for the MVP and pilot.
 
 **Success criteria / exit gate**
 - [ ] A representative end-to-end analyst scenario and its expected outputs are approved.
+- [ ] The primary analyst journey, user goals, key usability risks and UX acceptance measures are documented and reviewed.
 - [ ] Every architecture decision required by the next phase has an explicit status and rationale.
 - [ ] Security/privacy, data retention and human-approval constraints are documented.
 - [ ] MVP boundaries, key risks and measurable pilot outcomes have an accountable decision owner.
@@ -111,7 +116,10 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 - Implement a provider-neutral AI Gateway with structured-output validation, timeouts, error handling and observability.
 - Keep provider-specific behavior behind adapters; keep secrets out of source control.
 - Orchestrate the agreed analyst scenario through application services, workflow, memory and quality components.
-- Provide one usable interaction entry point and the minimum interface needed to complete the scenario.
+- Design the end-to-end interaction flow, information architecture and key screen states before or alongside implementation.
+- Produce low- or mid-fidelity prototypes for the core analyst journey and review them with stakeholders/representative users.
+- Establish a lightweight UI foundation (design tokens/components/patterns) sufficient for a coherent MVP; defer premature visual-system or framework commitments.
+- Implement one usable interaction entry point and the minimum interface needed to complete the scenario, consistent with the reviewed interaction design.
 - Ensure model suggestions are validated and do not bypass authorization, human confirmation or Quality Gates.
 
 **Primary backlog**
@@ -121,11 +129,13 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 **Deliverables**
 - AI Gateway and at least one configured provider adapter.
 - A working end-to-end MVP path.
+- Reviewed interaction flows/prototypes and a documented lightweight UI foundation for the MVP.
 - Persisted project/workflow context, structured findings and next-best-action response.
 - Automated end-to-end tests and setup instructions.
 
 **Success criteria / exit gate**
 - [ ] The agreed happy-path scenario runs end to end through the application entry point.
+- [ ] Core interaction flows and key screen states have been reviewed against the Phase 0 user journey and usability requirements.
 - [ ] Project and workflow state survive application restart.
 - [ ] AI responses conform to validated contracts; provider failures and malformed output are handled safely.
 - [ ] Quality findings are produced by deterministic rules, not model assertions.
@@ -140,20 +150,23 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 **Objective:** Establish that the MVP is useful, understandable and safe in realistic process-analysis work.
 
 **Scope**
-- Run usability sessions with representative analysts and realistic, permissioned process material.
+- Run usability sessions with representative analysts and realistic, permissioned process material using task-based scenarios.
+- Observe task completion, comprehension, navigation, error recovery, trust calibration and the clarity of evidence/human-approval controls.
 - Validate extraction quality, evidence traceability, coaching usefulness and quality-rule relevance.
 - Test incomplete, contradictory and low-quality source material, as well as interruption and recovery.
 - Refine interaction design, terminology, onboarding and analyst review/approval controls.
 - Prioritize changes based on observed evidence rather than adding speculative features.
 
 **Deliverables**
-- Pilot protocol and test scenarios.
+- Pilot protocol and task-based usability test scenarios, including success measures and observation guidance.
 - User feedback and evaluation report.
 - Prioritized improvement backlog with linked Issues.
 - Updated product requirements and acceptance measures.
 
 **Success criteria / exit gate**
 - [ ] Pilot participants complete the agreed core task without developer intervention.
+- [ ] Usability findings are prioritized by severity and frequency; critical usability blockers are fixed or explicitly accepted before wider rollout.
+- [ ] Representative users can understand system status, distinguish suggestions from confirmed facts, and locate supporting evidence and approval actions.
 - [ ] Every material model-generated claim shown as a finding or knowledge candidate can be traced to source evidence or is explicitly marked unsupported/uncertain.
 - [ ] Analysts can identify, correct or reject model suggestions before they become confirmed project knowledge.
 - [ ] Critical usability, safety and data-handling issues are resolved or explicitly block wider rollout.
@@ -167,6 +180,7 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 
 **Scope**
 - Complete authentication/authorization integration and enforce project-level access boundaries.
+- Verify accessibility and interaction consistency for the supported user journeys (including keyboard operation, focus visibility, semantic structure and readable contrast as applicable).
 - Review threat model, prompt-injection defenses, untrusted document handling, secret management and data-retention controls.
 - Add operational monitoring, structured logs, traces, health checks and actionable alerts.
 - Verify backup/restore, migration safety, failure recovery, performance and cost behavior.
@@ -176,11 +190,13 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 **Deliverables**
 - Production deployment and environment configuration.
 - Security and privacy review evidence.
+- Accessibility/usability review findings and documented remediation or accepted exceptions.
 - Dashboards, alerts, runbooks and recovery procedures.
 - Release, rollback and support procedures.
 
 **Success criteria / exit gate**
 - [ ] Authorization tests prove that users cannot access another project's data by changing identifiers or references.
+- [ ] Accessibility and interaction-consistency checks cover the agreed critical user journeys; blocking issues are resolved or explicitly accepted with rationale.
 - [ ] Security review has no unresolved critical/high findings; accepted residual risks have an owner and rationale.
 - [ ] Backup restoration and application recovery are demonstrated in a test environment.
 - [ ] CI/CD deploys a versioned release to the target environment and supports a documented rollback.
@@ -194,7 +210,7 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 **Objective:** Introduce the product to its intended users and evolve it through measured feedback.
 
 **Scope**
-- Conduct a controlled release and user onboarding.
+- Conduct a controlled release and user onboarding, supported by clear in-product guidance and help content.
 - Monitor adoption, task outcomes, quality findings, model behavior, operational reliability and cost.
 - Triage feedback into defects, product improvements and new capability proposals.
 - Review quality rules, prompts, model/provider changes and architecture decisions under version control.
@@ -202,14 +218,15 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 
 **Deliverables**
 - Release and onboarding materials.
-- Product/operations review cadence and metrics.
+- Product/operations review cadence and metrics, including relevant usability/adoption signals and user feedback.
 - Maintained improvement backlog and release notes.
 - Updated ADRs and roadmap as decisions evolve.
 
 **Success criteria / exit gate**
 - [ ] Release approval and rollback readiness are documented.
 - [ ] Target users can access the product and complete the supported workflow with agreed support.
-- [ ] Product and operational metrics are collected and reviewed by named owners.
+- [ ] Product and operational metrics are collected and reviewed by named owners, including agreed user-experience/adoption indicators.
+- [ ] User feedback and observed friction are reviewed regularly and converted into prioritized, traceable improvements.
 - [ ] Feedback and incidents are converted into prioritized, traceable Issues.
 - [ ] Model, prompt and quality-rule changes are versioned and evaluated before release.
 - [ ] A post-release review records outcomes, lessons and the next delivery priorities.
@@ -241,6 +258,8 @@ Apply these principles throughout delivery:
 5. **Security by design:** project isolation, least privilege, secret handling and untrusted-document boundaries are tested, not assumed.
 6. **Incremental delivery:** prefer a small vertical slice with observable value over implementing all modules in isolation.
 7. **Reproducibility:** schema, rules, prompts, model configuration and releases are versioned sufficiently to explain behavior.
+8. **User-centered design:** design around analyst goals and real workflows; validate important interaction choices with representative users before treating them as requirements.
+9. **Usability and accessibility:** make system state, uncertainty, evidence, errors and human-approval boundaries understandable; check accessibility and interaction consistency across critical journeys.
 
 ## 5. Two-level planning and continuous roadmap control
 
@@ -257,14 +276,15 @@ The active-phase plan must include, at minimum:
 - acceptance criteria and measurable success/exit criteria;
 - validation strategy, required tests and evidence expected to demonstrate completion;
 - risks, open decisions and human approvals required;
-- progress, deviations from the overall roadmap and the reason for each deviation.
+- progress, deviations from the overall roadmap and the reason for each deviation;
+- UX/UI applicability assessment for the phase, including user journeys, interaction/design artifacts, accessibility considerations and usability validation where user-facing behavior is in scope.
 
 ### Agent operating cycle
 
 Before starting a phase, the agent MUST:
 1. Read `AGENTS.md`, this roadmap, the current active-phase plan (if any), relevant ADRs, domain/architecture documents and linked Issues/PRs.
 2. Compare the repository's actual state with the overall roadmap; distinguish completed, in-progress, blocked and not-started work using repository evidence.
-3. Prepare `docs/ACTIVE_PHASE.md` for the proposed phase with its scope, task breakdown, dependencies, deliverables, validation and measurable success criteria. Map substantial tasks to GitHub Issues and plan focused PRs; create missing Issues before implementation.
+3. Prepare `docs/ACTIVE_PHASE.md` for the proposed phase with its scope, task breakdown, dependencies, deliverables, validation and measurable success criteria. For user-facing work, explicitly assess UX/UI needs, design artifacts, accessibility and usability validation. Map substantial tasks to GitHub Issues and plan focused PRs; create missing Issues before implementation.
 4. Identify assumptions and consequential decisions. Present options, consequences and a recommendation to the project owner and wait for approval where required by `AGENTS.md`.
 5. Request human approval of the detailed phase plan before implementation begins. Approval of the overall roadmap or an earlier phase is not approval of this phase plan.
 
