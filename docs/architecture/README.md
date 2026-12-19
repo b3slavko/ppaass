@@ -62,7 +62,7 @@ These documents describe a proposed target architecture; they do not claim that 
 
 ## Component contracts
 
-The [Component Contract Standard](contracts/component-contract-standard.md) defines module-boundary, external-adapter and internal-component contracts. The [56-component definition plan](contracts/component-contract-plan.md) assigns a contract kind/depth to every catalogue ID and sequences the follow-up work. These are proposed design artifacts; detailed component contracts remain to be defined and reviewed.
+The [Component Contract Standard](contracts/component-contract-standard.md) defines module-boundary, external-adapter and internal-component contracts. The [Shared Contract Vocabulary](contracts/shared-vocabulary.md) provides canonical cross-component terms and semantics. The [56-component definition plan](contracts/component-contract-plan.md) assigns a contract kind/depth to every catalogue ID and sequences the follow-up work. These are proposed design artifacts; detailed component contracts are being defined in separately tracked batches.
 
 ## How to change the architecture
 
