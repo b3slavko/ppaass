@@ -1,0 +1,273 @@
+# Project Roadmap
+
+- **Status:** Planning baseline
+- **Issue:** [#12 — Define phased end-to-end project delivery plan](https://github.com/b3slavko/ppaass/issues/12)
+- **Product:** Process Analysis Coach
+- **Planning principle:** Deliver in small, reviewable increments; validate each phase before expanding scope.
+
+This roadmap describes a proposed path from the current design baseline to a production-ready Process Analysis Coach. It is not a schedule, funding commitment, or statement that any planned capability is already implemented. Dates, staffing, budgets and quantitative service-level targets are intentionally left open until scope and operating context are agreed.
+
+## 1. Starting point
+
+The repository currently contains:
+- an initial technology-neutral [domain model and application contracts](domain/README.md), tracked by [Issue #4](https://github.com/b3slavko/ppaass/issues/4) and completed through PR #11;
+- a proposed [target architecture](architecture/README.md), C4 views and five ADRs, all currently marked **Proposed**;
+- an initial implementation backlog: [#5 persistence](https://github.com/b3slavko/ppaass/issues/5), [#6 workflow state machine](https://github.com/b3slavko/ppaass/issues/6), [#7 structured project memory](https://github.com/b3slavko/ppaass/issues/7), [#8 deterministic Quality Engine](https://github.com/b3slavko/ppaass/issues/8), [#9 AI Gateway](https://github.com/b3slavko/ppaass/issues/9) and [#10 first vertical slice](https://github.com/b3slavko/ppaass/issues/10).
+
+The roadmap builds on these artifacts. It does not replace the detailed acceptance criteria in individual Issues.
+
+## 2. Delivery phases
+
+### Phase 0 — Product and architecture alignment
+
+**Objective:** Confirm what the first useful product must do and resolve decisions that would otherwise create expensive rework.
+
+**Scope**
+- Validate the primary analyst persona, target process-analysis scenario and MVP boundaries.
+- Review the five proposed ADRs and explicitly accept, reject or revise the decisions needed for implementation.
+- Confirm security, privacy, evidence-source, data-retention and human-approval expectations.
+- Agree the initial deployment environment, operational constraints and success measures.
+- Turn unresolved domain questions into explicit decisions or deferred scope.
+
+**Deliverables**
+- Agreed MVP use case and non-goals.
+- ADR statuses updated only after explicit approval.
+- Initial risk, assumption and decision log.
+- Agreed acceptance measures for the MVP and pilot.
+
+**Success criteria / exit gate**
+- [ ] A representative end-to-end analyst scenario and its expected outputs are approved.
+- [ ] Every architecture decision required by the next phase has an explicit status and rationale.
+- [ ] Security/privacy, data retention and human-approval constraints are documented.
+- [ ] MVP boundaries, key risks and measurable pilot outcomes have an accountable decision owner.
+
+**Dependencies:** Existing domain and architecture documentation; stakeholder decisions.
+
+### Phase 1 — Domain foundation and persistence
+
+**Objective:** Turn the agreed domain contracts into a durable, testable data foundation.
+
+**Scope**
+- Implement the initial PostgreSQL schema, migrations and persistence mappings.
+- Preserve project boundaries, process versioning, evidence provenance and audit-relevant metadata.
+- Establish transaction, concurrency, migration and rollback conventions.
+- Add repository implementations behind the domain/application ports.
+
+**Primary backlog:** [Issue #5 — PostgreSQL schema and migrations](https://github.com/b3slavko/ppaass/issues/5).
+
+**Deliverables**
+- Versioned schema and reproducible migrations.
+- Persistence adapters and repository implementations.
+- Mapping and integration tests.
+- Documented local database setup and recovery procedure.
+
+**Success criteria / exit gate**
+- [ ] A clean environment can create the database from migrations without manual schema changes.
+- [ ] Critical domain relationships and project-scope invariants are enforced by tests and appropriate database constraints.
+- [ ] Process version history and evidence/provenance references can be persisted and retrieved.
+- [ ] Migration upgrade and documented rollback/recovery procedures are verified.
+- [ ] Persistence tests run in CI.
+
+**Dependencies:** Phase 0 decisions; completed domain baseline (#4).
+
+### Phase 2 — Deterministic core capabilities
+
+**Objective:** Implement the business-critical behavior that must remain predictable and independent of LLM output.
+
+**Scope**
+- Implement workflow states, transitions, guards, interruption and resume behavior.
+- Implement structured project-memory lifecycle, provenance, confidence/status and supersession.
+- Implement versioned deterministic quality rules and explainable findings.
+- Integrate these capabilities with persistence through stable application contracts.
+
+**Primary backlog**
+- [Issue #6 — Workflow state machine](https://github.com/b3slavko/ppaass/issues/6).
+- [Issue #7 — Structured project memory](https://github.com/b3slavko/ppaass/issues/7).
+- [Issue #8 — Deterministic Quality Engine](https://github.com/b3slavko/ppaass/issues/8).
+
+These workstreams may proceed in parallel after the relevant contracts and persistence interfaces are stable. Integration order must respect their shared state and data dependencies.
+
+**Deliverables**
+- Tested workflow state machine and persistence integration.
+- Traceable project-memory services and retrieval interface.
+- Versioned quality rules, assessment results and remediation guidance.
+- Unit, contract and integration test coverage for core invariants.
+
+**Success criteria / exit gate**
+- [ ] Every documented workflow transition has a test; invalid transitions are rejected predictably.
+- [ ] Workflow state survives restart and can resume from a persisted checkpoint.
+- [ ] Knowledge items retain provenance and history; confirmed knowledge is never silently overwritten by a suggestion.
+- [ ] Identical normalized inputs and rule-set versions produce identical quality results.
+- [ ] Every quality finding identifies its rule, severity, explanation and evidence/reference or explains missing evidence.
+- [ ] Core capability contracts pass in CI.
+
+**Dependencies:** Phase 1 persistence; Phase 0 policies for approval, evidence and quality.
+
+### Phase 3 — AI integration and end-to-end MVP vertical slice
+
+**Objective:** Connect language-model capabilities to the deterministic core and demonstrate one complete analyst journey.
+
+**Scope**
+- Implement a provider-neutral AI Gateway with structured-output validation, timeouts, error handling and observability.
+- Keep provider-specific behavior behind adapters; keep secrets out of source control.
+- Orchestrate the agreed analyst scenario through application services, workflow, memory and quality components.
+- Provide one usable interaction entry point and the minimum interface needed to complete the scenario.
+- Ensure model suggestions are validated and do not bypass authorization, human confirmation or Quality Gates.
+
+**Primary backlog**
+- [Issue #9 — Central AI Gateway](https://github.com/b3slavko/ppaass/issues/9).
+- [Issue #10 — First Process Analysis Coach vertical slice](https://github.com/b3slavko/ppaass/issues/10).
+
+**Deliverables**
+- AI Gateway and at least one configured provider adapter.
+- A working end-to-end MVP path.
+- Persisted project/workflow context, structured findings and next-best-action response.
+- Automated end-to-end tests and setup instructions.
+
+**Success criteria / exit gate**
+- [ ] The agreed happy-path scenario runs end to end through the application entry point.
+- [ ] Project and workflow state survive application restart.
+- [ ] AI responses conform to validated contracts; provider failures and malformed output are handled safely.
+- [ ] Quality findings are produced by deterministic rules, not model assertions.
+- [ ] The analyst receives an actionable next best action grounded in current workflow state and quality findings.
+- [ ] Integration tests cover the happy path and at least one failure/recovery path.
+- [ ] No provider SDK dependency leaks into the domain layer.
+
+**Dependencies:** Phase 2 core capabilities; stable application contracts; Phase 0 provider, privacy and approval decisions.
+
+### Phase 4 — Product validation and controlled pilot
+
+**Objective:** Establish that the MVP is useful, understandable and safe in realistic process-analysis work.
+
+**Scope**
+- Run usability sessions with representative analysts and realistic, permissioned process material.
+- Validate extraction quality, evidence traceability, coaching usefulness and quality-rule relevance.
+- Test incomplete, contradictory and low-quality source material, as well as interruption and recovery.
+- Refine interaction design, terminology, onboarding and analyst review/approval controls.
+- Prioritize changes based on observed evidence rather than adding speculative features.
+
+**Deliverables**
+- Pilot protocol and test scenarios.
+- User feedback and evaluation report.
+- Prioritized improvement backlog with linked Issues.
+- Updated product requirements and acceptance measures.
+
+**Success criteria / exit gate**
+- [ ] Pilot participants complete the agreed core task without developer intervention.
+- [ ] Every material model-generated claim shown as a finding or knowledge candidate can be traced to source evidence or is explicitly marked unsupported/uncertain.
+- [ ] Analysts can identify, correct or reject model suggestions before they become confirmed project knowledge.
+- [ ] Critical usability, safety and data-handling issues are resolved or explicitly block wider rollout.
+- [ ] Pilot outcomes are compared with the measures agreed in Phase 0, and a go/no-go decision is recorded.
+
+**Dependencies:** Phase 3 MVP; access to representative users and approved test material.
+
+### Phase 5 — Production readiness and operational hardening
+
+**Objective:** Make the validated product supportable, secure, observable and recoverable in its intended environment.
+
+**Scope**
+- Complete authentication/authorization integration and enforce project-level access boundaries.
+- Review threat model, prompt-injection defenses, untrusted document handling, secret management and data-retention controls.
+- Add operational monitoring, structured logs, traces, health checks and actionable alerts.
+- Verify backup/restore, migration safety, failure recovery, performance and cost behavior.
+- Establish CI/CD, environment configuration, release and rollback procedures.
+- Define support ownership, incident handling and operational documentation.
+
+**Deliverables**
+- Production deployment and environment configuration.
+- Security and privacy review evidence.
+- Dashboards, alerts, runbooks and recovery procedures.
+- Release, rollback and support procedures.
+
+**Success criteria / exit gate**
+- [ ] Authorization tests prove that users cannot access another project's data by changing identifiers or references.
+- [ ] Security review has no unresolved critical/high findings; accepted residual risks have an owner and rationale.
+- [ ] Backup restoration and application recovery are demonstrated in a test environment.
+- [ ] CI/CD deploys a versioned release to the target environment and supports a documented rollback.
+- [ ] Operational dashboards and alerts cover availability, errors, latency and AI-provider failures/cost signals.
+- [ ] Agreed performance, availability, retention and recovery targets are tested and documented.
+
+**Dependencies:** Phase 4 validation; agreed deployment, identity, security and operating requirements.
+
+### Phase 6 — Release, adoption and continuous improvement
+
+**Objective:** Introduce the product to its intended users and evolve it through measured feedback.
+
+**Scope**
+- Conduct a controlled release and user onboarding.
+- Monitor adoption, task outcomes, quality findings, model behavior, operational reliability and cost.
+- Triage feedback into defects, product improvements and new capability proposals.
+- Review quality rules, prompts, model/provider changes and architecture decisions under version control.
+- Expand scope only when evidence and capacity justify it.
+
+**Deliverables**
+- Release and onboarding materials.
+- Product/operations review cadence and metrics.
+- Maintained improvement backlog and release notes.
+- Updated ADRs and roadmap as decisions evolve.
+
+**Success criteria / exit gate**
+- [ ] Release approval and rollback readiness are documented.
+- [ ] Target users can access the product and complete the supported workflow with agreed support.
+- [ ] Product and operational metrics are collected and reviewed by named owners.
+- [ ] Feedback and incidents are converted into prioritized, traceable Issues.
+- [ ] Model, prompt and quality-rule changes are versioned and evaluated before release.
+- [ ] A post-release review records outcomes, lessons and the next delivery priorities.
+
+**Dependencies:** Phase 5 production readiness and explicit release approval.
+
+## 3. Phase overview and dependency flow
+
+| Phase | Main outcome | Depends on |
+|---|---|---|
+| 0. Alignment | Approved MVP boundaries and implementation decisions | Existing design baseline |
+| 1. Domain & persistence | Durable data foundation | Phase 0; domain baseline |
+| 2. Deterministic core | Workflow, memory and quality capabilities | Phase 1 |
+| 3. AI & MVP slice | One working end-to-end analyst journey | Phase 2; AI Gateway |
+| 4. Pilot | Evidence of usefulness, usability and safety | Phase 3 |
+| 5. Production readiness | Secure, observable and recoverable deployment | Phase 4 |
+| 6. Release & evolution | Controlled adoption and measured improvement | Phase 5 |
+
+The sequence is a set of exit gates, not a requirement that every activity be strictly serial. Work may overlap where interfaces, decisions and dependencies are stable. A later phase must not be declared complete merely because its code has been written; its exit criteria must be demonstrated.
+
+## 4. Cross-phase quality principles
+
+Apply these principles throughout delivery:
+
+1. **Human authority:** the analyst remains responsible for confirming business facts and accepting process improvements.
+2. **Evidence first:** material findings and knowledge candidates retain source provenance; uncertainty is visible.
+3. **Deterministic control:** authorization, workflow transitions and Quality Gates are enforced by application/domain logic, not by LLM instructions.
+4. **Traceability:** requirements, decisions, Issues, PRs, tests and releases should be linkable.
+5. **Security by design:** project isolation, least privilege, secret handling and untrusted-document boundaries are tested, not assumed.
+6. **Incremental delivery:** prefer a small vertical slice with observable value over implementing all modules in isolation.
+7. **Reproducibility:** schema, rules, prompts, model configuration and releases are versioned sufficiently to explain behavior.
+
+## 5. How to manage the roadmap
+
+- Keep this document at phase and outcome level; put implementation tasks and detailed acceptance criteria in GitHub Issues.
+- Every substantial change should have an Issue and a focused PR, following [AGENTS.md](../AGENTS.md).
+- Link Issues to the phase they support and record cross-Issue dependencies explicitly.
+- Close a phase only when its exit criteria are evidenced in merged PRs, tests, pilot results or an explicit decision record.
+- Update this roadmap through a PR when scope, sequencing, phase gates or material assumptions change.
+- Do not add target dates or effort estimates without an agreed capacity and delivery model.
+- Record architecture decisions in ADRs; a roadmap update does not itself approve an ADR.
+
+## 6. Explicitly not committed by this roadmap
+
+The roadmap does not currently commit to:
+- a fixed delivery date, budget, staffing level or vendor;
+- enterprise integrations, BPMN conformance, RACI governance or external task execution;
+- multi-tenant SaaS scale, microservices or a distributed deployment;
+- a specific model/provider, quality score threshold or service-level objective before validation;
+- automatic approval or execution of process changes by an LLM.
+
+These may be considered through evidence-backed Issues and, where consequential, ADRs.
+
+## 7. Roadmap acceptance checklist
+
+- [x] Delivery phases cover alignment through controlled release and continuous improvement.
+- [x] Each phase defines objective, scope, deliverables, dependencies and measurable exit criteria.
+- [x] Existing MVP Issues #5–#10 are mapped to the relevant phases.
+- [x] Pilot, security, operations and rollout are included.
+- [x] Proposed decisions and future capabilities are not presented as implemented facts.
+- [x] The roadmap is explicitly a planning baseline, not a dated commitment.
