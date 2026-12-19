@@ -23,7 +23,18 @@ Evidence not yet available:
 
 All statements about user needs below are therefore **hypotheses to validate** unless explicitly marked as an existing project constraint.
 
-## 2. Proposed primary persona
+## 2. Confirmed MVP product direction
+
+The project owner confirmed the following UX and scope decisions on 2026-12-19:
+
+- The primary work surface is a continuous analyst–agent conversational workspace.
+- The four existing wireframe screens are retained as structured artifact views accessible from that workspace; they are not a sequential wizard.
+- Each analysis has exactly one analyst. That analyst is the only in-product user, supplies all information and context, and makes all analysis decisions.
+- Multi-analyst collaboration and separate in-product reviewer/approver roles are outside MVP scope.
+
+These decisions define the current design baseline. The detailed persona, task assumptions and usability of the proposed interaction still require validation; this confirmation is not evidence of completed user research.
+
+## 3. Proposed primary persona
 
 ### Process analyst — primary user (provisional)
 
@@ -48,9 +59,9 @@ All statements about user needs below are therefore **hypotheses to validate** u
 
 An MVP analysis has exactly one assigned analyst as its sole in-product user and decision-maker. That analyst supplies all context and source material, answers the agent's questions, corrects generated candidates, and makes every analysis decision. The MVP does not include multi-analyst collaboration, shared editing, role-based review queues, or separate in-product approver personas.
 
-Process owners, SMEs, sponsors, security/data owners and IT operators may exist around the analyst as offline information sources or organizational stakeholders. They are not additional users participating in the same MVP analysis. The analyst gathers and enters any relevant information from them and remains responsible for recording its provenance and status. This boundary does not grant the analyst authority to make organizational decisions outside their remit; it only defines who interacts with the MVP.
+Process owners, SMEs, sponsors, security/data owners and IT operators may exist around the analyst as offline information sources or organizational stakeholders. They are not additional users participating in the same MVP analysis. The analyst gathers and enters any relevant information from them and remains responsible for recording its provenance and status. The MVP does not provide direct collaboration or approval flows for these external stakeholders. This boundary does not grant the analyst authority to make organizational decisions outside their remit; it only defines who interacts with the MVP.
 
-## 3. Proposed MVP scenario
+## 4. Proposed MVP scenario
 
 **Scenario:** One analyst works with the Process Analysis Coach agent in a continuous conversational workspace to prepare a structured assessment of one bounded business process from permissioned documents and/or information gathered by the analyst. The agent asks focused questions, structures candidate activities and roles, identifies gaps and evidence-linked findings, invokes deterministic quality assessment, and proposes the next useful action. The analyst supplies all information, resolves ambiguity and makes every decision.
 
@@ -80,7 +91,7 @@ Process owners, SMEs, sponsors, security/data owners and IT operators may exist 
 - **Permission denied:** stop access to the project/source and explain the authorization boundary without revealing protected content.
 - **Analyst interruption:** preserve an understandable draft/review state; exact persistence and recovery behavior remains subject to architecture decisions.
 
-## 4. Expected MVP outputs
+## 5. Expected MVP outputs
 
 The proposed minimum analyst-facing outputs are:
 
@@ -93,7 +104,7 @@ The proposed minimum analyst-facing outputs are:
 
 These are proposed product outputs, not implemented capabilities.
 
-## 5. MVP boundaries
+## 6. MVP boundaries
 
 ### Include in the MVP hypothesis
 
@@ -118,7 +129,7 @@ These are proposed product outputs, not implemented capabilities.
 - Benefits realization tracking, advanced dashboards or predictive analytics.
 - Production UI design-system or frontend framework selection in Phase 0.
 
-## 6. UX principles and initial usability requirements
+## 7. UX principles and initial usability requirements
 
 | Principle | Requirement / observable behavior |
 |---|---|
@@ -133,7 +144,7 @@ These are proposed product outputs, not implemented capabilities.
 | Accessible by default | Use semantic headings/controls, keyboard-reachable navigation, visible focus, readable contrast, non-color status labels and responsive layouts. Validate with representative users and applicable accessibility guidance later. |
 | Honest system status | Separate completed, in-progress, blocked, failed and awaiting-human-review states; do not imply background work or synchronization has completed without evidence. |
 
-## 7. Wireframe coverage
+## 8. Wireframe coverage
 
 The [standalone HTML wireframe](wireframes/mvp-analyst-journey.html) is organized around one primary work area plus four artifact views:
 
@@ -147,11 +158,11 @@ The [standalone HTML wireframe](wireframes/mvp-analyst-journey.html) is organize
 
 The four existing screens are retained as artifact views, not sequential wizard steps. The conversational work area is the default landing surface and the primary interaction model. The wireframe is static and illustrative; it does not implement a real agent, persistence, authorization or quality evaluation.
 
-## 8. Open questions for review
+## 9. Open questions for review
 
 | Question | Initial recommendation | Required input |
 |---|---|---|
-| Is one analyst the only in-product user for each MVP analysis? | Yes; one analyst supplies all information and makes all decisions. External stakeholders are offline information sources, not additional in-product participants. | Project owner |
+| Does the conversational workspace make it easy for the sole analyst to supply context, answer questions and control the analysis? | Validate with a representative analyst using a realistic, sanitized task. | Representative analyst |
 | What is the first process-analysis method and output format? | Start with structured activities/roles and a review-ready report; defer BPMN. | Analysts / domain stakeholders |
 | Which source types must the first journey support? | Choose one or two permissioned source types after observing current practice. | Analysts / data owner |
 | How should the sole analyst record facts they cannot personally verify? | Preserve source provenance and distinguish reported, inferred, disputed and analyst-confirmed information; organizational authority remains outside the MVP's user-role model. | Project owner / governance |
@@ -159,7 +170,7 @@ The four existing screens are retained as artifact views, not sequential wizard 
 | What must the review-ready summary contain? | Process scope, activities, roles, evidence-linked findings, quality results and next action. | Analysts / process owners |
 | Which accessibility requirements or assistive technologies are relevant? | Gather organizational standards and user needs before detailed UI design. | Intended users / accessibility reviewer |
 
-## 9. Discovery and review plan
+## 10. Discovery and review plan
 
 Before treating the persona, pain points, single-analyst boundary or scenario as approved:
 
@@ -178,7 +189,7 @@ Before treating the persona, pain points, single-analyst boundary or scenario as
 | Representative analyst review | Pending | Participant and method to be recorded; if unavailable, record limitation and obtain explicit acceptance |
 | Wireframe walkthrough | Pending | Tasks, observations and resulting changes to be recorded |
 
-## 10. References
+## 11. References
 
 - [Phase 0 execution plan](../ACTIVE_PHASE.md)
 - [Project roadmap](../ROADMAP.md)
