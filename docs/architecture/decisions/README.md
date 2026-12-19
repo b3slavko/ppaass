@@ -11,10 +11,10 @@ Use sequential identifiers and preserve accepted decisions. If a decision is sup
 | [ADR-0001](ADR-0001-modular-monolith.md) | Modular monolith as the initial deployment shape | Accepted |
 | [ADR-0002](ADR-0002-deterministic-quality-engine.md) | LLM-assisted Process Quality Expert with deterministic gates | Accepted |
 | [ADR-0003](ADR-0003-structured-project-memory.md) | Structured, traceable project memory | Accepted |
-| [ADR-0004](ADR-0004-postgresql-and-vector-retrieval.md) | PostgreSQL as the source of truth; vector search as an auxiliary capability | Proposed |
+| [ADR-0004](ADR-0004-postgresql-and-vector-retrieval.md) | PostgreSQL source of truth, pluggable document storage and optional vector search | Accepted |
 | [ADR-0005](ADR-0005-central-ai-gateway.md) | Central AI Gateway and provider adapter | Proposed |
 
-ADR-0001, ADR-0002 and ADR-0003 have been explicitly accepted by the project owner. ADR-0004 and ADR-0005 remain Proposed and require separate review and approval.
+ADR-0001 through ADR-0004 have been explicitly accepted by the project owner. ADR-0005 remains Proposed and requires separate review and approval.
 
 ## Status lifecycle
 
