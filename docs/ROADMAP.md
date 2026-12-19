@@ -242,9 +242,49 @@ Apply these principles throughout delivery:
 6. **Incremental delivery:** prefer a small vertical slice with observable value over implementing all modules in isolation.
 7. **Reproducibility:** schema, rules, prompts, model configuration and releases are versioned sufficiently to explain behavior.
 
-## 5. How to manage the roadmap
+## 5. Two-level planning and continuous roadmap control
 
-- Keep this document at phase and outcome level; put implementation tasks and detailed acceptance criteria in GitHub Issues.
+The project must maintain two complementary planning levels:
+
+1. **Overall plan — this file (`docs/ROADMAP.md`).** It is the stable, end-to-end view of all phases, their outcomes, dependencies and exit gates.
+2. **Active-phase plan — `docs/ACTIVE_PHASE.md`.** This is the detailed execution plan for the one phase currently being prepared or delivered. It is created before work on that phase begins, updated as evidence and decisions emerge, and archived or replaced when the phase closes and the next phase is prepared. At most one phase is active at a time unless the project owner explicitly approves parallel phases.
+
+The active-phase plan must include, at minimum:
+- phase identifier, name, status and link to this roadmap;
+- objective, context, assumptions, constraints and explicit out-of-scope items;
+- deliverables and work breakdown into reviewable tasks;
+- linked GitHub Issues, dependencies and proposed PR sequence;
+- acceptance criteria and measurable success/exit criteria;
+- validation strategy, required tests and evidence expected to demonstrate completion;
+- risks, open decisions and human approvals required;
+- progress, deviations from the overall roadmap and the reason for each deviation.
+
+### Agent operating cycle
+
+Before starting a phase, the agent MUST:
+1. Read `AGENTS.md`, this roadmap, the current active-phase plan (if any), relevant ADRs, domain/architecture documents and linked Issues/PRs.
+2. Compare the repository's actual state with the overall roadmap; distinguish completed, in-progress, blocked and not-started work using repository evidence.
+3. Prepare `docs/ACTIVE_PHASE.md` for the proposed phase with its scope, task breakdown, dependencies, deliverables, validation and measurable success criteria. Map substantial tasks to GitHub Issues and plan focused PRs; create missing Issues before implementation.
+4. Identify assumptions and consequential decisions. Present options, consequences and a recommendation to the project owner and wait for approval where required by `AGENTS.md`.
+5. Request human approval of the detailed phase plan before implementation begins. Approval of the overall roadmap or an earlier phase is not approval of this phase plan.
+
+During execution, the agent MUST:
+- Reconcile actual progress against both plans at the start and end of each substantial work session and before opening a PR.
+- Keep task status, linked Issues/PRs, validation evidence, risks and blockers current in `docs/ACTIVE_PHASE.md`.
+- Re-check the overall roadmap whenever scope, dependency, sequencing, acceptance criteria or a phase assumption changes.
+- Propose a correction when repository evidence shows that the overall roadmap is stale or infeasible. Explain the impact and alternatives; obtain human approval for material changes, then update this roadmap through a focused PR. Never silently rewrite agreed scope or success criteria.
+- Stop and seek a decision when a material architecture, security, data, cost or user-facing decision is not already covered by an accepted decision.
+
+At phase completion, the agent MUST:
+- Verify every phase exit criterion against merged changes, test results, review/pilot evidence or explicit decision records; do not mark a criterion complete based only on implementation claims.
+- Summarize deviations, unresolved risks and lessons, and update the overall roadmap if the approved plan or sequencing changed.
+- Mark the active-phase plan complete and retain it as history (for example, move it to `docs/phase-plans/` through a PR); then prepare the next phase's detailed plan and obtain approval before starting it.
+
+The overall roadmap remains the single source of truth for the end-to-end direction; the active-phase plan is the single source of truth for current execution detail. GitHub Issues track actionable work, and PRs provide reviewed implementation increments. Do not duplicate full task descriptions between these artifacts.
+
+## 6. How to manage the roadmap
+
+- Keep this document at phase and outcome level; put implementation tasks and detailed acceptance criteria in GitHub Issues and the active-phase plan.
 - Every substantial change should have an Issue and a focused PR, following [AGENTS.md](../AGENTS.md).
 - Link Issues to the phase they support and record cross-Issue dependencies explicitly.
 - Close a phase only when its exit criteria are evidenced in merged PRs, tests, pilot results or an explicit decision record.
