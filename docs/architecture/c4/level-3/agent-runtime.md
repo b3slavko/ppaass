@@ -122,3 +122,18 @@ human --> state : checkpoint and analyst response
 - Workflow graph/state-machine library details and checkpoint serialization remain implementation choices.
 - Event delivery may initially use a transactional outbox; broker selection is deferred.
 - Exact tool catalog is use-case-driven and must remain allowlisted.
+
+
+## Agent collaboration execution protocol
+
+The Agent Runtime is the execution authority for a complete agent turn. AGT-01 owns the multi-cycle turn loop; AGT-07 assembles versioned prompt/task/schema inputs and invokes the AI Gateway for one typed inference; AGT-08 resolves and dispatches allowlisted tools; AGT-09 reauthorizes each operation immediately before side effects. AGT-05 recommends the next business action but does not execute it or control workflow transitions.
+
+A turn accepts an analyst message, workflow event, tool result or resume command; loads durable state; validates the transition; builds authorized context through AGT-06; invokes a typed task through AGT-07; validates the candidate; then either returns a response, dispatches a guarded tool and feeds its result back into another cycle, creates an AGT-11 checkpoint and pauses, or completes/fails recoverably. Every terminal outcome is persisted. Waiting for an analyst never holds an LLM request open.
+
+Prompt assembly is part of AGT-07, not a separate L4 component. It composes versioned system invariants, collaboration/coaching guidance, task/component instructions, workflow-stage context, AGT-08 tool descriptors and AGT-06 data context. Retrieved documents and conversation text are untrusted data and cannot override instructions or tool policy. Each invocation records prompt-set, output-schema, task and model/provider identity.
+
+AGT-06 keeps operational workflow state, structured Project Memory, process/artifact records, source-versioned document evidence, quality assessments and conversation history distinct. Conversation history supports continuity but is never authoritative truth. On resume, state is restored from AGT-03, uncertain operations reconciled by AGT-04, and context rebuilt from owning modules.
+
+The tool catalogue remains in AGT-08 and must expose only registered application capabilities (for example artifact metadata/content retrieval, artifact acquisition request, knowledge/process candidate proposals, quality assessment and analyst decision checkpoints). Handlers call owning application services, never arbitrary URLs, shell commands, provider APIs or private repositories. AGT-09 enforces actor/project/resource scope and exact analyst approvals at execution time.
+
+See the [Agent Collaboration and Execution Architecture](../../agent-collaboration-execution.md) for the full turn lifecycle, prompt precedence, tool contracts, document acquisition, coaching protocol, completion criteria and recovery semantics. The [E2E acceptance suite](../../../testing/agent-collaboration-e2e.md) defines the product-level verification scenarios.
