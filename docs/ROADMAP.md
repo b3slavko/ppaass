@@ -282,7 +282,7 @@ At phase completion, the agent MUST:
 
 The overall roadmap remains the single source of truth for the end-to-end direction; the active-phase plan is the single source of truth for current execution detail. GitHub Issues track actionable work, and PRs provide reviewed implementation increments. Do not duplicate full task descriptions between these artifacts.
 
-## 6. How to manage the roadmap
+## 6. Roadmap maintenance rules
 
 - Keep this document at phase and outcome level; put implementation tasks and detailed acceptance criteria in GitHub Issues and the active-phase plan.
 - Every substantial change should have an Issue and a focused PR, following [AGENTS.md](../AGENTS.md).
