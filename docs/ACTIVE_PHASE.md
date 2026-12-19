@@ -1,11 +1,11 @@
 # Active Phase Plan — Phase 0: Product and Architecture Alignment
 
-- **Status:** Prepared — awaiting project-owner approval
+- **Status:** Approved by project owner — execution authorized
 - **Phase:** 0
 - **Roadmap:** [Project Roadmap](ROADMAP.md#phase-0--product-and-architecture-alignment)
 - **Tracking Issue:** [#14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14)
 - **Prepared through:** roadmap baseline and UX/UI planning guidance merged in [PR #23](https://github.com/b3slavko/ppaass/pull/23)
-- **Execution status:** Not started. This plan does not itself approve Phase 0 decisions or authorize implementation.
+- **Execution status:** Authorized to start. Approval of this plan authorizes Phase 0 work only; individual ADRs, product decisions and implementation-phase work still require their defined approvals.
 
 ## 1. Purpose and expected outcome
 
@@ -233,6 +233,7 @@ Where legal, privacy, security, procurement, accessibility or enterprise IT expe
 | Date | Update | Evidence |
 |---|---|---|
 | 2026-12-19 | Phase 0 plan refreshed on `main` after PR #23 merged; UX/UI discovery, journey and usability requirements incorporated. Awaiting project-owner approval. | [PR #23](https://github.com/b3slavko/ppaass/pull/23); Issues #14–#18 |
+| 2026-12-19 | Project owner approved the Phase 0 plan; Phase 0 execution is authorized. This approval does not approve individual ADRs or authorize Phase 1 implementation. | Project-owner approval in project conversation |
 | 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria. No wireframes have been created yet; this is a plan update only. | `docs/ACTIVE_PHASE.md`; Issue #15 |
 | 2026-12-19 | Expanded Phase 0 architecture work to require complete C4 Level 3 decomposition for all in-scope application containers and Level 4 design documentation for every identified component, with a coverage/traceability matrix. No diagrams or component specifications have been created by this plan update. | `docs/ACTIVE_PHASE.md`; Issue #16 |
 
