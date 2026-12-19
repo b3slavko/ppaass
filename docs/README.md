@@ -11,12 +11,15 @@ docs/
 ├── ACTIVE_PHASE.md
 ├── domain/
 │   └── README.md
+├── testing/
+│   └── agent-collaboration-e2e.md
 ├── ux/
 │   ├── README.md
 │   └── wireframes/
 │       └── mvp-analyst-journey.html
 └── architecture/
     ├── README.md
+    ├── agent-collaboration-execution.md
     ├── c4/
     │   ├── README.md
     │   ├── component-catalogue.md
@@ -55,6 +58,6 @@ This tree reflects the documentation files currently tracked in the repository. 
 - The [Project Roadmap](ROADMAP.md) defines proposed delivery phases and exit criteria. It is a planning baseline, not a dated commitment or a statement of implemented functionality.
 - The [Active Phase Plan](ACTIVE_PHASE.md) contains the detailed Phase 0 execution plan, approved for execution by the project owner. Workstream W0.1 is complete as a project-owner-approved desk-based baseline; representative-user validation and further ergonomic refinement are deferred to development/pilot. See the [product and UX baseline](ux/README.md) and [low-fidelity HTML wireframe](ux/wireframes/mvp-analyst-journey.html).
 - The [Domain Model and Application Contracts](domain/README.md) define the initial technology-neutral MVP domain baseline. They are design artifacts, not implemented behavior.
-- The [Architecture overview](architecture/README.md) describes the target architecture, including the [C4 diagrams](architecture/c4/README.md), [Level 3 component catalogue](architecture/c4/component-catalogue.md), eight Level 3 views, eight Level 4 views and five [accepted Architecture Decision Records](architecture/decisions/README.md). The [component contract standard](architecture/contracts/component-contract-standard.md) and [56-component contract plan](architecture/contracts/component-contract-plan.md) define the proposed follow-up contract work; detailed contracts are not yet complete.
+- The [Architecture overview](architecture/README.md) describes the target architecture, including the [C4 diagrams](architecture/c4/README.md), [Level 3 component catalogue](architecture/c4/component-catalogue.md), eight Level 3 views, eight Level 4 views and five [accepted Architecture Decision Records](architecture/decisions/README.md). The [Agent Collaboration and Execution Architecture](architecture/agent-collaboration-execution.md) defines the agent-turn, prompt, tool, context, coaching and completion protocols. The [E2E acceptance suite](testing/agent-collaboration-e2e.md) specifies product-level verification; both are design/test specifications, not implemented behavior. The [component contract standard](architecture/contracts/component-contract-standard.md) and [56-component contract plan](architecture/contracts/component-contract-plan.md) define the proposed follow-up contract work; detailed contracts are not yet complete.
 
 These documents describe a proposed target architecture, domain baseline and delivery plan, not an implemented or deployed system. The status of each architectural decision is authoritative in its ADR.
