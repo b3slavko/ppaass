@@ -188,3 +188,15 @@ All cross-module operations use the applicable B0 fields: operationId, projectId
 - AI Gateway is the only provider integration; Project Memory/Document Service are evidence/knowledge owners; AUTH is access-policy authority.
 - No HTTP route, broker, event bus, storage protocol, rule language or prompt template format is prescribed by these logical contracts.
 - Combined assessment status vocabulary, partial-path policy, evidence freshness/cache policy, retention and audit-outage behavior remain open and must be resolved by owning architecture/security decisions before implementation.
+
+
+### B3 D1 operation, event and lifecycle supplements
+
+The following per-component supplements complete the D1 template. Event delivery mechanism and exact telemetry backend remain implementation choices; all emitted events use B0 event identity, schema version, project scope where applicable, UTC occurrence time and correlation/causation metadata.
+
+| Component | Named operations, kind, caller and side effect | Events and observability | Configuration and lifecycle |
+|---|---|---|---|
+| QLT-01 | evaluateAssessment — command from AGT-10; coordinates both paths and requests immutable persistence. getAssessment — query from authorized caller. | Assessment completion is reported only after QLT-07 persistence; trace expert/rule/evidence paths separately with safe outcome metadata. | Assessment input/profile schema is versioned; combined status and partial-path policy remain open. |
+| QLT-02 | analyzeProcessQuality — AI task invocation from QLT-01; no durable domain side effect. | No domain event owned; record task/model/prompt/schema identity, latency and safe failure/usage metadata. | Prompt and output schema are versioned; model selection and capabilities are AI Gateway-owned. |
+| QLT-04 | resolveEvidence/validateEvidenceSet — queries from QLT-01 and evidence-consuming collaborators; no source mutation. | No domain event owned; access/audit facts are emitted by the owning authorization/document/memory service; correlate each source resolution. | Evidence freshness, cache and retention policy are owned by Document Service/Project Memory and Issue #17; source version is immutable in an assessment snapshot. |
+| QLT-07 | composeAndPersistAssessment — command from QLT-01; getAssessment — query from authorized callers; persists immutable assessment. | Emit QualityAssessmentCompleted only after durable acceptance; event uses B0 envelope and references AssessmentId, never full source content. | Assessment schema is versioned; assessment records are immutable. Combined status vocabulary remains open and cannot be guessed in this contract. |
