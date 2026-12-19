@@ -29,6 +29,10 @@ No component is automatically a REST endpoint, microservice, deployment unit, da
 7. Record unresolved policy/technology choices as open questions with owner and decision point; do not silently guess.
 8. Do not start implementation Issues #5–#10 as part of this plan.
 
+### 2.2 B1 — identity, authorization and API boundary
+
+B1 is tracked separately in [Issue #32](https://github.com/b3slavko/ppaass/issues/32) and its draft contract records are being delivered in [PR #34](https://github.com/b3slavko/ppaass/pull/34). Scope: AUTH-01..05 and API-01..06 (11/11 records). Records are Draft pending architecture review and project-owner acceptance. The [traceability matrix](../c4/traceability-matrix.md) links each record and marks all other component contracts Planned. B1 depends on the B0 vocabulary in [PR #33](https://github.com/b3slavko/ppaass/pull/33).
+
 ### 2.1 B0 — shared vocabulary baseline
 
 B0 is delivered as a shared cross-cutting reference in [Shared Contract Vocabulary and Cross-cutting Semantics](shared-vocabulary.md), tracked by [Issue #31](https://github.com/b3slavko/ppaass/issues/31). It standardizes actor/authority and project/resource scope, identifiers and version kinds, provenance, domain terms, operation metadata, idempotency/concurrency, result/failure categories, event semantics and security handling. B1–B9 MUST reuse it; amendments discovered by later batches must be reviewed and propagated rather than creating competing definitions.
