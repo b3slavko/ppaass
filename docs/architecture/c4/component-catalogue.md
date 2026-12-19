@@ -1,0 +1,144 @@
+# C4 Component Catalogue — Level 3
+
+**Status:** Proposed target architecture; Level 3 baseline  
+**Issue:** [#26 — Complete C4 Level 3 and Level 4 architecture documentation](https://github.com/b3slavko/ppaass/issues/26)  
+**Source:** [C4 diagrams](README.md)  
+**Scope:** All eight application containers retained in the approved Level 2 view.
+
+This catalogue is the coverage register for Level 3. It does not claim that any component is implemented. Level 4 coverage is a separate deliverable and remains pending.
+
+## Container coverage
+
+| L2 ID | Container | L3 document | Component count | Coverage |
+|---|---|---|---:|---|
+| WEB | Web Application | [web-application.md](level-3/web-application.md) | 7 | Complete |
+| API | Backend API | [backend-api.md](level-3/backend-api.md) | 6 | Complete |
+| AUTH | Authorization and Project Policy | [authorization-project-policy.md](level-3/authorization-project-policy.md) | 5 | Complete |
+| AGT | Agent Runtime | [agent-runtime.md](level-3/agent-runtime.md) | 13 | Complete |
+| QLT | Quality Engine | [quality-engine.md](level-3/quality-engine.md) | 7 | Complete |
+| AI | AI Gateway | [ai-gateway.md](level-3/ai-gateway.md) | 6 | Complete |
+| DOC | Document Service | [document-service.md](level-3/document-service.md) | 7 | Complete |
+| WRK | Background Worker (optional) | [background-worker.md](level-3/background-worker.md) | 5 | Complete |
+| **Total** | **8 application containers** | **8 L3 views** | **56** | **Complete** |
+
+Data stores in L2 are not application containers requiring separate L3 decomposition. Their access boundaries and responsibilities are described by the owning application modules and storage ports.
+
+## Component register
+
+### WEB — Web Application
+
+| Component ID | Name |
+|---|---|
+| WEB-01 | Workspace Shell |
+| WEB-02 | Conversation Panel |
+| WEB-03 | Artifact View Host |
+| WEB-04 | Process Model View |
+| WEB-05 | Findings and Quality View |
+| WEB-06 | Evidence Viewer |
+| WEB-07 | API Client |
+
+### API — Backend API
+
+| Component ID | Name |
+|---|---|
+| API-01 | API Router |
+| API-02 | Authentication Adapter |
+| API-03 | Request Context Resolver |
+| API-04 | Application Use-case Facade |
+| API-05 | Contract and DTO Mapper |
+| API-06 | Request Integrity Handler |
+
+### AUTH — Authorization and Project Policy
+
+| Component ID | Name |
+|---|---|
+| AUTH-01 | Identity Claims Mapper |
+| AUTH-02 | Project Membership Resolver |
+| AUTH-03 | Authorization Policy Evaluator |
+| AUTH-04 | Resource Scope Guard |
+| AUTH-05 | Authorization Audit Publisher |
+
+### AGT — Agent Runtime
+
+| Component ID | Name |
+|---|---|
+| AGT-01 | Workflow Orchestrator |
+| AGT-02 | Transition Policy |
+| AGT-03 | Workflow State Repository |
+| AGT-04 | Workflow Recovery Manager |
+| AGT-05 | Next Best Action Selector |
+| AGT-06 | Context Builder |
+| AGT-07 | LLM Task Coordinator |
+| AGT-08 | Tool Registry and Executor |
+| AGT-09 | Tool Policy Guard |
+| AGT-10 | Quality Gate Coordinator |
+| AGT-11 | Human Checkpoint Manager |
+| AGT-12 | Project Memory Access |
+| AGT-13 | Agent Event Publisher |
+
+### QLT — Quality Engine
+
+| Component ID | Name |
+|---|---|
+| QLT-01 | Quality Analysis Coordinator |
+| QLT-02 | LLM Quality Analyst |
+| QLT-03 | Finding Normalizer |
+| QLT-04 | Evidence Linker |
+| QLT-05 | Deterministic Rule Evaluator |
+| QLT-06 | Rule Set Registry |
+| QLT-07 | Assessment and Gate Resolver |
+
+### AI — AI Gateway
+
+| Component ID | Name |
+|---|---|
+| AI-01 | Task Model Configuration |
+| AI-02 | Provider Capability Registry |
+| AI-03 | Request Router |
+| AI-04 | OpenAI-compatible Provider Adapter |
+| AI-05 | Response Normalizer and Validator |
+| AI-06 | AI Observability and Secret Manager |
+
+### DOC — Document Service
+
+| Component ID | Name |
+|---|---|
+| DOC-01 | Document Identity Registry |
+| DOC-02 | Document Version Manager |
+| DOC-03 | Document Storage Port |
+| DOC-04 | Local File Storage Provider |
+| DOC-05 | SharePoint Synchronization Adapter |
+| DOC-06 | S3-compatible Storage Provider |
+| DOC-07 | Document Ingestion and Extraction |
+
+DOC-04 and DOC-06 are alternative implementations of DOC-03, not a requirement to deploy both. The MVP selection is local filesystem synchronized with SharePoint.
+
+### WRK — Background Worker
+
+| Component ID | Name |
+|---|---|
+| WRK-01 | Job Intake |
+| WRK-02 | Job Dispatcher |
+| WRK-03 | Job Executor |
+| WRK-04 | Job Recovery Manager |
+| WRK-05 | Job State Repository |
+
+## Cross-level design constraints
+
+- L2 logical containers do not imply separate deployment units; see accepted ADR-0001.
+- Quality Engine combines LLM expert analysis with deterministic mandatory gates; see accepted ADR-0002.
+- Project Memory retains versioned, traceable knowledge and analyst authority; see accepted ADR-0003.
+- PostgreSQL is the source of truth; pgvector is optional; document storage is provider-independent with local/SharePoint MVP and S3-compatible alternative; see accepted ADR-0004.
+- AI Gateway uses OpenAI-compatible provider integration and per-task model configuration. Usage/cost telemetry is observational; no cost/token quotas or enforcement; see accepted ADR-0005.
+- The MVP has one in-app analyst per analysis. Process owners and SMEs are offline information sources, not in-app approvers.
+- Planned components are architectural design artifacts, not implementation claims.
+
+## Level 3 completion checklist
+
+- [x] Every L2 application container has an L3 decomposition.
+- [x] Each L3 document describes component responsibilities.
+- [x] Each L3 document describes internal interfaces and dependencies.
+- [x] Each L3 document identifies external interactions and relevant trust/data boundaries.
+- [x] The catalogue enumerates every L3 component with a stable ID.
+- [x] The L2 and architecture indexes link to the L3 views.
+- [ ] Level 4 design documentation for every component — tracked separately; not part of this L3 completion status.
