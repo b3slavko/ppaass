@@ -59,3 +59,34 @@ This file defines the working rules for AI agents and human contributors in this
 - If a decision materially affects architecture, security, data, cost, or user-facing behavior and the repository does not already define it, stop and present the available options, their consequences, and a recommendation for human approval.
 - Do not silently turn assumptions into requirements or implementation decisions.
 - When scope is ambiguous, ask one focused clarification rather than expanding the task speculatively.
+
+## 8. Roadmap-driven phase planning
+
+The project maintains two planning levels:
+- `docs/ROADMAP.md` is the canonical end-to-end plan. Keep all phases, outcomes, dependencies and phase exit gates current.
+- `docs/ACTIVE_PHASE.md` is the detailed plan for the single phase being prepared or executed. Create it before starting a phase; do not create speculative plans for future phases. When a phase closes, preserve its completed plan under `docs/phase-plans/` and prepare a new active plan before beginning the next phase.
+
+### Before starting a phase
+
+The agent MUST:
+1. Read this file, `docs/ROADMAP.md`, the current active-phase plan if present, relevant architecture/domain documentation and ADRs, and linked GitHub Issues/PRs.
+2. Inspect repository evidence and reconcile the actual state against the overall roadmap. Do not infer completion from an old plan or an unmerged PR.
+3. Draft or update `docs/ACTIVE_PHASE.md` with: phase goal and status; scope and explicit exclusions; assumptions and constraints; deliverables; task breakdown; Issue/PR mapping and dependencies; acceptance and measurable exit criteria; validation/test strategy and expected evidence; risks, open decisions and required human approvals.
+4. Create missing GitHub Issues for substantial work before implementation, and outline a sequence of focused PRs.
+5. Present the detailed plan and any material decisions for human review. Do not begin phase implementation until the project owner approves the plan. Approval of the overall roadmap does not approve the detailed phase plan.
+
+### During a phase
+
+- At the start and end of each substantial work session, and before opening a PR, compare actual repository state with both planning levels.
+- Keep `docs/ACTIVE_PHASE.md` current: task status, linked Issues/PRs, validation evidence, blockers, risks and deviations.
+- Re-check `docs/ROADMAP.md` whenever evidence suggests a change to scope, sequencing, dependencies, phase gates or assumptions.
+- Proactively propose roadmap corrections when the plan is stale or infeasible. Explain evidence, impact, alternatives and recommendation; obtain human approval for material changes and implement the approved change through a focused Issue/PR. Never silently change agreed scope or success criteria.
+- Stop and request a human decision for material architecture, security, data, cost or user-facing decisions not already covered by an accepted ADR or explicit project decision.
+
+### At phase completion
+
+- Verify each exit criterion against merged PRs, tests, pilot results or explicit decision records. Code being written or a PR being open is not completion evidence.
+- Record outcomes, deviations, unresolved risks and lessons in the phase plan; update the overall roadmap if approved changes affect the end-to-end plan.
+- Mark the active plan complete and move it to `docs/phase-plans/` through a PR. Prepare the next `docs/ACTIVE_PHASE.md` and obtain approval before starting the next phase.
+
+The overall roadmap is the source of truth for direction; the active-phase plan is the source of truth for current execution detail; GitHub Issues are the source of truth for actionable work; PRs are the review and change-control mechanism. Avoid duplicating full task descriptions across these artifacts. Unless explicitly approved by the project owner, plan and execute only one active phase at a time.
