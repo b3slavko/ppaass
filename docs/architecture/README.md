@@ -2,7 +2,7 @@
 
 **Status:** Initial target-architecture baseline  
 **Scope:** Process Analysis Coach  
-**Last reviewed:** 2026-12-18
+**Last reviewed:** 2026-12-19
 
 This documentation describes the proposed target architecture. It is not a claim that the components have already been implemented or deployed.
 
@@ -12,7 +12,7 @@ This documentation describes the proposed target architecture. It is not a claim
 |---|---|---|
 | C4 Level 1 | System boundary, users and external dependencies | [System context](c4/README.md#level-1--system-context) |
 | C4 Level 2 | Runtime containers and their responsibilities | [Containers](c4/README.md#level-2--containers) |
-| C4 Level 3 | Internal components and control flow of the agent runtime | [Agent Runtime](c4/README.md#level-3--agent-runtime) |
+| C4 Level 3 | Component decomposition for all eight application containers | [L3 index](c4/README.md#level-3--component-decompositions); [component catalogue](c4/component-catalogue.md) |
 | Deployment | Physical/runtime topology and trust boundaries | Deferred — no deployment view is maintained yet |
 
 ## Architectural direction
@@ -23,13 +23,13 @@ Key decisions:
 
 1. The workflow orchestrator owns state transitions and tool execution.
 2. The LLM interprets, extracts, proposes and explains; it does not authoritatively approve workflow gates.
-3. Quality Gates are evaluated by deterministic rules.
+3. Quality Engine combines LLM-assisted expert analysis with deterministic mandatory gates; model-only potential blockers do not block.
 4. Project knowledge is stored as structured, traceable knowledge items—not inferred from chat history alone.
-5. PostgreSQL is the transactional source of truth; vector search is a retrieval aid, not an authority.
+5. PostgreSQL is the transactional source of truth; pgvector is optional and vector search is a retrieval aid, not an authority.
 6. All model calls pass through an AI Gateway/adapter.
 7. Document content is untrusted input and must never be treated as system instructions.
 
-These are proposed architectural decisions. Their approval status is tracked in the [ADR index](decisions/README.md) and in each ADR.
+The architectural decisions are tracked in the [ADR index](decisions/README.md); ADR-0001 through ADR-0005 are Accepted.
 
 ## Container interpretation
 
@@ -44,12 +44,16 @@ The Agent Runtime, AI Gateway and Quality Engine are shown as separate container
 - Agent orchestration: LangGraph.
 - Contracts and validation: Pydantic / structured model outputs.
 - Persistence: PostgreSQL; pgvector where semantic retrieval is needed.
-- Files: S3-compatible object storage (e.g. MinIO).
+- Files: provider-independent storage abstraction; MVP uses local filesystem synchronized with SharePoint, with S3-compatible storage as an alternative.
 - Background work: optional worker/queue when long-running jobs require it.
 - Delivery: Docker Compose initially; CI via GitHub Actions.
 - Observability: structured logs, traces and metrics (OpenTelemetry).
 
-Technology choices are provisional until the relevant ADRs are accepted.
+The relevant ADRs have been explicitly accepted. Technology details not fixed by those ADRs remain provisional.
+
+## C4 Level 3 coverage
+
+All eight application containers in the Level 2 view have a documented component decomposition. The [component catalogue](c4/component-catalogue.md) enumerates 56 components and provides the coverage register. Level 4 documentation for every component remains a separate outstanding deliverable under Issue #26.
 
 ## How to change the architecture
 
