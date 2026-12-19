@@ -2,7 +2,7 @@
 
 **Status:** Initial target-architecture baseline  
 **Scope:** Process Analysis Coach  
-**Last reviewed:** 2026-12-18
+**Last reviewed:** 2026-12-19
 
 This documentation describes the proposed target architecture. It is not a claim that the components have already been implemented or deployed.
 
@@ -27,7 +27,8 @@ Key decisions:
 4. Project knowledge is stored as structured, traceable knowledge items—not inferred from chat history alone.
 5. PostgreSQL is the transactional source of truth; vector search is a retrieval aid, not an authority.
 6. All model calls pass through an AI Gateway/adapter.
-7. Document content is untrusted input and must never be treated as system instructions.
+7. File access is mediated by a provider-neutral storage abstraction; deployments may select different storage providers through configuration.
+8. Document content is untrusted input and must never be treated as system instructions.
 
 These are proposed architectural decisions. Their approval status is tracked in the [ADR index](decisions/README.md) and in each ADR.
 
@@ -44,7 +45,7 @@ The Agent Runtime, AI Gateway and Quality Engine are shown as separate container
 - Agent orchestration: LangGraph.
 - Contracts and validation: Pydantic / structured model outputs.
 - Persistence: PostgreSQL; pgvector where semantic retrieval is needed.
-- Files: S3-compatible object storage (e.g. MinIO).
+- Files: provider-neutral storage port; candidate adapters include local filesystem (including a directory synchronized by OneDrive for a SharePoint document library) and S3-compatible object storage (e.g. MinIO or Amazon S3). See [ADR-0006](decisions/ADR-0006-provider-neutral-file-storage.md).
 - Background work: optional worker/queue when long-running jobs require it.
 - Delivery: Docker Compose initially; CI via GitHub Actions.
 - Observability: structured logs, traces and metrics (OpenTelemetry).
