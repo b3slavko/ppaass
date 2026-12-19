@@ -1,7 +1,8 @@
 # ADR-0002: LLM-assisted Process Quality Expert with deterministic gates
 
-- **Status:** Proposed (revised)
+- **Status:** Accepted
 - **Date:** 2026-12-18
+- **Approval:** Accepted by the project owner on 2026-12-19
 - **Decision owners:** Project architecture stakeholders
 - **Related:** Agent workflow, Quality Gates, ADR-0001
 
