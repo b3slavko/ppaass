@@ -40,7 +40,7 @@ jobs:
 
       - name: Commit lockfiles when changed
         run: |
-          if git diff --quiet -- uv.lock frontend/package-lock.json; then
+          if [ -z "$(git status --porcelain -- uv.lock frontend/package-lock.json)" ]; then
             echo "Lockfiles are already up to date."
             exit 0
           fi
