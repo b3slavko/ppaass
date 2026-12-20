@@ -1,7 +1,7 @@
 # Phase 0.5 Plan — Prototype and Analyst Validation
 
 - **Status:** Approved by the project owner on 2026-12-20 for the complete Phase 0.5 scope and exactly-three-session validation protocol. This approval does not approve the proposed 80% traceability threshold, satisfy data/security/provider prerequisites, authorize processing of real/confidential data or external AI dispatch, or constitute a Phase 1 Go decision.
-- **Tracking:** [Issue #14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14); prototype implementation tracking: [Issue #58 — W0.7](https://github.com/b3slavko/ppaass/issues/58). Issue #58 is blocked pending approval of this complete plan and required prerequisites.
+- **Tracking:** [Issue #14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14); prototype implementation tracking: [Issue #58 — W0.7](https://github.com/b3slavko/ppaass/issues/58). Issue #58 remains the prototype parent; synthetic/mock implementation has progressed through W0.7.6. Participant sessions are on hold pending W0.7.7 and required approvals.
 - **Predecessor:** [Phase 0 Plan](phase-0-plan.md)
 - **Evaluation specification:** [MVP and Pilot Evaluation Specification](../evaluation/mvp-pilot-evaluation-specification.md)
 - **Session record:** [Phase 0.5 Session Assessment Template](../evaluation/phase-0.5-session-assessment-template.md)
@@ -160,9 +160,25 @@ The approved prototype implementation is tracked under [parent Issue #58](https:
 | W0.7.3 | Bounded agent workflow and analyst checkpoints | [#61](https://github.com/b3slavko/ppaass/issues/61) |
 | W0.7.4 | Constrained quality analysis and AI Gateway boundary | [#62](https://github.com/b3slavko/ppaass/issues/62) |
 | W0.7.5 | Analyst workspace | [#63](https://github.com/b3slavko/ppaass/issues/63) |
-| W0.7.6 | End-to-end integration, technical verification and dry run | [#64](https://github.com/b3slavko/ppaass/issues/64) |
+| W0.7.6 | End-to-end integration, technical verification and dry run | [#64](https://github.com/b3slavko/ppaass/issues/64), [#71](https://github.com/b3slavko/ppaass/issues/71) |
+| W0.7.7 | Prototype product alignment and repeat verification | [#82](https://github.com/b3slavko/ppaass/issues/82) |
 
-The work-package dependencies and acceptance criteria are authoritative in their respective Issues. #59 is first and must obtain explicit project-owner approval of the technology stack before technology-specific implementation. #61 and #62 may proceed in parallel after shared foundations are stable. #63 integrates them; #64 is the final technical gate before W0.8. External AI dispatch and real/confidential data remain prohibited until their separate approvals.
+The work-package dependencies and acceptance criteria are authoritative in their respective Issues. #59 is first and must obtain explicit project-owner approval of the technology stack before technology-specific implementation. #61 and #62 may proceed in parallel after shared foundations are stable. #63 integrates them; #64 is the initial technical gate; W0.7.7 is now required before W0.8. External AI dispatch and real/confidential data remain prohibited until their separate approvals.
+
+### W0.7.7 — Approved direction, detailed design pending (2026-12-20)
+
+Owner selected option C (product alignment) after the [manual dry-run report](../testing/w0.7-manual-dry-run.md), merged in PR #81. Baseline results: 9 PASS, 2 FAIL, 1 PENDING; #71.1–71.6 merged, 71.7/71.8 remain open. The original task and protocol above are retained as the historical approved baseline; the revised task and rubric must be approved before participant sessions.
+
+**Revised product objective:** support an analyst in describing AS-IS, identifying business problems, recommending improvements and, where useful, drafting TO-BE. Conversation remains the coaching channel; quality checks are contextual. Source provenance remains mandatory where applicable but is not a primary work stage. Business findings and analysis-quality findings must be distinct.
+
+| Work package | Deliverable / acceptance evidence | Status |
+|---|---|---|
+| W0.7.7.1 | Diagnose DR-07/08, actionable gate feedback, repeatable VS Code startup and safe synthetic corpus setup; retest failures and disposition DR-12 | Planned |
+| W0.7.7.2 | Reviewed journey, artifact model, UX mockup, contract impact analysis; named source selection, source-to-finding and finding-to-recommendation links; owner approves bounded design | Planned |
+| W0.7.7.3 | Implement approved minimal AS-IS/findings/recommendations/optional TO-BE slice, contextual quality and human confirmation; automated risk-based tests and CI | Pending design approval |
+| W0.7.7.4 | Revised scenario, rubric and session template; repeat manual dry-run, integration/browser verification, readiness report and explicit owner decision | Pending implementation |
+
+All work packages tracked in [#82](https://github.com/b3slavko/ppaass/issues/82), with separate focused PRs. #71/#64 evidence and residual risks must be reconciled; do not mark unresolved manual tests passed. No participant sessions until W0.7.7 acceptance and applicable prerequisites. Preserve exactly three participants, existing measures pending explicit revision, 42 Core / 4 Light / 10 Out, modular monolith, no BPMN, no unauthorized external AI or real/confidential data, and no Phase 1 implementation. Detailed design, contract changes and revised evaluation criteria require separate owner approval. Risks: scope creep, unclear distinction between business and quality findings, inadequate source linkage, and misleading gate feedback.
 
 ## 3. Approval decisions requested
 
@@ -190,7 +206,7 @@ Only after this plan is approved:
 
 1. Execute W0.7 through parent Issue #58 and child Issues #59–#64; keep the local/synthetic-data and mock-provider boundary until required approvals exist.
 2. Obtain applicable named-owner and specialist approvals; prepare the approved corpus, consent and session materials.
-3. After the prototype technical gate, execute exactly three sessions, publish the evidence report and obtain the explicit Go / Iterate / Stop decision.
+3. After the prototype technical gate, W0.7.7 readiness approval and revised protocol approval, execute exactly three sessions, publish the evidence report and obtain the explicit Go / Iterate / Stop decision.
 4. If Go, prepare a separate Phase 1 plan and obtain approval before opening implementation work on Issues #5–#10.
 
 ## 5. Evidence references
