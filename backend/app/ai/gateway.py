@@ -57,14 +57,23 @@ class ProviderCapabilityRegistry:
             return ModelCapabilities(temperature=True, reasoning_effort=False)
         if provider == "fake":
             return ModelCapabilities(temperature=True, reasoning_effort=True)
-        raise AIError("AI_CAPABILITY_UNKNOWN", "No configured capability profile for provider/model.")
+        raise AIError(
+                "AI_CAPABILITY_UNKNOWN",
+                "No configured capability profile for provider/model.",
+            )
 
     def validate(self, task: TaskModel) -> ModelCapabilities:
         profile = self.resolve(task.provider, task.model)
         if task.temperature is not None and not profile.temperature:
-            raise AIError("AI_CAPABILITY_UNSUPPORTED", "Selected model does not support temperature.")
+            raise AIError(
+                "AI_CAPABILITY_UNSUPPORTED",
+                "Selected model does not support temperature.",
+            )
         if task.reasoning_effort is not None and not profile.reasoning_effort:
-            raise AIError("AI_CAPABILITY_UNSUPPORTED", "Selected model does not support reasoning effort.")
+            raise AIError(
+                "AI_CAPABILITY_UNSUPPORTED",
+                "Selected model does not support reasoning effort.",
+            )
         return profile
 
 

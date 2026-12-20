@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     document_max_bytes: int = 20_000_000
     document_max_pages: int = 250
     ai_mode: str = "mock"
-    ai_data_class: str = "synthetic"
+    ai_data_class: str = "unclassified"
     ai_model: str = "gpt-4.1-mini"
     ai_base_url: str = "https://api.openai.com/v1"
     openai_api_key: str | None = None

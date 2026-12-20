@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.gateway import AIGateway, AIError, TaskModel
+from app.ai.gateway import AIError, AIGateway, TaskModel
 from app.auth.context import LocalProjectMembershipResolver, RequestContext, ResourceScopeGuard
 from app.config import settings
 from app.quality.service import QualityAnalysisService
@@ -34,8 +34,13 @@ def get_context(
 
 def service(data_class: str) -> QualityAnalysisService:
     if settings.ai_mode == "live":
-        if data_class not in {"synthetic", "test"} or settings.ai_data_class.lower() not in {"synthetic", "test"}:
-            raise HTTPException(403, "Live AI dispatch is restricted to synthetic/test data.")
+        if (
+            data_class not in {"synthetic", "test"}
+            or settings.ai_data_class.lower() not in {"synthetic", "test"}
+        ):
+            raise HTTPException(
+                403, "Live AI dispatch is restricted to synthetic/test data."
+            )
         task = TaskModel(
             "QUALITY_REVIEW", "openai", settings.ai_model, settings.ai_base_url,
             settings.openai_api_key, settings.ai_temperature, settings.ai_reasoning_effort,
@@ -55,13 +60,21 @@ def assess(
     del context
     allowed = set()
     for ref in body.evidence_refs:
-        if not isinstance(ref, dict) or not isinstance(ref.get("source_id"), str) or not isinstance(ref.get("source_version"), str):
+        if (
+            not isinstance(ref, dict)
+            or not isinstance(ref.get("source_id"), str)
+            or not isinstance(ref.get("source_version"), str)
+        ):
             raise HTTPException(422, "Evidence refs require source_id and source_version.")
         allowed.add((ref["source_id"], ref["source_version"]))
     try:
         result = service(body.data_class).assess(body.facts, body.context_text, allowed)
     except AIError as exc:
-        status = 503 if exc.code in {"AI_UNKNOWN_OUTCOME", "AI_PROVIDER_FAILURE", "AI_RATE_LIMITED"} else 502
+        status = (
+            503
+            if exc.code in {"AI_UNKNOWN_OUTCOME", "AI_PROVIDER_FAILURE", "AI_RATE_LIMITED"}
+            else 502
+        )
         raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc
     return {
         "assessment_id": result.assessment_id,

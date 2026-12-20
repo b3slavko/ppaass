@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 from app.ai.gateway import AIError, AIGateway, AIResult, TaskModel
 from app.quality.normalizer import FindingNormalizer
 from app.quality.rules import DeterministicRuleEvaluator, RuleSetRegistry
