@@ -80,7 +80,7 @@ B8 defines five Draft contracts for the optional Background Worker. The worker i
 - Worker deployment and asynchronous execution remain optional. Synchronous execution is valid for small workloads; no broker, queue technology, separate service or deployment topology is selected by these contracts.
 
 ### WRK-01 — Job Intake contract
-
+\n**Status:** Draft. **Kind/depth:** M / D1.\n
 **Responsibility and authority.** Accept a producer's request for registered background work, validate its envelope and persist a durable job identity. WRK-01 owns acceptance semantics and deduplication identity only; it does not authorize later execution or own the requested business operation.
 
 **Provided interface.** `acceptJob(command, trustedProducerContext) → Accepted(jobRef, stateVersion, duplicate)` or a typed rejection. The command carries jobType, contractVersion, projectId, idempotencyKey, requestFingerprint, minimal payload/resource references, requested execution metadata and correlation/causation IDs. The trusted producer context is established by the host, never copied from untrusted payload fields.
@@ -98,7 +98,7 @@ B8 defines five Draft contracts for the optional Background Worker. The worker i
 **Assertions.** Given a valid new request, acceptance returns one durable JobId and a dispatchable state. Repeating the same request returns that JobId without creating another job. Reusing the key with a different fingerprint is rejected. An invalid or cross-project reference never creates a runnable job.
 
 ### WRK-02 — Job Dispatcher contract
-
+\n**Status:** Draft. **Kind/depth:** I / D2.\n
 **Responsibility and authority.** Select eligible jobs and atomically claim them for execution. WRK-02 owns claim/lease coordination, not job acceptance, business execution or retry policy.
 
 **Inputs and outputs.** Consumes an eligibility query and claim request containing worker identity, current time/lease request and expected job state version. Returns either `Claimed(jobRef, leaseToken, leaseExpiry, attempt, stateVersion)`, `NotEligible`, `AlreadyClaimed` or a typed failure. The execution envelope contains only the minimum pinned job metadata and payload references.
@@ -114,7 +114,7 @@ B8 defines five Draft contracts for the optional Background Worker. The worker i
 **Assertions.** Concurrent claim attempts for one eligible version produce at most one valid lease. A stale expected version cannot claim. A worker without a successful claim cannot start the handler. Lease expiry makes a job eligible for recovery assessment, not automatic replay.
 
 ### WRK-03 — Job Executor contract
-
+\n**Status:** Draft. **Kind/depth:** M / D1.\n
 **Responsibility and authority.** Execute a claimed job by invoking its registered handler and the owning application module's contract. WRK-03 owns handler dispatch and execution-result mapping; the owning module retains business and persistence authority.
 
 **Provided interface.** `execute(leasedJob, trustedWorkerContext) → ExecutionSucceeded(resultRef) | ExecutionFailed(typedFailure) | OutcomeUnknown(reconciliationRef)`. Handler input includes JobId, job type/schema version, project scope, validated payload/resource references, attempt and correlation metadata, plus lease identity.
@@ -132,7 +132,7 @@ B8 defines five Draft contracts for the optional Background Worker. The worker i
 **Assertions.** A valid lease and authorization invoke exactly the registered handler. A cross-project resource is denied before the side effect. A stale lease cannot commit completion. An ambiguous timeout is not reported as definite failure eligible for blind replay.
 
 ### WRK-04 — Job Recovery Manager contract
-
+\n**Status:** Draft. **Kind/depth:** I / D2.\n
 **Responsibility and authority.** Assess stale, interrupted or failed jobs and decide whether to retry, reconcile, or move to a terminal/attention-required state. WRK-04 owns recovery classification and scheduling intent, not the underlying business outcome.
 
 **Inputs and outputs.** Consumes stale-job/attempt/lease snapshots and a versioned recovery policy. Produces `RetryScheduled`, `ReconciliationRequired`, `TerminalFailure`, `AwaitingIntervention` or `NoAction`, with reason, next eligible time and expected state version.
@@ -148,7 +148,7 @@ B8 defines five Draft contracts for the optional Background Worker. The worker i
 **Assertions.** A transient pre-dispatch failure may be rescheduled within policy. An expired lease after a possibly completed non-idempotent action requires reconciliation. An exhausted retry policy becomes terminal/attention-required. A stale recovery decision cannot overwrite a newer job state.
 
 ### WRK-05 — Job State Repository contract
-
+\n**Status:** Draft. **Kind/depth:** I / D2.\n
 **Responsibility and authority.** Persist and retrieve the authoritative job aggregate, including lifecycle state, idempotency identity, attempts, lease, version and safe result/failure references. PostgreSQL is the source of truth under ADR-0004.
 
 **Operations and data.** Supports create-or-resolve by idempotency scope/key/fingerprint; load by authorized JobRef; list eligible/stale references; atomic claim; heartbeat/lease renewal; guarded transition; append attempt/recovery history; and persist result/failure references. Mutations require expectedVersion and, where applicable, a valid lease token/owner.
