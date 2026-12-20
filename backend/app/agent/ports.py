@@ -17,6 +17,7 @@ class CandidateSuggestions:
     model: str = "fixture-v1"
     prompt_version: str = "scope-discovery-v1"
     schema_version: str = "candidate-suggestions-v1"
+    invocation: dict | None = None
 
 
 class AgentTaskPort(Protocol):
@@ -64,6 +65,8 @@ class LiveAgentTaskAdapter:
         return CandidateSuggestions(
             (payload["question"],), result.provider, result.model,
             result.prompt_version, result.schema_version,
+            {"request_id": result.request_id, "duration_ms": result.duration_ms,
+             "usage": result.usage, "config_version": task.config_version},
         )
 
 
