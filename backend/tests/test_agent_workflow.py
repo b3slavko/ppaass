@@ -217,7 +217,7 @@ def test_process_fact_update_is_versioned_idempotent_and_preserves_history(
         record.id, context, original_version, "fact-edit-1",
         fact["fact_id"], "Updated confirmed process scope",
     )
-    assert updated.state_version == record.state_version + 1
+    assert updated.state_version == original_version + 1
     assert (
         updated.snapshot["confirmed_facts"][0]["text"]
         == "Updated confirmed process scope"
@@ -237,17 +237,18 @@ def test_process_fact_update_rejects_stale_version_and_unknown_fact(session, con
     service = AgentWorkflowService(session)
     record = reach_quality_review(service, context, "analysis-fact-stale")
     fact = record.snapshot["confirmed_facts"][0]
+    original_version = record.state_version
     service.update_process_fact(
-        record.id, context, record.state_version, "fact-edit-2",
+        record.id, context, original_version, "fact-edit-2",
         fact["fact_id"], "First update",
     )
     with pytest.raises(WorkflowConflict):
         service.update_process_fact(
-            record.id, context, record.state_version, "fact-edit-3",
+            record.id, context, original_version, "fact-edit-3",
             fact["fact_id"], "Stale update",
         )
     with pytest.raises(WorkflowPolicyError):
         service.update_process_fact(
-            record.id, context, record.state_version + 1, "fact-edit-4",
+            record.id, context, original_version + 1, "fact-edit-4",
             "missing", "Unknown fact",
         )
