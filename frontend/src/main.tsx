@@ -12,6 +12,9 @@ function App() {
   const [view, setView] = useState<View>("conversation");
   const [workflow, setWorkflow] = useState<WorkflowRecord | null>(null);
   const [draft, setDraft] = useState("");
+  const [documentId, setDocumentId] = useState("");
+  const [versionId, setVersionId] = useState("");
+  const [pageNumber, setPageNumber] = useState("1");
   const [analysisId, setAnalysisId] = useState(() => localStorage.getItem("ppaass-analysis-id") || crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{kind: string; text: string} | null>(null);
@@ -56,6 +59,9 @@ function App() {
     void run(() => respondToCheckpoint(context, workflow.workflow_id, {
       expected_version: workflow.state_version, operation_id: operationId, checkpoint_id: checkpoint.id,
       response: draft.trim(), decision,
+      ...(checkpoint.kind === "INITIAL_PROCESS_INPUT" && documentId && versionId ? {
+        evidence_pages: [{document_id: documentId, version_id: versionId, page_number: Number(pageNumber)}],
+      } : {}),
     }), "The checkpoint response may have been saved. Refresh the analysis before retrying; do not submit a new operation.");
   };
   const saveFact = (factId: string) => {
@@ -101,6 +107,7 @@ function App() {
             {checkpoint ? <form className="composer" onSubmit={(e) => {e.preventDefault(); submit(checkpoint.kind === "SUGGESTION_REVIEW" ? "ACCEPT" : "ACCEPT");}}>
               <label htmlFor="reply">{checkpoint.kind === "INITIAL_PROCESS_INPUT" ? "Describe the process" : "Review the agent suggestions"}</label>
               <textarea id="reply" value={draft} onChange={(e)=>setDraft(e.target.value)} maxLength={4000} placeholder="Write your process information or review decision…" required/>
+              {checkpoint.kind === "INITIAL_PROCESS_INPUT" && <fieldset><legend>Link an ingested PDF page (optional)</legend><label htmlFor="doc-id">Document ID</label><input id="doc-id" value={documentId} onChange={e=>setDocumentId(e.target.value)} required={!!versionId}/><label htmlFor="ver-id">Version ID</label><input id="ver-id" value={versionId} onChange={e=>setVersionId(e.target.value)} required={!!documentId}/><label htmlFor="page-no">Page</label><input id="page-no" type="number" min="1" step="1" value={pageNumber} onChange={e=>setPageNumber(e.target.value)} required={!!documentId}/></fieldset>}
               <div className="composer-foot"><span>{draft.length}/4000</span><div><button type="button" className="secondary" disabled={busy || !draft.trim()} onClick={()=>submit("REJECT")}>Reject / refine</button><button type="submit" className="primary" disabled={busy || !draft.trim()}>{busy ? "Saving…" : "Confirm response"}</button></div></div>
             </form> : <div className="completed-note">No pending analyst checkpoint. {workflow.status === "READY_FOR_QUALITY_REVIEW" ? <button className="primary" onClick={complete} disabled={busy}>Run quality gate</button> : workflow.status === "COMPLETED" ? "Quality gate passed." : "Refresh to check for updates."}</div>}
           </div><aside className="right-rail"><div className="panel mini-panel"><h3>Next best action</h3><strong>{workflow.snapshot.next_action?.action?.replaceAll("_"," ") ?? "—"}</strong><p>{workflow.snapshot.next_action?.rationale ?? "No next action."}</p></div><div className="panel mini-panel"><h3>Analysis progress</h3><div className="progress"><span style={{width: workflow.status === "COMPLETED" ? "100%" : workflow.status === "READY_FOR_QUALITY_REVIEW" ? "75%" : workflow.status === "AWAITING_SUGGESTION_REVIEW" ? "50%" : "20%"}}/></div><small>State version {workflow.state_version}</small></div></aside></div> :
@@ -124,7 +131,7 @@ function App() {
             <button className="primary" disabled={busy || workflow.status !== "READY_FOR_QUALITY_REVIEW"} onClick={complete}>Run deterministic quality gate</button>
           </div> :
           <div className="panel"><div className="panel-title"><div><h2>Evidence sources</h2><span>Document, version and location provenance</span></div></div>
-            {evidence.length ? evidence.map((ref,i)=><article className="evidence" key={i}><span>▧</span><div><strong>{ref.document_name ?? ref.source_id}</strong><p>Version {ref.source_version}{ref.location ? ` · ${ref.location}` : ""}</p><small>Reference only · viewer content is not available in this API slice</small></div></article>) : <div className="empty"><span>⌕</span><strong>No evidence linked</strong><p>Evidence links will appear here when the workflow or document service supplies source IDs, versions and page locations.</p></div>}
+            {evidence.length ? evidence.map((ref,i)=><article className="evidence" key={i}><span>▧</span><div><strong>{ref.document_name ?? ref.source_id}</strong><p>Version {ref.source_version}{ref.location ? ` · ${ref.location}` : ""}</p><small>Untrusted evidence · SHA-256 {ref.checksum_sha256 ?? "not recorded"}</small></div></article>) : <div className="empty"><span>⌕</span><strong>No evidence linked</strong><p>Evidence links will appear here when the workflow or document service supplies source IDs, versions and page locations.</p></div>}
           </div>}
       </section>
     </div>
