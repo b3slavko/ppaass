@@ -102,6 +102,8 @@ class PdfDocumentService:
         if not source.is_relative_to(self.corpus_root):
             raise InvalidDocument("Corpus path escapes the configured root")
         try:
+            if source.stat().st_size > self.extractor.max_bytes:
+                raise InvalidDocument("PDF exceeds the configured byte limit")
             content = source.read_bytes()
         except FileNotFoundError as exc:
             raise DocumentNotFound("PDF is not present in the configured corpus") from exc
