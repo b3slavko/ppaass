@@ -18,7 +18,7 @@ This file defines the working rules for AI agents and human contributors in this
 - Work against a GitHub Issue when the task is substantial, requires a decision, or spans multiple changes. If no suitable Issue exists, create one before implementation.
 - Keep each change focused on one objective. Do not mix unrelated refactoring, documentation, and feature work.
 - **Architecture-decision exception:** evaluating options, requesting and recording human approval, and creating or updating an Architecture Decision Record (ADR) and its index do not require a GitHub Issue or Pull Request. Make these decision-record changes directly on the current working branch (or directly on `main` when no task branch is active), with a concise commit message. This exception does not waive the human-approval requirement for material decisions. Implementation work resulting from an architectural decision, and other substantial follow-up work, still follows the normal Issue/PR workflow.
-- **Planning-document exception:** routine creation, correction, and maintenance of `docs/ROADMAP.md`, `docs/ACTIVE_PHASE.md`, and archived phase plans under `docs/phase-plans/` do not require a separate GitHub Issue or Pull Request. The agent may update these planning files directly on the current working branch, or directly on `main` when the change is plan-only and no task branch is active. This exception applies only to the planning records themselves; implementation work, product changes, and consequential decisions still follow the normal Issue/PR and human-approval rules. Keep plan changes traceable with a concise commit message and preserve the distinction between proposed, approved, and completed work.
+- **Planning-document exception:** routine creation, correction, and maintenance of `docs/ROADMAP.md`, the canonical phase plan under `docs/phase-plans/`, and archived phase plans under `docs/phase-plans/` do not require a separate GitHub Issue or Pull Request. The agent may update these planning files directly on the current working branch, or directly on `main` when the change is plan-only and no task branch is active. This exception applies only to the planning records themselves; implementation work, product changes, and consequential decisions still follow the normal Issue/PR and human-approval rules. Keep plan changes traceable with a concise commit message and preserve the distinction between proposed, approved, and completed work.
 - Make changes on a dedicated branch; do not commit directly to `main`, except where an explicit exception above permits it.
 - Submit changes through a Pull Request (PR) targeting `main`, except where an explicit exception above waives the PR requirement.
 - A PR description must state the purpose, scope, relevant Issue (using `Closes #N` where appropriate), and validation performed.
@@ -66,21 +66,21 @@ This file defines the working rules for AI agents and human contributors in this
 
 The project maintains two planning levels:
 - `docs/ROADMAP.md` is the canonical end-to-end plan. Keep all phases, outcomes, dependencies and phase exit gates current.
-- `docs/ACTIVE_PHASE.md` is the detailed plan for the single phase being prepared or executed. Create it before starting a phase; do not create speculative plans for future phases. When a phase closes, preserve its completed plan under `docs/phase-plans/` and prepare a new active plan before beginning the next phase.
+- The phase-specific plan under `docs/phase-plans/` is the detailed record for that phase. The Phase 0 / Phase 0.5 transition uses `phase-0-plan.md` and `phase-0.5-plan.md`; the complete naming and lifecycle standard is proposed in Section 9 and awaits project-owner approval.
 
 ### Before starting a phase
 
 The agent MUST:
 1. Read this file, `docs/ROADMAP.md`, the current active-phase plan if present, relevant architecture/domain documentation and ADRs, and linked GitHub Issues/PRs.
 2. Inspect repository evidence and reconcile the actual state against the overall roadmap. Do not infer completion from an old plan or an unmerged PR.
-3. Draft or update `docs/ACTIVE_PHASE.md` with: phase goal and status; scope and explicit exclusions; assumptions and constraints; deliverables; task breakdown; Issue/PR mapping and dependencies; acceptance and measurable exit criteria; validation/test strategy and expected evidence; risks, open decisions and required human approvals. For user-facing work, include a UX/UI applicability assessment, relevant user journeys, interaction/design artifacts, accessibility considerations and usability validation.
+3. Draft or update the canonical phase plan under `docs/phase-plans/` with: phase goal and status; scope and explicit exclusions; assumptions and constraints; deliverables; task breakdown; Issue/PR mapping and dependencies; acceptance and measurable exit criteria; validation/test strategy and expected evidence; risks, open decisions and required human approvals. For user-facing work, include a UX/UI applicability assessment, relevant user journeys, interaction/design artifacts, accessibility considerations and usability validation.
 4. Create missing GitHub Issues for substantial work before implementation, and outline a sequence of focused PRs.
 5. Present the detailed plan and any material decisions for human review. Do not begin phase implementation until the project owner approves the plan. Approval of the overall roadmap does not approve the detailed phase plan.
 
 ### During a phase
 
 - At the start and end of each substantial work session, and before opening a PR, compare actual repository state with both planning levels.
-- Keep `docs/ACTIVE_PHASE.md` current: task status, linked Issues/PRs, validation evidence, blockers, risks and deviations.
+- Keep the canonical phase plan under `docs/phase-plans/` current: task status, linked Issues/PRs, validation evidence, blockers, risks and deviations.
 - Re-check `docs/ROADMAP.md` whenever evidence suggests a change to scope, sequencing, dependencies, phase gates or assumptions.
 - Proactively propose roadmap corrections when the plan is stale or infeasible. Explain evidence, impact, alternatives and recommendation; obtain human approval for material changes and implement the approved change through a focused Issue/PR. Never silently change agreed scope or success criteria.
 - Include UX/UI review in user-facing PRs: verify that implemented flows match agreed user journeys and interaction designs, and that usability/accessibility implications are documented.
@@ -90,7 +90,7 @@ The agent MUST:
 
 - Verify each exit criterion against merged PRs, tests, pilot results or explicit decision records. Code being written or a PR being open is not completion evidence.
 - Record outcomes, deviations, unresolved risks and lessons in the phase plan; update the overall roadmap if approved changes affect the end-to-end plan.
-- Mark the active plan complete and move it to `docs/phase-plans/` through a PR. Prepare the next `docs/ACTIVE_PHASE.md` and obtain approval before starting the next phase.
+- Mark the active plan complete and move it to `docs/phase-plans/` through a PR. Prepare the next the canonical phase plan under `docs/phase-plans/` and obtain approval before starting the next phase.
 
 The overall roadmap is the source of truth for direction; the active-phase plan is the source of truth for current execution detail; GitHub Issues are the source of truth for actionable work; PRs are the review and change-control mechanism. Avoid duplicating full task descriptions across these artifacts. Unless explicitly approved by the project owner, plan and execute only one active phase at a time.
 
