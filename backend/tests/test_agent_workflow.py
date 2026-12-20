@@ -1,0 +1,50 @@
+import pytest
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.models import WorkflowRecord
+from app.agent.service import AgentWorkflowService
+from app.agent.tools import ToolDescriptor, ToolPolicyGuard, ToolRegistry
+from app.auth.context import RequestContext
+from app.documents.models import DocumentBase
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+@pytest.fixture
+def session():
+    engine = create_engine("sqlite://"); DocumentBase.metadata.create_all(engine)
+    with Session(engine) as db: yield db
+@pytest.fixture
+def context(): return RequestContext("analyst-1", "project-1", "correlation-1")
+def pending_checkpoint(record): return next(c for c in record.snapshot["checkpoints"] if c["status"] == "PENDING")
+def test_bounded_workflow_requires_analyst_review_before_confirmation(session, context):
+    service = AgentWorkflowService(session); record = service.start(context, "analysis-1")
+    assert record.status == "AWAITING_ANALYST_INPUT"; first = pending_checkpoint(record)
+    record = service.respond(record.id, context, 1, "op-1", first["id"], "Process scope", "ACCEPT")
+    assert record.status == "AWAITING_SUGGESTION_REVIEW"
+    assert record.snapshot["candidate_suggestions"] and record.snapshot["ai_provenance"]["trusted"] is False
+    assert record.snapshot["confirmed_facts"] == []; second = pending_checkpoint(record)
+    record = service.respond(record.id, context, 2, "op-2", second["id"], "Scope is correct", "ACCEPT")
+    assert record.status == "READY_TO_COMPLETE"
+    assert record.snapshot["confirmed_facts"][0]["confirmed_by"] == "analyst-1"
+def test_stale_concurrent_response_is_rejected(session, context):
+    service = AgentWorkflowService(session); record = service.start(context, "analysis-2")
+    checkpoint = pending_checkpoint(record)
+    service.respond(record.id, context, 1, "op-1", checkpoint["id"], "Scope", "ACCEPT")
+    with pytest.raises(WorkflowConflict): service.respond(record.id, context, 1, "op-2", checkpoint["id"], "Stale", "ACCEPT")
+def test_operation_idempotency_and_payload_conflict(session, context):
+    service = AgentWorkflowService(session); record = service.start(context, "analysis-3")
+    checkpoint = pending_checkpoint(record)
+    service.respond(record.id, context, 1, "op-1", checkpoint["id"], "Scope", "ACCEPT")
+    with pytest.raises(WorkflowConflict): service.respond(record.id, context, 1, "op-1", checkpoint["id"], "Different", "ACCEPT")
+def test_project_and_analyst_scope_are_enforced(session, context):
+    service = AgentWorkflowService(session); record = service.start(context, "analysis-4")
+    with pytest.raises(Exception): service.get(record.id, RequestContext("analyst-1", "project-2", "c"))
+    with pytest.raises(WorkflowPolicyError): service.respond(record.id, RequestContext("other", "project-1", "c"), 1,
+        "op", pending_checkpoint(record)["id"], "Scope", "ACCEPT")
+def test_tool_registry_is_allowlisted_and_checkpoint_guarded(context):
+    registry = ToolRegistry(ToolPolicyGuard())
+    registry.register(ToolDescriptor("record-observation", "v1", True, True), lambda args: {"recorded": args["text"]})
+    with pytest.raises(WorkflowPolicyError): registry.execute("unknown", {}, context, "project-1")
+    with pytest.raises(WorkflowPolicyError): registry.execute("record-observation", {"text": "x"}, context, "project-1")
+    with pytest.raises(WorkflowPolicyError): registry.execute("record-observation", {"text": "x"}, context, "project-2", True)
+    assert registry.execute("record-observation", {"text": "x"}, context, "project-1", True) == {"recorded": "x"}
+def test_excluded_runtime_capabilities_are_not_persisted():
+    assert not hasattr(WorkflowRecord, "project_memory") and not hasattr(WorkflowRecord, "job_id")
