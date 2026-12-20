@@ -11,7 +11,7 @@ from app.agent.next_best_action import NextBestActionSelector
 from app.agent.policy import TransitionPolicy
 from app.agent.ports import (
     AgentTaskPort,
-    FakeAgentTaskAdapter,
+    configured_agent,
     QualityAssessmentPort,
     QualityEngineAssessmentAdapter,
 )
@@ -29,7 +29,7 @@ class AgentWorkflowService:
         quality_assessor: QualityAssessmentPort | None = None,
     ):
         self.repository = WorkflowRepository(session)
-        self.agent = agent or FakeAgentTaskAdapter()
+        self.agent = agent or configured_agent()
         self.quality_assessor = quality_assessor or QualityEngineAssessmentAdapter()
         self.context_builder = ContextBuilder()
         self.quality_gate = QualityGateCoordinator()
