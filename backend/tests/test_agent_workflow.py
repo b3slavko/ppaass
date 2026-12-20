@@ -218,8 +218,14 @@ def test_process_fact_update_is_versioned_idempotent_and_preserves_history(
         fact["fact_id"], "Updated confirmed process scope",
     )
     assert updated.state_version == record.state_version + 1
-    assert updated.snapshot["confirmed_facts"][0]["text"] == "Updated confirmed process scope"
-    assert updated.snapshot["confirmed_facts"][0]["revision_history"][0]["text"] == "Scope is correct"
+    assert (
+        updated.snapshot["confirmed_facts"][0]["text"]
+        == "Updated confirmed process scope"
+    )
+    assert (
+        updated.snapshot["confirmed_facts"][0]["revision_history"][0]["text"]
+        == "Scope is correct"
+    )
     replayed = service.update_process_fact(
         record.id, context, original_version, "fact-edit-1",
         fact["fact_id"], "Updated confirmed process scope",
