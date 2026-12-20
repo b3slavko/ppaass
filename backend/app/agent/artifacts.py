@@ -45,7 +45,13 @@ class ToBe(Activity):
     change_rationale: str = Field(min_length=1, max_length=4000)
 
 
+class OpenQuestion(Data):
+    question: str = Field(min_length=1, max_length=4000)
+    reason: str = Field(min_length=1, max_length=4000)
+
+
 COLLECTIONS = {
+    "OPEN_QUESTION": ("open_questions", OpenQuestion),
     "AS_IS": ("as_is", Activity),
     "BUSINESS_FINDING": ("business_findings", Finding),
     "RECOMMENDATION": ("recommendations", Recommendation),
@@ -81,6 +87,11 @@ class ArtifactSnapshot:
         return self.snapshot[COLLECTIONS[kind][0]]
 
     def get(self, kind, item_id):
+        if kind == "SCOPE":
+            item = self.snapshot["scope"].get(item_id)
+            if item is not None:
+                return item
+            raise WorkflowPolicyError("Unknown scope field.")
         for item in self.collection(kind):
             if item["id"] == item_id:
                 return item
@@ -132,6 +143,8 @@ class ArtifactSnapshot:
         }
         if kind == "BUSINESS_FINDING":
             item.update(source_refs=[], support_status="UNSUPPORTED")
+        if kind == "OPEN_QUESTION":
+            item["status"] = "OPEN"
         collection.append(item)
         self._stale()
         return item
@@ -149,6 +162,7 @@ class ArtifactSnapshot:
         item = self._revision(kind, item_id, revision)
         values = self._validate(kind, data)
         self._archive(kind, item)
+        self._invalidate_dependents(kind, item_id)
         item.update(values, revision=revision + 1, status="DRAFT",
                     provenance=self._provenance())
         self._stale()
@@ -156,6 +170,13 @@ class ArtifactSnapshot:
 
     def decide(self, kind, item_id, revision, decision, reason=None):
         item = self._revision(kind, item_id, revision)
+        if kind == "OPEN_QUESTION":
+            if decision not in {"CONFIRM", "DEFER"} or not reason or not reason.strip():
+                raise WorkflowPolicyError("Question requires answer or deferral reason.")
+            item.update(status="ANSWERED" if decision == "CONFIRM" else "DEFERRED",
+                        answer_or_reason=reason)
+            self._stale()
+            return item
         if decision == "CONFIRM":
             if kind == "RECOMMENDATION" and not any(
                 self._active("BUSINESS_FINDING", ref)["status"] == "CONFIRMED"
@@ -171,9 +192,63 @@ class ArtifactSnapshot:
             item["status"] = "CONFIRMED"
             item["provenance"].update(confirmed_by=self.analyst, confirmed_at=now())
         elif decision in {"REJECT", "DEFER"} and reason and reason.strip():
+            if decision == "REJECT" and self._dependents(kind, item_id):
+                raise WorkflowPolicyError("Revise dependent artifacts before rejection.")
             item["status"] = {"REJECT": "REJECTED", "DEFER": "DEFERRED"}[decision]
             item["decision_reason"] = reason
         else:
             raise WorkflowPolicyError("Invalid artifact decision or missing reason.")
+        self._stale()
+        return item
+
+    def _dependents(self, kind, item_id):
+        fields = {
+            "AS_IS": ("activity_ids", "as_is_ids"),
+            "BUSINESS_FINDING": ("finding_ids",),
+            "RECOMMENDATION": ("recommendation_ids",),
+            "TO_BE": (),
+        }.get(kind, ())
+        result = []
+        for other_kind in COLLECTIONS:
+            for other in self.collection(other_kind):
+                if other["status"] in {"REJECTED", "SUPERSEDED"}:
+                    continue
+                linked = any(item_id in other.get(field, []) for field in fields)
+                linked = linked or (other_kind == kind and any(
+                    t["target_id"] == item_id for t in other.get("transitions", [])
+                ))
+                if linked:
+                    result.append((other_kind, other))
+        return result
+
+    def _invalidate_dependents(self, kind, item_id):
+        pending = [(kind, item_id)]
+        visited = set(pending)
+        while pending:
+            target = pending.pop()
+            for other_kind, other in self._dependents(*target):
+                key = (other_kind, other["id"])
+                if key in visited:
+                    continue
+                visited.add(key)
+                pending.append(key)
+                if other["status"] == "CONFIRMED":
+                    self._archive(other_kind, other)
+                    other.update(status="DRAFT", revision=other["revision"] + 1,
+                                 provenance=self._provenance())
+
+    def put_scope(self, field, text, revision):
+        if field not in {"purpose", "trigger", "outcome", "boundary", "roles"}:
+            raise WorkflowPolicyError("Unknown scope field.")
+        if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+            raise WorkflowPolicyError("Invalid scope text.")
+        old = self.snapshot["scope"].get(field)
+        if revision != (old["revision"] if old else 0):
+            raise WorkflowConflict("Stale scope revision.")
+        if old:
+            self._archive("SCOPE", old)
+        item = {"id": field, "text": text.strip(), "revision": revision + 1,
+                "status": "DRAFT", "provenance": self._provenance()}
+        self.snapshot["scope"][field] = item
         self._stale()
         return item
