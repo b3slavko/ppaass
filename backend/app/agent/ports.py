@@ -4,8 +4,8 @@ from typing import Protocol
 
 from app.agent.context import TaskContext
 from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
+from app.ai.gateway import AIGateway, AIResult, TaskModel
 from app.quality.service import QualityAnalysisService
-from app.ai.gateway import AIResult, AIGateway, TaskModel
 
 
 @dataclass(frozen=True)
