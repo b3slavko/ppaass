@@ -157,6 +157,32 @@ class PdfDocumentService:
             for page in pages if page.text
         )
 
+    def resolve_page(
+        self, project_id: str, document_id: str, version_id: str, page_number: int
+    ) -> ResolvedEvidence:
+        document = self.repository.get_document(document_id)
+        version = self.repository.get_version(version_id)
+        if (
+            document is None
+            or document.project_id != project_id
+            or version is None
+            or version.document_id != document_id
+            or page_number < 1
+            or page_number > version.page_count
+        ):
+            raise DocumentNotFound("Document page does not resolve within this project")
+        content = self.storage.get(version.binary_ref, version.checksum_sha256)
+        extraction = self.extractor.extract(content)
+        page = extraction.pages[page_number - 1]
+        reference = EvidenceReference(
+            document_id=document_id,
+            version_id=version_id,
+            checksum_sha256=version.checksum_sha256,
+            page_number=page_number,
+            excerpt=page.text,
+        )
+        return ResolvedEvidence(reference=reference, text=page.text)
+
     def resolve_evidence(self, project_id: str, reference: EvidenceReference) -> ResolvedEvidence:
         document = self.repository.get_document(reference.document_id)
         version = self.repository.get_version(reference.version_id)

@@ -14,6 +14,15 @@ The Phase 0.5 prototype imports only named PDF files from the configured, pre-ap
 
 PostgreSQL metadata is created by Alembic migration `0001_document_evidence`. Binary content is stored below `PPAASS_DOCUMENT_STORAGE_DIR`; filesystem paths are not returned by the storage port. A repeated import with the same project/source/checksum is idempotent. Changed bytes create a new immutable version. Evidence references bind the document ID, exact version ID, checksum and 1-based page number.
 
+## Application API
+
+The project-scoped document router exposes only the pre-approved corpus; it does not accept file bytes or filesystem paths:
+
+- `POST /api/v1/projects/{project_id}/documents/ingest` with `{"filename":"approved-name.pdf"}` imports a filename present in the configured manifest and returns immutable document/version/checksum/page references.
+- `GET /api/v1/projects/{project_id}/documents/{document_id}/versions/{version_id}/pages/{page_number}` resolves a page only when the document belongs to the caller's project and the exact version/page exists. The response labels extracted text `UNTRUSTED_EVIDENCE`.
+
+Both endpoints require the local analyst/project context used by the prototype. The route reuses the service's manifest allowlist, path-confinement, symlink, checksum and project-scope checks. This is a prototype-local context boundary, not production authentication. Workflow-context attachment and workspace rendering are tracked separately in Issue #71.
+
 ## Explicit outcomes and limits
 
 - Malformed, truncated, non-PDF and empty input is rejected.
