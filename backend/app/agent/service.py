@@ -202,6 +202,7 @@ class AgentWorkflowService:
         elif decision == "ACCEPT":
             snapshot["confirmed_facts"].append(
                 {
+                    "fact_id": str(uuid4()),
                     "text": response,
                     "confirmed_by": context.analyst_id,
                     "checkpoint_id": checkpoint_id,
@@ -279,6 +280,61 @@ class AgentWorkflowService:
         record.snapshot = snapshot
         record.status = "COMPLETED"
         record.step = "QUALITY_GATE_PASSED"
+        outcome = {
+            "status": record.status,
+            "step": record.step,
+            "next_version": expected_version + 1,
+        }
+        return self.repository.save(
+            record, expected_version, operation_id, payload, outcome
+        )
+
+    def update_process_fact(
+        self,
+        workflow_id: str,
+        context: RequestContext,
+        expected_version: int,
+        operation_id: str,
+        fact_id: str,
+        text: str,
+    ) -> WorkflowRecord:
+        record = self.get(workflow_id, context)
+        if not text.strip() or len(text) > 4000:
+            raise WorkflowPolicyError("Process fact must contain 1–4000 characters.")
+        payload = {
+            "command": "update_process_fact",
+            "fact_id": fact_id,
+            "text": text,
+            "expected_version": expected_version,
+        }
+        if self.repository.replay(record.id, operation_id, payload):
+            return record
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
+        if record.status == "COMPLETED":
+            raise WorkflowPolicyError("Completed analyses are read-only.")
+        snapshot = deepcopy(record.snapshot)
+        fact = next(
+            (item for item in snapshot.get("confirmed_facts", [])
+             if item.get("fact_id") == fact_id),
+            None,
+        )
+        if fact is None:
+            raise WorkflowPolicyError("The process fact does not exist in this analysis.")
+        history = fact.setdefault("revision_history", [])
+        history.append({
+            "text": fact["text"],
+            "version": expected_version,
+            "changed_by": context.analyst_id,
+        })
+        fact["text"] = text.strip()
+        fact["updated_by"] = context.analyst_id
+        fact["updated_at_version"] = expected_version + 1
+        snapshot.pop("quality_gate", None)
+        record.snapshot = snapshot
+        if record.status == "READY_FOR_QUALITY_REVIEW":
+            record.status = "READY_FOR_QUALITY_REVIEW"
+            record.step = "PROCESS_FACT_UPDATED"
         outcome = {
             "status": record.status,
             "step": record.step,

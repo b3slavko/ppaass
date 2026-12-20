@@ -39,6 +39,14 @@ class CheckpointResponseRequest(BaseModel):
     decision: str
 
 
+class ProcessFactUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    operation_id: str = Field(min_length=1, max_length=128)
+    text: str = Field(min_length=1, max_length=4000)
+
+
 class CompleteAnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -126,5 +134,25 @@ def complete(
 ):
     record = AgentWorkflowService(session).complete(
         workflow_id, context, body.expected_version, body.operation_id
+    )
+    return serialize(record)
+
+
+@router.patch("/{workflow_id}/process-facts/{fact_id}")
+def update_process_fact(
+    workflow_id: str,
+    fact_id: str,
+    body: ProcessFactUpdateRequest,
+    project_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    record = AgentWorkflowService(session).update_process_fact(
+        workflow_id,
+        context,
+        body.expected_version,
+        body.operation_id,
+        fact_id,
+        body.text,
     )
     return serialize(record)
