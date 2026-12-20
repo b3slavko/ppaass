@@ -48,6 +48,40 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 
 **Dependencies:** Existing domain and architecture documentation; stakeholder decisions.
 
+### Phase 0.5 — Empirical user validation and thin prototype (mandatory pre-implementation gate)
+
+**Objective:** Demonstrate, with representative beginner analysts and a realistic task, that the proposed analyst–agent experience improves the creation of a source-grounded first process draft before investing in the full persistence, workflow, memory and AI architecture.
+
+**Scope**
+- Conduct 5–8 moderated, task-based observation sessions with beginner or early-career process analysts. Recruit participants who resemble the intended primary user; record experience level and relevant context without collecting unnecessary personal data.
+- Use one realistic, permissioned and anonymized customer-service request-handling scenario. Prepare a small, deliberately imperfect set of source documents that expose gaps, outdated information or contradictions.
+- Limit the prototype to one source class: PDF. Do not expand to Word, email, repositories or interview transcription during this gate.
+- Build a thin, user-facing prototype without implementing the complete 56-component target architecture or production-grade backend. It must support one end task: produce a first, reviewable process draft and a list of open questions from the supplied PDFs.
+- Use a lightweight process representation: ordered activities, roles/responsibilities, source references and explicit unknowns. Do not introduce BPMN or advanced process semantics.
+- Test the approved conversation-first workspace while comparing it with a restrained structured-input/editing alternative. This is a validation probe, not an automatic reversal of the project owner's approved UX direction. Keep the four artifact views as candidate views and test which are actually useful.
+- Observe and measure task completion time, unnecessary agent questions, incorrect interpretations, returns to source material, comprehension of status labels, correction effort and the analyst's ability to explain decisions.
+- Validate the trust model: distinguish source-supported extraction, analyst interpretation/assumption, unresolved hypothesis, conflicting or unavailable evidence, and organizational confirmation still required.
+- Keep the prototype deliberately disposable: no production persistence, cross-session memory, multi-source retrieval, autonomous approvals, broad orchestration or full Quality Engine implementation.
+
+**Deliverables**
+- Research protocol, anonymized scenario and prepared PDF test corpus with known source issues.
+- Thin prototype and concise interaction alternatives tested.
+- Observation notes and results for 5–8 sessions, including task outcomes and representative failure cases.
+- Evidence-based recommendation on the MVP task, interaction model, required artifact views and minimum process representation.
+- Revised product requirements, domain implications and prioritized implementation backlog.
+- Go / iterate / stop recommendation before Phase 1 implementation.
+
+**Success criteria / exit gate**
+- [ ] 5–8 representative beginner-analyst sessions are completed, or the project owner explicitly accepts a documented recruitment limitation and revised evidence plan.
+- [ ] Participants can complete the target task independently, without developer/author intervention, using the prototype.
+- [ ] For at least 80% of material process decisions in the resulting draft, the participant can identify supporting source evidence or an explicitly marked assumption. Treat this as a proposed minimum gate to validate, not a claim about current performance.
+- [ ] Participants can reliably distinguish source-supported information, analyst assumptions, unknowns/conflicts and items requiring organizational confirmation.
+- [ ] Task time, unnecessary questions, interpretation errors, source revisits and status comprehension are recorded using an agreed observation protocol; findings are compared across sessions without implying statistical significance.
+- [ ] No critical unsupported claim is presented as a confirmed fact; source excerpts/references are inspectable beside material interpretations.
+- [ ] The project owner reviews the findings and explicitly chooses Go, Iterate or Stop. Phase 1 implementation cannot start on a Go decision alone unless the approved Phase 1 plan incorporates the findings.
+
+**Dependencies:** Phase 0 product/architecture baseline; permissioned anonymized scenario and PDFs; access to representative analysts; Issue #18 evaluation method; relevant data-handling constraints from Issue #17.
+
 ### Phase 1 — Domain foundation and persistence
 
 **Objective:** Turn the agreed domain contracts into a durable, testable data foundation.
@@ -73,7 +107,7 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 - [ ] Migration upgrade and documented rollback/recovery procedures are verified.
 - [ ] Persistence tests run in CI.
 
-**Dependencies:** Phase 0 decisions; completed domain baseline (#4).
+**Dependencies:** Phase 0 decisions; completed domain baseline (#4); successful Phase 0.5 Go decision and accepted validation findings.
 
 ### Phase 2 — Deterministic core capabilities
 
@@ -246,7 +280,7 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 
 | Phase | Main outcome | Depends on |
 |---|---|---|
-| 0. Alignment | Approved MVP boundaries and implementation decisions | Existing design baseline |
+| 0. Alignment | Approved product, UX and architecture baseline | Existing design baseline |\n| 0.5. User validation | Evidence that a thin prototype helps beginner analysts complete the target task | Phase 0; representative users and anonymized PDF scenario |
 | 1. Domain & persistence | Durable data foundation | Phase 0; domain baseline |
 | 2. Deterministic core | Workflow, memory and quality capabilities | Phase 1 |
 | 3. AI & MVP slice | One working end-to-end analyst journey | Phase 2; AI Gateway |
@@ -260,15 +294,15 @@ The sequence is a set of exit gates, not a requirement that every activity be st
 
 Apply these principles throughout delivery:
 
-1. **Human authority:** the analyst remains responsible for confirming business facts and accepting process improvements.
-2. **Evidence first:** material findings and knowledge candidates retain source provenance; uncertainty is visible.
+1. **Separated authority:** distinguish (a) material support in a source, (b) the analyst's acceptance of an interpretation as reasonable, and (c) organizational confirmation by an authorized process owner/SME. The analyst must not be presented as an organizational approver when they lack that authority.
+2. **Evidence first:** show source type, version/date when known, a nearby excerpt or precise reference, extraction/OCR uncertainty where applicable, and whether evidence is current, unavailable, incomplete or conflicting. Never make a citation look stronger than the underlying evidence.
 3. **Deterministic control:** authorization, workflow transitions and Quality Gates are enforced by application/domain logic, not by LLM instructions.
 4. **Traceability:** requirements, decisions, Issues, PRs, tests and releases should be linkable.
 5. **Security by design:** project isolation, least privilege, secret handling and untrusted-document boundaries are tested, not assumed.
 6. **Incremental delivery:** prefer a small vertical slice with observable value over implementing all modules in isolation.
 7. **Reproducibility:** schema, rules, prompts, model configuration and releases are versioned sufficiently to explain behavior.
 8. **User-centered design:** design around analyst goals and real workflows; validate important interaction choices with representative users before treating them as requirements.
-9. **Usability and accessibility:** make system state, uncertainty, evidence, errors and human-approval boundaries understandable; check accessibility and interaction consistency across critical journeys.
+9. **Low-friction decisions:** source-grounded, low-risk extraction may be prefilled without repeated confirmation; group minor uncertainties, show one primary question and support confirm/correct/unknown/defer. Do not ask the analyst to reconfirm unchanged information on every turn.\n10. **Explainable quality and recommendations:** prioritize a small number of concrete problems, each with rule, evidence, consequence, one suggested action and the party responsible. Show the recommended next action with 1–2 reasonable alternatives and why the system prefers it.\n11. **Recoverability:** make save-and-exit, continue-with-limitations and cancel explicit; retain draft state, open decisions and failed-upload recovery, and invalidate/re-run assessments when their inputs change.\n12. **Usability and accessibility:** make system state, uncertainty, evidence, errors and human-approval boundaries understandable; check accessibility and interaction consistency across critical journeys.
 
 ## 5. Two-level planning and continuous roadmap control
 
@@ -336,7 +370,7 @@ These may be considered through evidence-backed Issues and, where consequential,
 
 - [x] Delivery phases cover alignment through controlled release and continuous improvement.
 - [x] Each phase defines objective, scope, deliverables, dependencies and measurable exit criteria.
-- [x] Existing MVP Issues #5–#10 are mapped to the relevant phases.
+- [x] Existing MVP Issues #5–#10 are mapped to the relevant implementation phases.\n- [ ] A mandatory pre-implementation user-validation gate is defined with an observable task, thin prototype, representative-user sessions and a Go/Iterate/Stop decision.
 - [x] Pilot, security, operations and rollout are included.
 - [x] Proposed decisions and future capabilities are not presented as implemented facts.
 - [x] The roadmap is explicitly a planning baseline, not a dated commitment.
