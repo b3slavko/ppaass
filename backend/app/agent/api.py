@@ -12,7 +12,7 @@ _Session = sessionmaker(bind=_engine, expire_on_commit=False)
 _membership = LocalProjectMembershipResolver(settings); _scope = ResourceScopeGuard()
 class StartAnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    operation_id: str = Field(min_length=1, max_length=128)
+    analysis_id: str = Field(min_length=1, max_length=36)
 class CheckpointResponseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=1)
@@ -34,7 +34,7 @@ def serialize(record):
 @router.post("")
 def start_analysis(body: StartAnalysisRequest, project_id: str,
                    context: RequestContext = Depends(get_context), session: Session = Depends(get_session)):
-    return serialize(AgentWorkflowService(session).start(context, body.operation_id))
+    return serialize(AgentWorkflowService(session).start(context, body.analysis_id))
 @router.get("/{workflow_id}")
 def get_analysis(workflow_id: str, project_id: str,
                  context: RequestContext = Depends(get_context), session: Session = Depends(get_session)):
