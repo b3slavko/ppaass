@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import Session
 
 client = TestClient(app)
@@ -50,7 +51,7 @@ def document_api(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "pdf_corpus_dir", str(corpus))
     monkeypatch.setattr(settings, "document_storage_dir", str(tmp_path / "storage"))
 
-    engine = create_engine("sqlite://")
+    engine = create_engine(\n        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool\n    )
     DocumentBase.metadata.create_all(engine)
 
     def override_session():
