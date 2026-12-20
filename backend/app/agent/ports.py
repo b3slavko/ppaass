@@ -66,7 +66,9 @@ class LiveAgentTaskAdapter:
             (payload["question"],), result.provider, result.model,
             result.prompt_version, result.schema_version,
             {"request_id": result.request_id, "duration_ms": result.duration_ms,
-             "usage": result.usage, "config_version": task.config_version},
+             "usage": result.usage, "outcome": "success",
+             "configured_model": task.model, "returned_model": result.model,
+             "config_version": task.config_version},
         )
 
 
