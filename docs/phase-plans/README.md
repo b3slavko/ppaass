@@ -5,7 +5,7 @@ This index lists the canonical plan for each phase. Detailed scope, decisions, s
 | Phase | Status | Canonical plan | Tracking | Approval / gate |
 |---|---|---|---|---|
 | 0 — Product and Architecture Alignment | Complete — design-baseline scope | [Phase 0 Plan](phase-0-plan.md) | [Issue #14](https://github.com/b3slavko/ppaass/issues/14) | Exit review submitted in [PR #57](https://github.com/b3slavko/ppaass/pull/57); no empirical validation claimed. |
-| 0.5 — Prototype and Analyst Validation | Proposed — pending approval | [Phase 0.5 Plan](phase-0.5-plan.md) | Issue #14 pending dedicated execution Issue after approval | Only 42 Core / 4 Light / 10 Out prototype component classification is approved. Whole plan, prototype execution, recruitment and data processing remain unapproved. |
+| 0.5 — Prototype and Analyst Validation | Proposed — pending approval | [Phase 0.5 Plan](phase-0.5-plan.md) | [Issue #14](https://github.com/b3slavko/ppaass/issues/14); [W0.7 Issue #58](https://github.com/b3slavko/ppaass/issues/58) (blocked pending full plan approval) | Only 42 Core / 4 Light / 10 Out prototype component classification is approved. Whole plan, prototype execution, recruitment and data processing remain unapproved. |
 
 ## Lifecycle rule
 
