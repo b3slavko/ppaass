@@ -116,7 +116,8 @@ class QualityEngineAssessmentAdapter:
         else:
             raise AIError("AI_NOT_CONFIGURED", "Unknown AI mode.")
         assessment = QualityAnalysisService(gateway, task).assess(
-            confirmed_scope_facts(workflow_snapshot), context_text or "No structured process facts.",
+            confirmed_scope_facts(workflow_snapshot),
+            context_text or "No structured process facts.",
             {(ref["source_id"], ref["source_version"])
              for ref in workflow_snapshot.get("evidence_refs", [])},
         )
