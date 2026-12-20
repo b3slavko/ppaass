@@ -92,7 +92,11 @@ def assess(
                 "category": item.category, "severity": item.severity,
                 "rationale": item.rationale, "confidence": item.confidence,
                 "evidence_refs": [
-                    {"source_id": ref.source_id, "source_version": ref.source_version, "location": ref.location}
+                    {
+                        "source_id": ref.source_id,
+                        "source_version": ref.source_version,
+                        "location": ref.location,
+                    }
                     for ref in item.evidence_refs
                 ],
                 "next_action": item.next_action, "origin": item.origin,
