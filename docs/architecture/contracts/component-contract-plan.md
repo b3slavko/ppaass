@@ -58,7 +58,19 @@ The contracts align the B3 consumer seams (AGT-07 and QLT-02) with one provider-
 
 Open implementation choices (secret manager, capability discovery governance, protocol subset, telemetry retention/outage behavior, retries/timeouts and schema/config storage) remain unresolved and are coordinated with Issue #17 where relevant. B4 depends on B0–B3.
 
-### 2.6 B8 — Background Worker
+### 2.6 B5 — Quality Engine internals
+
+B5 delivers three Draft internal contracts (QLT-03 Finding Normalizer, QLT-05 Deterministic Rule Evaluator and QLT-06 Rule Set Registry) in [Quality Engine L4](../c4/level-4/quality-engine.md#contract-records--b5-quality-engine-internals), tracked by [Issue #43](https://github.com/b3slavko/ppaass/issues/43). The records preserve the distinction between LLM candidate findings, normalized structural findings, deterministic mandatory-rule outcomes and analyst dispositions. Rule-set identity/version and evaluation reproducibility are explicit; rule authoring/governance and expression language remain open. B5 depends on B0 and B3.
+
+### 2.7 B6 — Document Service
+
+B6 delivers seven Draft contracts (DOC-01..DOC-07) in [Document Service L4](../c4/level-4/document-service.md#contract-records--b6-document-service), tracked by [Issue #44](https://github.com/b3slavko/ppaass/issues/44). PostgreSQL owns document identity, immutable version metadata, provenance and synchronization state; provider storage owns binary bytes behind a provider-independent port. Evidence binds to exact source versions/checksums. Local filesystem is the MVP provider, SharePoint synchronization is supported, and S3-compatible storage is an alternative. Format/OCR, malware scanning, retention/deletion, sync direction/conflict policy and provider migration remain open. B6 depends on B0–B1 and ADR-0004.
+
+### 2.8 B7 — Agent Runtime internal collaborators
+
+B7 delivers seven Draft internal contracts (AGT-02..AGT-06, AGT-11 and AGT-13) in [Agent Runtime L4](../c4/level-4/agent-runtime.md#contract-records--b7-agent-runtime-internal-collaborators), tracked by [Issue #45](https://github.com/b3slavko/ppaass/issues/45). The records define deterministic transition policy, versioned workflow state, recovery coordination, Next Best Action candidate selection, authorized context construction, analyst checkpoint lifecycle and event publication. Workflow/transition authority remains in Agent Runtime; analyst decisions remain explicit and auditable. B7 depends on B3–B6.
+
+### 2.9 B8 — Background Worker
 
 B8 defines five Draft contracts in [Background Worker L4](../c4/level-4/background-worker.md#contract-records--b8-background-worker), tracked by [Issue #47](https://github.com/b3slavko/ppaass/issues/47) and delivered by [PR #48](https://github.com/b3slavko/ppaass/pull/48). Scope: WRK-01 Job Intake (M/D1), WRK-02 Job Dispatcher (I/D2), WRK-03 Job Executor (M/D1), WRK-04 Job Recovery Manager (I/D2), and WRK-05 Job State Repository (I/D2).
 
@@ -251,3 +263,9 @@ The contract-definition work is complete only when all conditions below hold:
 5. Validation/review report and project-owner approval record.
 
 This plan is proposed. Starting the contract-definition batches requires approval of this plan; it does not authorize Phase 1 implementation.
+
+
+### 2.10 B9 — Integrated contract review
+
+B9 is delivered by [Issue #49](https://github.com/b3slavko/ppaass/issues/49) and [PR #50](https://github.com/b3slavko/ppaass/pull/50). It reconciles the 56 canonical IDs, eight L4 contract sets, batch dependencies, traceability and cross-cutting authority/security/reliability semantics. The review report records validated coverage, consistency conclusions, unresolved decisions and validation limits. B9 does not grant project-owner acceptance: all component records remain Draft until the explicit approval required by the standard.
+
