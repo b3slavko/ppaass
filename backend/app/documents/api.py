@@ -17,7 +17,7 @@ from app.documents.errors import (
     InvalidDocument,
     UnsupportedDocument,
 )
-from app.documents.service import EvidenceReference, PdfDocumentService
+from app.documents.service import PdfDocumentService
 
 router = APIRouter(
     prefix="/api/v1/projects/{project_id}/documents",
