@@ -11,6 +11,13 @@ class Settings(BaseSettings):
     document_storage_dir: str = "./data/documents"
     document_max_bytes: int = 20_000_000
     document_max_pages: int = 250
+    ai_mode: str = "mock"
+    ai_data_class: str = "synthetic"
+    ai_model: str = "gpt-4.1-mini"
+    ai_base_url: str = "https://api.openai.com/v1"
+    openai_api_key: str | None = None
+    ai_temperature: float | None = None
+    ai_reasoning_effort: str | None = None
 
     model_config = SettingsConfigDict(env_prefix="PPAASS_", env_file=".env", extra="ignore")
 

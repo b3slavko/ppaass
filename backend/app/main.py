@@ -8,10 +8,12 @@ from app.api.errors import ApplicationError, application_error_handler
 from app.api.schemas import ProjectContextResponse
 from app.auth.context import LocalProjectMembershipResolver, ResourceScopeGuard
 from app.config import settings
+from app.quality.api import router as quality_router
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 app.add_exception_handler(ApplicationError, application_error_handler)
 app.include_router(agent_router)
+app.include_router(quality_router)
 membership = LocalProjectMembershipResolver(settings)
 scope_guard = ResourceScopeGuard()
 
