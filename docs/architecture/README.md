@@ -2,7 +2,7 @@
 
 **Status:** Initial target-architecture baseline  
 **Scope:** Process Analysis Coach  
-**Last reviewed:** 2026-12-19
+**Last reviewed:** 2026-12-20
 
 This documentation describes the proposed target architecture. It is not a claim that the components have already been implemented or deployed.
 
@@ -62,7 +62,7 @@ These documents describe a proposed target architecture; they do not claim that 
 
 ## Component contracts
 
-The [Component Contract Standard](contracts/component-contract-standard.md) defines module-boundary, external-adapter and internal-component contracts. The [Shared Contract Vocabulary](contracts/shared-vocabulary.md) provides canonical cross-component terms and semantics. The [56-component definition plan](contracts/component-contract-plan.md) assigns a contract kind/depth to every catalogue ID and sequences the follow-up work. These are proposed design artifacts; B0 shared vocabulary and B1 AUTH/API, B2 Web, B3 Agent/Quality and B4 AI Gateway contracts are documented as Draft records in separately tracked batches. See [B2 WEB contracts](c4/level-4/web-application.md#contract-records--b2-web-application-boundary), [B3 Agent Runtime contracts](c4/level-4/agent-runtime.md#contract-records--b3-cross-module-runtime-boundaries), [B3 Quality Engine contracts](c4/level-4/quality-engine.md#contract-records--b3-cross-module-quality-boundaries), [B4 AI Gateway contracts](c4/level-4/ai-gateway.md#contract-records--b4-ai-gateway) and [the execution plan](contracts/component-contract-plan.md).
+The [Component Contract Standard](contracts/component-contract-standard.md) defines module-boundary, external-adapter and internal-component contracts. The [Shared Contract Vocabulary](contracts/shared-vocabulary.md) provides canonical cross-component terms and semantics. The [56-component definition plan](contracts/component-contract-plan.md) assigns a contract kind/depth to every catalogue ID and sequences the follow-up work. These are proposed design artifacts; B0 shared vocabulary and B1 AUTH/API, B2 Web, B3 Agent/Quality, B4 AI Gateway and B5 Quality Engine internal contracts are documented as Draft records in separately tracked batches. See [B2 WEB contracts](c4/level-4/web-application.md#contract-records--b2-web-application-boundary), [B3 Agent Runtime contracts](c4/level-4/agent-runtime.md#contract-records--b3-cross-module-runtime-boundaries), [B3 Quality Engine contracts](c4/level-4/quality-engine.md#contract-records--b3-cross-module-quality-boundaries), [B4 AI Gateway contracts](c4/level-4/ai-gateway.md#contract-records--b4-ai-gateway) and [the execution plan](contracts/component-contract-plan.md).
 
 ## How to change the architecture
 
