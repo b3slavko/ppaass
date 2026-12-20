@@ -1,0 +1,36 @@
+# Analyst workspace prototype
+
+The React workspace is a single-analyst prototype client for the bounded agent workflow.
+
+## Local development
+
+1. Start the backend from the repository root using the existing FastAPI development command and local database configuration.
+2. Start the frontend:
+
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+3. Open the Vite URL printed in the terminal. The Vite development server proxies `/api` and `/health` to `http://127.0.0.1:8000`.
+
+Optional Vite variables:
+- `VITE_ANALYST_ID`: local analyst context; defaults to `local-analyst`.
+- `VITE_PROJECT_ID`: project context; defaults to `demo-project`.
+
+These values support the prototype's local context adapter only. They are not authentication credentials or a production identity mechanism.
+
+## Workspace behaviour
+
+- Conversation submits the currently pending workflow checkpoint using the workflow state version and an idempotency operation ID.
+- Process shows analyst-confirmed facts. Editing a fact uses the version-aware process-fact endpoint; prior text is retained in revision history.
+- Quality separates unverified agent suggestions from analyst-confirmed facts and the deterministic workflow gate.
+- Evidence displays source/version/location metadata when references are present. The current API slice does not retrieve or render PDF page content.
+- A network failure after a write is reported as an unknown outcome. Refresh the workflow before retrying.
+
+Use synthetic/test information only. Live external AI processing and real/confidential data approvals remain governed by the project security and provider restrictions.
+
+## Verification
+
+`npm test` exercises workspace state selection, error classification, accessible native control wiring and critical action wiring. It is not a browser E2E suite or a formal accessibility audit; browser E2E and hands-on dry-run validation belong to W0.7.6 / Issue #64.

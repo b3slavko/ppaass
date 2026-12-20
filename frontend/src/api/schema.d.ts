@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/process-facts/{fact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Process Fact */
+        patch: operations["update_process_fact_api_v1_projects__project_id__analyses__workflow_id__process_facts__fact_id__patch"];
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/responses": {
         parameters: {
             query?: never;
@@ -169,6 +186,15 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ProcessFactUpdateRequest */
+        ProcessFactUpdateRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Text */
+            text: string;
         };
         /** ProjectContextResponse */
         ProjectContextResponse: {
@@ -296,6 +322,47 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CompleteAnalysisRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_process_fact_api_v1_projects__project_id__analyses__workflow_id__process_facts__fact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                fact_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessFactUpdateRequest"];
             };
         };
         responses: {

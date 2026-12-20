@@ -80,4 +80,4 @@ The [PPAASS Prototype Engineering Standard](development/engineering-standard.md)
 These documents describe a proposed target architecture, domain baseline and delivery plan, not an implemented or deployed system. The status of each architectural decision is authoritative in its ADR.
 
 - [Constrained PDF document and evidence pipeline](development/pdf-document-pipeline.md)
-- [Bounded analyst-agent workflow](development/agent-workflow.md)
+- [Bounded analyst-agent workflow](development/agent-workflow.md)\n- [Analyst workspace prototype](development/analyst-workspace.md)
