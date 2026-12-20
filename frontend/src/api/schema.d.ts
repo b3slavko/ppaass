@@ -11,10 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Start Analysis */
-        post: operations["start_analysis_api_v1_projects__project_id__analyses_post"];
         get?: never;
         put?: never;
+        /** Start Analysis */
+        post: operations["start_analysis_api_v1_projects__project_id__analyses_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -45,10 +45,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Respond */
-        post: operations["respond_api_v1_projects__project_id__analyses__workflow_id__responses_post"];
         get?: never;
         put?: never;
+        /** Respond */
+        post: operations["respond_api_v1_projects__project_id__analyses__workflow_id__responses_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -95,31 +95,45 @@ export interface components {
     schemas: {
         /** CheckpointResponseRequest */
         CheckpointResponseRequest: {
+            /** Checkpoint Id */
             checkpoint_id: string;
+            /** Decision */
             decision: string;
+            /** Expected Version */
             expected_version: number;
+            /** Operation Id */
             operation_id: string;
+            /** Response */
             response: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
+            /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
         /** ProjectContextResponse */
         ProjectContextResponse: {
+            /** Analyst Id */
             analyst_id: string;
+            /** Project Id */
             project_id: string;
         };
         /** StartAnalysisRequest */
         StartAnalysisRequest: {
+            /** Analysis Id */
             analysis_id: string;
         };
         /** ValidationError */
         ValidationError: {
+            /** Context */
             ctx?: Record<string, never>;
+            /** Input */
             input?: unknown;
+            /** Location */
             loc: (string | number)[];
+            /** Message */
             msg: string;
+            /** Error Type */
             type: string;
         };
     };
@@ -131,6 +145,45 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    start_analysis_api_v1_projects__project_id__analyses_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartAnalysisRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_analysis_api_v1_projects__project_id__analyses__workflow_id__get: {
         parameters: {
             query?: never;
@@ -146,6 +199,46 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    respond_api_v1_projects__project_id__analyses__workflow_id__responses_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                project_id: string;
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckpointResponseRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -220,85 +313,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
-                };
-            };
-        };
-    };
-    respond_api_v1_projects__project_id__analyses__workflow_id__responses_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-analyst-id"?: string | null;
-                "x-project-id"?: string | null;
-                "x-correlation-id"?: string | null;
-            };
-            path: {
-                project_id: string;
-                workflow_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CheckpointResponseRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_analysis_api_v1_projects__project_id__analyses_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-analyst-id"?: string | null;
-                "x-project-id"?: string | null;
-                "x-correlation-id"?: string | null;
-            };
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StartAnalysisRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
