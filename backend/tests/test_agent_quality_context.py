@@ -35,6 +35,7 @@ def test_mandatory_fail_and_insufficient_evidence_block_but_candidate_does_not()
             analyst_confirmed_blockers=frozenset({"F1"}),
         )
     ).allowed
+    assert not gate.project(QualityGateFacts(())).allowed
 
 
 def test_next_action_prioritizes_checkpoint_then_gate():
