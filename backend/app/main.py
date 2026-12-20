@@ -37,8 +37,14 @@ async def get_project_context(
     x_project_id: str | None = Header(default=None),
     x_correlation_id: str | None = Header(default=None),
 ) -> JSONResponse:
-    correlation = x_correlation_id if x_correlation_id and len(x_correlation_id) <= 128 else str(uuid4())
+    correlation = (
+        x_correlation_id
+        if x_correlation_id and len(x_correlation_id) <= 128
+        else str(uuid4())
+    )
     context = membership.resolve(x_analyst_id, x_project_id, correlation)
     scope_guard.ensure_project_scope(context, project_id)
-    return JSONResponse(content={"analyst_id": context.analyst_id, "project_id": context.project_id},
-                        headers={"X-Correlation-ID": context.correlation_id})
+    return JSONResponse(
+        content={"analyst_id": context.analyst_id, "project_id": context.project_id},
+        headers={"X-Correlation-ID": context.correlation_id},
+    )
