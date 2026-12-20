@@ -149,7 +149,22 @@ The 42/4/10 classification is a scope baseline. Any proposed change to a compone
 
 A zero-event observation across three sessions is not proof of safety. Satisfaction scores cannot compensate for unsupported claims, hidden uncertainty or misunderstood approval boundaries.
 
-## 2. Approval decisions requested
+## 2. W0.7 implementation work breakdown
+
+The approved prototype implementation is tracked under [parent Issue #58](https://github.com/b3slavko/ppaass/issues/58) and decomposed into focused work packages:
+
+| Sequence | Scope | Issue |
+|---|---|---|
+| W0.7.1 | Technical baseline, stack decision and application foundation | [#59](https://github.com/b3slavko/ppaass/issues/59) |
+| W0.7.2 | Constrained PDF evidence/document pipeline | [#60](https://github.com/b3slavko/ppaass/issues/60) |
+| W0.7.3 | Bounded agent workflow and analyst checkpoints | [#61](https://github.com/b3slavko/ppaass/issues/61) |
+| W0.7.4 | Constrained quality analysis and AI Gateway boundary | [#62](https://github.com/b3slavko/ppaass/issues/62) |
+| W0.7.5 | Analyst workspace | [#63](https://github.com/b3slavko/ppaass/issues/63) |
+| W0.7.6 | End-to-end integration, technical verification and dry run | [#64](https://github.com/b3slavko/ppaass/issues/64) |
+
+The work-package dependencies and acceptance criteria are authoritative in their respective Issues. #59 is first and must obtain explicit project-owner approval of the technology stack before technology-specific implementation. #61 and #62 may proceed in parallel after shared foundations are stable. #63 integrates them; #64 is the final technical gate before W0.8. External AI dispatch and real/confidential data remain prohibited until their separate approvals.
+
+## 3. Approval decisions requested
 
 The project owner is asked to explicitly decide:
 
@@ -169,16 +184,16 @@ The project owner is asked to explicitly decide:
 | Data/security/provider prerequisites | Pending | | Must be approved before applicable real/confidential data handling or external AI processing and before participant sessions. |
 | Phase 1 implementation hold | Approved | Project owner / 2026-12-20 | No Phase 1 implementation before Phase 0.5 Go and separate Phase 1 plan approval. |
 
-## 3. Follow-up work after approval
+## 4. Follow-up work after approval
 
 Only after this plan is approved:
 
-1. Create a dedicated Phase 0.5 execution Issue with the approved scope and prerequisite checklist.
-2. Assign named owners and obtain required specialist approvals; prepare the sanitized corpus and thin prototype under the approved data boundary.
-3. Execute exactly three sessions, publish the evidence report and obtain the explicit Go / Iterate / Stop decision.
+1. Execute W0.7 through parent Issue #58 and child Issues #59–#64; keep the local/synthetic-data and mock-provider boundary until required approvals exist.
+2. Obtain applicable named-owner and specialist approvals; prepare the approved corpus, consent and session materials.
+3. After the prototype technical gate, execute exactly three sessions, publish the evidence report and obtain the explicit Go / Iterate / Stop decision.
 4. If Go, prepare a separate Phase 1 plan and obtain approval before opening implementation work on Issues #5–#10.
 
-## 4. Evidence references
+## 5. Evidence references
 
 - [Issue #15 — Product and UX baseline](https://github.com/b3slavko/ppaass/issues/15)
 - [Issue #16 — ADR dispositions](https://github.com/b3slavko/ppaass/issues/16)
