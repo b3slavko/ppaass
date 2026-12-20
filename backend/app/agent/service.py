@@ -4,18 +4,35 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agent.context import ContextBuilder
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.models import WorkflowRecord
+from app.agent.next_best_action import NextBestActionSelector
 from app.agent.policy import TransitionPolicy
-from app.agent.ports import AgentTaskPort, FakeAgentTaskAdapter
+from app.agent.ports import (
+    AgentTaskPort,
+    FakeAgentTaskAdapter,
+    FailClosedQualityAssessmentAdapter,
+    QualityAssessmentPort,
+)
+from app.agent.quality import QualityGateCoordinator
 from app.agent.repository import WorkflowRepository
 from app.auth.context import RequestContext
 
 
 class AgentWorkflowService:
-    def __init__(self, session: Session, agent: AgentTaskPort | None = None):
+    def __init__(
+        self,
+        session: Session,
+        agent: AgentTaskPort | None = None,
+        quality_assessor: QualityAssessmentPort | None = None,
+    ):
         self.repository = WorkflowRepository(session)
         self.agent = agent or FakeAgentTaskAdapter()
+        self.quality_assessor = quality_assessor or FailClosedQualityAssessmentAdapter()
+        self.context_builder = ContextBuilder()
+        self.quality_gate = QualityGateCoordinator()
+        self.next_action = NextBestActionSelector()
         self.policy = TransitionPolicy()
 
     def start(self, context: RequestContext, analysis_id: str) -> WorkflowRecord:
@@ -48,6 +65,11 @@ class AgentWorkflowService:
             "messages": [],
             "candidate_suggestions": [],
             "confirmed_facts": [],
+            "next_action": {
+                "action": "ANSWER_ANALYST_CHECKPOINT",
+                "rationale": "The initial process scope is required.",
+                "requires_analyst": True,
+            },
         }
         record = self.repository.create(
             analysis_id=analysis_id,
@@ -146,7 +168,19 @@ class AgentWorkflowService:
         )
 
         if command == "submit_initial_input":
-            suggestions = self.agent.suggest_next_questions(response)
+            task_context = self.context_builder.build(
+                context,
+                "PROCESS_SCOPE_DISCOVERY",
+                [
+                    {
+                        "project_id": context.project_id,
+                        "source_id": f"analyst-turn-{operation_id}",
+                        "source_version": f"workflow-{expected_version}",
+                        "content": response,
+                    }
+                ],
+            )
+            suggestions = self.agent.suggest_next_questions(task_context)
             snapshot["candidate_suggestions"] = list(suggestions.suggestions)
             snapshot["ai_provenance"] = {
                 "provider": suggestions.provider,
@@ -187,12 +221,65 @@ class AgentWorkflowService:
                 }
             )
 
+        pending = any(
+            item["status"] == "PENDING" for item in snapshot["checkpoints"]
+        )
+        next_action = self.next_action.select(pending, None)
+        snapshot["next_action"] = {
+            "action": next_action.action,
+            "rationale": next_action.rationale,
+            "requires_analyst": next_action.requires_analyst,
+        }
         record.snapshot = snapshot
         record.status = status
         record.step = step
         outcome = {
             "status": status,
             "step": step,
+            "next_version": expected_version + 1,
+        }
+        return self.repository.save(
+            record, expected_version, operation_id, payload, outcome
+        )
+
+    def complete(
+        self,
+        workflow_id: str,
+        context: RequestContext,
+        expected_version: int,
+        operation_id: str,
+    ) -> WorkflowRecord:
+        record = self.get(workflow_id, context)
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
+        if record.status != "READY_FOR_QUALITY_REVIEW":
+            raise WorkflowPolicyError("Analyst-confirmed scope is required before quality review.")
+        facts = self.quality_assessor.assess(record.snapshot)
+        gate = self.quality_gate.project(facts)
+        if not gate.allowed:
+            raise WorkflowPolicyError(gate.reason)
+
+        payload = {"command": "complete", "expected_version": expected_version}
+        if self.repository.replay(record.id, operation_id, payload):
+            return record
+        snapshot = deepcopy(record.snapshot)
+        snapshot["quality_gate"] = {
+            "allowed": gate.allowed,
+            "reason": gate.reason,
+            "blocking_rule_ids": list(gate.blocking_rule_ids),
+            "blocking_finding_ids": list(gate.blocking_finding_ids),
+        }
+        snapshot["next_action"] = {
+            "action": "CONTINUE_ANALYSIS",
+            "rationale": "Formal quality gate facts permit continuation.",
+            "requires_analyst": False,
+        }
+        record.snapshot = snapshot
+        record.status = "COMPLETED"
+        record.step = "QUALITY_GATE_PASSED"
+        outcome = {
+            "status": record.status,
+            "step": record.step,
             "next_version": expected_version + 1,
         }
         return self.repository.save(
