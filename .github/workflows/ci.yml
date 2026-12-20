@@ -36,7 +36,9 @@ jobs:
         run: npm ci
       - name: Generate candidate dependency upgrade
         run: |
-          npm install --save-exact vite@6.4.6
+          npm outdated --json || true
+          npm install --save-exact @vitejs/plugin-react@latest vite@latest typescript@latest react@latest react-dom@latest
+          npm install --save-dev --save-exact @types/react@latest @types/react-dom@latest openapi-typescript@latest
           git diff -- frontend/package.json frontend/package-lock.json
           git diff -- package.json package-lock.json
       - name: Capture npm audit diagnostics
