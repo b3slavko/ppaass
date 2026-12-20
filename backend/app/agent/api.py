@@ -13,6 +13,8 @@ from app.auth.context import (
     ResourceScopeGuard,
 )
 from app.config import settings
+from app.documents.api import _raise_document_error
+from app.documents.errors import DocumentPipelineError
 
 router = APIRouter(
     prefix="/api/v1/projects/{project_id}/analyses", tags=["agent-workflow"]
@@ -121,16 +123,19 @@ def respond(
     context: Annotated[RequestContext, Depends(get_context)],
     session: Annotated[Session, Depends(get_session)],
 ):
-    record = AgentWorkflowService(session).respond(
-        workflow_id,
-        context,
-        body.expected_version,
-        body.operation_id,
-        body.checkpoint_id,
-        body.response,
-        body.decision,
-        [page.model_dump() for page in body.evidence_pages],
-    )
+    try:
+        record = AgentWorkflowService(session).respond(
+            workflow_id,
+            context,
+            body.expected_version,
+            body.operation_id,
+            body.checkpoint_id,
+            body.response,
+            body.decision,
+            [page.model_dump() for page in body.evidence_pages],
+        )
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
     return serialize(record)
 
 
