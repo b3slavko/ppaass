@@ -148,6 +148,8 @@ class OpenAICompatibleAdapter:
                 "AI provider returned an invalid response envelope.",
             ) from exc
         usage_raw = envelope.get("usage") or {}
+        if not isinstance(usage_raw, dict):
+            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid provider usage metadata.")
         usage = {
             "prompt_tokens": usage_raw.get("prompt_tokens"),
             "completion_tokens": usage_raw.get("completion_tokens"),
@@ -163,7 +165,7 @@ class OpenAICompatibleAdapter:
         return AIResult(
             content,
             task.provider,
-            task.model,
+            envelope.get("model") if isinstance(envelope.get("model"), str) else task.model,
             "coach-v1" if task.task_type == "COACH" else "quality-review-v1",
             "coach-output-v1" if task.task_type == "COACH" else "quality-findings-v1",
             request_id,
