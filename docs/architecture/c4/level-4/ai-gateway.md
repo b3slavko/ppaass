@@ -87,7 +87,7 @@ These records define the internal AI Gateway collaborators and its external prov
 - A timeout after dispatch can have an unknown provider outcome. The caller must reconcile using operation/correlation identity before replaying a side-effecting task; model inference itself is not assumed to be exactly-once. Retry safety and idempotency depend on task semantics and provider support.
 
 ### AI-01 — Task Model Configuration contract
-
+\n**Status:** Draft.\n
 **Kind/depth:** I / D2. **Authority:** owns versioned per-task model and parameter configuration; does not own provider capability truth or task/business routing.
 
 **Provided operations**
@@ -103,7 +103,7 @@ These records define the internal AI Gateway collaborators and its external prov
 **Verification:** resolving a configured task returns its pinned model/config version; a stale update conflicts; unsupported reasoning effort is rejected rather than dropped; no secret value appears in the resolved profile.
 
 ### AI-02 — Provider Capability Registry contract
-
+\n**Status:** Draft.\n
 **Kind/depth:** I / D2. **Authority:** owns the normalized capability view for configured provider/model pairs; it does not select a task model or call the provider for inference.
 
 **Provided operations**
@@ -120,7 +120,7 @@ These records define the internal AI Gateway collaborators and its external prov
 **Verification:** known supported parameters pass; explicitly unsupported and unknown parameters fail distinctly; a capability refresh creates a new profile version without rewriting prior invocation records.
 
 ### AI-03 — Request Router contract
-
+\n**Status:** Draft.\n
 **Kind/depth:** I / D2. **Authority:** owns technical request validation, configuration/capability resolution and normalized invocation assembly. It does not own Next Best Action, workflow sequencing, tool execution, domain policy or retry decisions beyond safe transport preparation.
 
 **Provided operations**
@@ -138,7 +138,7 @@ These records define the internal AI Gateway collaborators and its external prov
 **Verification:** identical pinned inputs resolve to an auditable plan; redaction occurs before adapter dispatch; caller correlation and provenance survive both success and failure; router never invokes a tool or changes workflow state.
 
 ### AI-04 — OpenAI-compatible Provider Adapter contract
-
+\n**Status:** Draft.\n
 **Kind/depth:** E / D1. **Authority:** sole component permitted to communicate with configured model-provider APIs. It translates the provider-neutral invocation port to an OpenAI-compatible protocol and maps provider responses/errors back to normalized transport results.
 
 **Provided operations**
@@ -162,7 +162,7 @@ These records define the internal AI Gateway collaborators and its external prov
 **Verification:** a compatible provider request is translated without provider-specific fields leaking to callers; invalid credentials produce sanitized typed failure; timeout after dispatch yields unknown outcome rather than an asserted failure-before-execution; secrets never appear in logs or results.
 
 ### AI-05 — Response Normalizer and Validator contract
-
+\n**Status:** Draft.\n
 **Kind/depth:** I / D2. **Authority:** owns provider-response normalization and structural/schema validation; it does not determine factual correctness, approve findings, persist knowledge or resolve Quality Gates.
 
 **Provided operations**
@@ -178,7 +178,7 @@ These records define the internal AI Gateway collaborators and its external prov
 **Verification:** valid structured output maps to a candidate with pinned provenance; wrong schema version or malformed payload fails; a schema-valid but unsupported business assertion remains only a candidate and cannot update domain state by itself.
 
 ### AI-06 — AI Observability and Secret Manager contract
-
+\n**Status:** Draft.\n
 **Kind/depth:** E / D1. **Authority:** provides server-side secret resolution and safe AI invocation telemetry. It does not own provider selection, authorization policy, domain decisions, cost controls or quota enforcement.
 
 **Provided operations**
