@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 from app.agent.errors import WorkflowPolicyError
@@ -10,6 +11,8 @@ class ContextSegment:
     source_version: str
     content: str
     trust: str = "UNTRUSTED_EVIDENCE"
+    page_number: int | None = None
+    checksum_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,24 @@ class ContextBuilder:
                 raise WorkflowPolicyError(
                     "Context exceeds the 12000-character prototype limit."
                 )
-            result.append(ContextSegment(source_id, version, content))
+            page = item.get("page_number")
+            checksum = item.get("checksum_sha256")
+            if page is not None or checksum is not None:
+                if (
+                    type(page) is not int
+                    or page < 1
+                    or not isinstance(checksum, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", checksum)
+                ):
+                    raise WorkflowPolicyError(
+                        "PDF context requires a positive page and SHA-256 checksum."
+                    )
+            result.append(
+                ContextSegment(
+                    source_id, version, content,
+                    page_number=page, checksum_sha256=checksum,
+                )
+            )
 
         return TaskContext(
             actor.project_id,
