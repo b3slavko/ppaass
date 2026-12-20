@@ -34,3 +34,7 @@ Use synthetic/test information only. Live external AI processing and real/confid
 ## Verification
 
 `npm test` exercises workspace state selection, error classification, accessible native control wiring and critical action wiring. It is not a browser E2E suite or a formal accessibility audit; browser E2E is run separately in CI with Chromium, migrated disposable PostgreSQL, a synthetic PDF corpus and mock AI. `npm run test:e2e` runs the browser scenario against the local API and Vite server (see the browser job for fixture setup). Manual dry-run remains separate. No formal accessibility conformance is claimed.
+
+## Windows VS Code dry-run
+
+Start Docker Desktop, install Git, uv and Node 22, then open the repository in VS Code. Run Terminal > Run Task > PPAASS: Start local dry-run. The task prepares a dedicated synthetic corpus, migrates the local database and starts both servers. Open http://127.0.0.1:5173. Import approved.pdf using the existing ingest API; the task does not change the original approved corpus. Stop the task with Ctrl+C; stop PostgreSQL separately with docker compose stop. Do not run against real data or an existing server on ports 8000/5173. Windows execution requires manual verification.
