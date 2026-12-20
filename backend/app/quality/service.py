@@ -45,6 +45,7 @@ class QualityAnalysisService:
         findings = ()
         provider = model = prompt = schema = None
         warnings = []
+        invocation = None
         if self.gateway is None or self.task_model is None:
             warnings.append(
                 "LLM analysis is disabled; deterministic results are still available."
@@ -59,6 +60,8 @@ class QualityAnalysisService:
                     "AI_INVALID_PROVIDER_OUTPUT",
                     "AI output failed quality finding validation.",
                 ) from exc
+            invocation = {"request_id": result.request_id, "duration_ms": result.duration_ms,
+                          "usage": result.usage, "config_version": self.task_model.config_version}
             provider, model = result.provider, result.model
             prompt, schema = result.prompt_version, result.schema_version
         if any(outcome.status == "FAIL" for outcome in outcomes):
@@ -79,4 +82,5 @@ class QualityAnalysisService:
             prompt,
             schema,
             tuple(warnings),
+            invocation,
         )
