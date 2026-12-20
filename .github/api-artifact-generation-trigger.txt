@@ -1,1 +1,1 @@
-Temporary OpenAPI regeneration trigger.
+Temporary OpenAPI regeneration trigger (retry).
