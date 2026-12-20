@@ -38,6 +38,9 @@ test('synthetic analyst journey, keyboard, error and reload', async ({ page, req
   await expect(page.getByText(/UNVERIFIED_CANDIDATE · CONFIRM/)).toBeVisible();
   await page.getByRole('button', { name: 'Run deterministic quality gate' }).click();
   await expect(page.getByRole('status')).toContainText('Validation error');
+  await expect(page.getByRole('status')).toContainText('Required process information is missing');
+  await expect(page.getByRole('status')).not.toContainText('Request failed (422)');
+  await expect(page.getByRole('button', {name: 'CONFIRM', exact: true})).toBeDisabled();
   await page.getByRole('button', { name: /Evidence/ }).click();
   await expect(page.getByText('Version ' + evidence.version_id, {exact: false})).toBeVisible();
   await expect(page.getByText('Untrusted evidence · SHA-256 ' + evidence.checksum_sha256)).toBeVisible();
