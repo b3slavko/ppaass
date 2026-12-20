@@ -1,6 +1,6 @@
 # Phase 0.5 Plan — Prototype and Analyst Validation
 
-- **Status:** Proposed; explicit project-owner approval pending. The 42 Core / 4 Light / 10 Out component register is approved; the rest of this plan is not thereby approved.
+- **Status:** Approved by the project owner on 2026-12-20 for the complete Phase 0.5 scope and exactly-three-session validation protocol. This approval does not approve the proposed 80% traceability threshold, satisfy data/security/provider prerequisites, authorize processing of real/confidential data or external AI dispatch, or constitute a Phase 1 Go decision.
 - **Tracking:** [Issue #14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14); prototype implementation tracking: [Issue #58 — W0.7](https://github.com/b3slavko/ppaass/issues/58). Issue #58 is blocked pending approval of this complete plan and required prerequisites.
 - **Predecessor:** [Phase 0 Plan](phase-0-plan.md)
 - **Evaluation specification:** [MVP and Pilot Evaluation Specification](../evaluation/mvp-pilot-evaluation-specification.md)
@@ -164,10 +164,10 @@ The project owner is asked to explicitly decide:
 | Decision | Status | Approver / date | Notes |
 |---|---|---|---|
 | Phase 0 design-baseline exit | Pending | | |
-| Phase 0.5 plan and protocol | Pending | | |
-| 80% traceability proposal | Pending | | |
-| Data/security/provider prerequisites | Pending | | |
-| Phase 1 implementation hold | Pending | | |
+| Phase 0.5 plan and protocol | Approved | Project owner / 2026-12-20 | Complete scope and exactly-three-session protocol approved. |
+| 80% traceability proposal | Pending | | Separate decision required; not included in this approval. |
+| Data/security/provider prerequisites | Pending | | Must be approved before applicable real/confidential data handling or external AI processing and before participant sessions. |
+| Phase 1 implementation hold | Approved | Project owner / 2026-12-20 | No Phase 1 implementation before Phase 0.5 Go and separate Phase 1 plan approval. |
 
 ## 3. Follow-up work after approval
 
