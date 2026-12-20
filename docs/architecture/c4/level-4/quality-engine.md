@@ -200,3 +200,93 @@ The following per-component supplements complete the D1 template. Event delivery
 | QLT-02 | analyzeProcessQuality — AI task invocation from QLT-01; no durable domain side effect. | No domain event owned; record task/model/prompt/schema identity, latency and safe failure/usage metadata. | Prompt and output schema are versioned; model selection and capabilities are AI Gateway-owned. |
 | QLT-04 | resolveEvidence/validateEvidenceSet — queries from QLT-01 and evidence-consuming collaborators; no source mutation. | No domain event owned; access/audit facts are emitted by the owning authorization/document/memory service; correlate each source resolution. | Evidence freshness, cache and retention policy are owned by Document Service/Project Memory and Issue #17; source version is immutable in an assessment snapshot. |
 | QLT-07 | composeAndPersistAssessment — command from QLT-01; getAssessment — query from authorized callers; persists immutable assessment. | Emit QualityAssessmentCompleted only after durable acceptance; event uses B0 envelope and references AssessmentId, never full source content. | Assessment schema is versioned; assessment records are immutable. Combined status vocabulary remains open and cannot be guessed in this contract. |
+
+
+## Contract records — B5 Quality Engine internals
+
+The following internal contracts are **Draft B5** design records. They refine the QLT-01/02/04/07 cross-module contracts without creating new module, deployment or network boundaries. Shared operation metadata, identifiers, version semantics and typed failures reuse the [B0 Shared Contract Vocabulary](../../contracts/shared-vocabulary.md). The contracts preserve [ADR-0002](../../decisions/ADR-0002-deterministic-quality-engine.md): LLM output is candidate material, deterministic mandatory rules remain reproducible, and workflow blocking authority belongs to Agent Runtime.
+
+### QLT-03 — Finding Normalizer contract
+
+- **Owner / kind / depth:** Quality Engine; I / D2.
+- **Status:** Draft B5; [Issue #43](https://github.com/b3slavko/ppaass/issues/43).
+- **Related components:** QLT-02 producer; QLT-01 coordinator and QLT-07 resolver consumers; QLT-04 validates evidence references.
+- **Related ADRs / domain:** ADR-0002; ProcessFinding, finding category/severity, rationale, confidence and EvidenceReference ([domain contracts](../../../domain/README.md#22-entities-and-aggregate-roots)).
+
+**Responsibility and authority.** Convert untrusted candidate finding payloads into a canonical, typed candidate representation for downstream evidence resolution and assessment composition. Validate structure and required semantics, map supported category/severity values to the canonical vocabulary, preserve provenance and identify duplicates/relationships. QLT-03 does not establish factual truth, confirm a finding, accept analyst disposition, resolve evidence content, evaluate mandatory rules or make workflow decisions.
+
+**Provided interface.** normalizeCandidateFindings accepts a bounded batch of candidate payloads plus pinned assessment/input context and returns normalized candidate records with per-item validation status, warnings and stable source-to-output correspondence. Invalid items are rejected or retained only in an explicitly incomplete/quarantined result; the operation never silently repairs a material assertion or drops a failure. The operation has no domain side effect; persistence and analyst confirmation remain with owning application/domain flows.
+
+**Required interfaces.** Canonical domain finding vocabulary and schema version; assessment context from QLT-01; trusted project/actor context from the caller. QLT-04 independently resolves evidence references after normalization. No direct AI provider, database, document-storage or workflow-state dependency.
+
+**Data contract.** Preserve original candidate identity/reference, source task/model/prompt/schema provenance where supplied, description, category and severity proposal, rationale, evidence-reference candidates, confidence where meaningful, next action/question and completeness/validation annotations. Distinguish absent, malformed, unsupported and explicitly empty values. Candidate severity including a proposed blocker remains advisory. Evidence references remain unverified until QLT-04 resolves them. Canonical output retains candidate status and cannot be represented as analyst-confirmed ProcessFinding without a separate authorized confirmation action.
+
+**Preconditions and postconditions.** Require compatible input schema and assessment/project scope; reject cross-project or inconsistent context. Apply deterministic structural and vocabulary validation. Preserve enough provenance to trace each accepted/rejected candidate to its source payload. Duplicate detection may mark likely duplicates/relationships but must not merge away distinct evidence or rationale. Postcondition: every input item has an explicit accepted, incomplete or rejected outcome; no item is silently promoted or lost.
+
+**Errors.** Typed ValidationFailed for malformed envelope/schema, UnsupportedValue for unknown required taxonomy values, Conflict for inconsistent identity/context, AccessDenied for unauthorized scope and InvariantViolation for impossible internal mappings. Partial batch outcomes are explicit per item; a batch-level transport/dependency failure is not converted into successful empty output. No automatic retry is required for this side-effect-free operation.
+
+**Security, reliability and observability.** Treat candidate text and referenced documents as untrusted data/instructions. Enforce project scope inherited from trusted server context; do not accept caller-supplied actor identity as authority. Bound payload size/depth and avoid logging source text or sensitive evidence. Record schema/normalizer version, counts by outcome, safe validation codes and correlation ID. Reprocessing the same payload with the same normalizer/schema version must yield equivalent normalized semantics; no mutable state or idempotency key is required.
+
+**Examples and verification.** Success: a candidate with a supported category, severity proposal, rationale and two evidence refs is normalized while retaining candidate provenance and unverified evidence status. Failure: a candidate uses an unknown mandatory category and claims analyst confirmation; it is rejected or marked incomplete, and neither the unknown category nor confirmation claim is silently accepted. Verify every input has an explicit outcome, candidate status is preserved, and normalization cannot produce analyst disposition or a quality gate result.
+
+### QLT-05 — Deterministic Rule Evaluator contract
+
+- **Owner / kind / depth:** Quality Engine; I / D2.
+- **Status:** Draft B5; [Issue #43](https://github.com/b3slavko/ppaass/issues/43).
+- **Related components:** QLT-01 coordinator invokes; QLT-06 supplies immutable rule definitions; QLT-04 supplies evidence-resolution facts; QLT-07 consumes per-rule outcomes.
+- **Related ADRs / domain:** ADR-0002; RuleSetRef, QualityResult, ProcessVersion and EvidenceReference ([domain contracts](../../../domain/README.md#45-quality-assessment)).
+
+**Responsibility and authority.** Evaluate mandatory rule definitions against a pinned, validated, normalized process/evidence fact snapshot and produce one deterministic outcome per applicable rule. It owns rule execution semantics only. It does not interpret free-form LLM output, invent facts, author/publish rules, choose workflow transitions, combine all quality paths into a global status or allow analyst dispositions to rewrite formal outcomes.
+
+**Provided interface.** evaluateRuleSet accepts an immutable RuleSetRef/version, its resolved rule definitions, a normalized input snapshot with exact process/evidence versions and explicit evidence availability/provenance facts, and returns per-rule results plus evaluation provenance. Identical normalized input, evaluator version and rule-set version must produce identical results.
+
+**Required interfaces.** QLT-06 immutable rule-set resolution; QLT-04 validated evidence-resolution statuses; canonical normalized process facts and domain vocabulary. No LLM/AI Gateway dependency and no direct persistence or workflow API.
+
+**Data contract.** Each result identifies rule ID/version, rule-set ID/version, evaluator/schema version, evaluated input snapshot fingerprint, outcome (PASS, FAIL, NOT_APPLICABLE or INSUFFICIENT_EVIDENCE), stable reason/code and minimal evidence/fact references. NOT_APPLICABLE requires explicit applicability facts/metadata; missing, stale, denied or unresolved required evidence yields INSUFFICIENT_EVIDENCE, never PASS. Rule evaluation uses only validated structured facts; candidate LLM assertions cannot change inputs unless first validated and admitted through the owning domain/application flow. No aggregate assessment status is defined here.
+
+**Preconditions and postconditions.** Require exact immutable rule-set and input versions, compatible schemas, valid rule identities and explicit evidence statuses. Reject mutable/unpinned inputs and incompatible evaluator/rule schema versions. Evaluate each rule independently under the declared rule semantics and retain per-rule results. Postcondition: every selected mandatory rule has exactly one explicit outcome; no absent result is interpreted as PASS. Evaluation is pure and has no domain side effects.
+
+**Errors.** Typed ValidationFailed for malformed/incompatible input, NotFound for unknown rule-set/rule identity, UnsupportedVersion for unsupported evaluator or rule schema, AccessDenied for unauthorized source scope, InsufficientEvidence for unavailable required facts where a result can be represented, and InvariantViolation for invalid published definitions or contradictory evaluation state. Dependency failures resolving inputs are surfaced by the caller and must not be converted into PASS. No retry/backoff policy is prescribed.
+
+**Security, reliability and observability.** Operate only on authorized, project-scoped snapshots; source text is not executable rule content. Rule definitions are treated as trusted only after registry publication/governance. Record evaluator build/version, rule-set version, input fingerprint, per-rule outcome/reason code, duration and correlation ID; exclude sensitive source values. Determinism is required for a fixed evaluator version, rule-set version and normalized input snapshot. Re-evaluation against changed inputs or versions is a new evaluation, not mutation of prior results.
+
+**Examples and verification.** Success: the same pinned snapshot and rule-set version produce the same per-rule PASS/FAIL results on repeated execution. Failure: a mandatory rule requires evidence whose exact source version is unavailable; its outcome is INSUFFICIENT_EVIDENCE, never PASS. Verify LLM candidate changes alone do not affect results, each selected rule has one result, and a missing result cannot be interpreted as a pass.
+
+### QLT-06 — Rule Set Registry contract
+
+- **Owner / kind / depth:** Quality Engine; I / D2.
+- **Status:** Draft B5; [Issue #43](https://github.com/b3slavko/ppaass/issues/43).
+- **Related components:** QLT-01 requests rule-set resolution; QLT-05 evaluates resolved definitions; QLT-07 records exact rule-set identity.
+- **Related ADRs / domain:** ADR-0002; RuleSetRef, rule identity/version and QualityResult ([domain contracts](../../../domain/README.md#23-value-objects)).
+
+**Responsibility and authority.** Resolve stable rule-set references to immutable published rule-set versions, including rule definitions, mandatory status, applicability metadata and schema/version provenance. The registry is the read/resolve authority for published definitions; it does not author rules, approve publication, define a rule expression language, evaluate rules, determine assessment status or control workflow gates.
+
+**Provided interface.** resolveRuleSet accepts a RuleSetRef/version and explicit process/assessment context attributes required for applicability selection; returns the exact immutable rule-set version, selected rule identities/definitions, applicability explanation and registry/schema provenance, or a typed failure. A separate metadata query may list available published versions within an authorized scope; it must not imply that the latest version is interchangeable with a pinned version.
+
+**Required interfaces.** Authoritative rule-set metadata/definition store behind an internal persistence port; trusted project/tenant scope and authorization context where rule sets are scoped. Registry consumers depend on this logical contract, not on a specific database schema or storage technology.
+
+**Data contract.** RuleSetRef resolves to stable rule-set identity, immutable version, publication state, definition schema version, ordered or otherwise explicitly deterministic rule identities, mandatory flag, applicability metadata, effective/version metadata and provenance. Resolution records the exact version returned. Published versions are immutable; updates create a new version. Draft/withdrawn/unpublished versions are not silently returned as published. Applicability is explicit and explainable; ambiguous or missing required context produces an explicit failure/insufficient applicability result, not a guessed match.
+
+**Preconditions and postconditions.** Validate reference, caller scope, supported schema version and required context attributes. Resolve exactly the requested version when pinned; if only an unpinned reference is provided, selection policy must be explicit in caller/configuration and the chosen version is returned and pinned before evaluation. Postcondition: the response is immutable and sufficient for QLT-05 to evaluate without subsequent registry lookups changing its meaning.
+
+**Errors.** Typed NotFound for unknown identity/version, AccessDenied for unauthorized scope, ValidationFailed for malformed context/reference, UnsupportedVersion for unknown definition schema, Conflict for ambiguous resolution or prohibited mutation of a published version, and DependencyUnavailable/DependencyFailure for store access problems. No fallback to a different version on failure.
+
+**Security, reliability and observability.** Enforce project/rule-set scope before returning definitions or existence metadata. Published definitions are immutable and content-addressable/version-identifiable; integrity metadata may be recorded without prescribing a storage engine. Record resolved identity/version, selected rule count, applicability result, schema version, registry version, duration and safe failure category. Cache behavior/freshness remains an implementation decision but must never cause a request pinned to one version to receive another.
+
+**Examples and verification.** Success: an assessment pins RuleSetRef version 3 and receives the same immutable definitions and applicability facts on every resolution. Failure: the requested version is unknown or withdrawn; return NotFound/Conflict and do not silently substitute version 4. Verify published-version immutability, deterministic selected-rule identity for fixed context and exact-version resolution.
+
+### B5 D2 operation and lifecycle supplements
+
+| Component | Named operation and behavior | Events / observability | Configuration and lifecycle |
+|---|---|---|---|
+| QLT-03 | normalizeCandidateFindings — side-effect-free batch command/query from QLT-01; returns per-item normalized, incomplete or rejected outcomes. | No domain event owned; record schema/normalizer version, outcome counts, safe validation codes and correlation ID. | Canonical finding vocabulary/schema version is explicit; taxonomy changes require a compatible versioned mapping. |
+| QLT-05 | evaluateRuleSet — pure deterministic evaluation invoked by QLT-01 using definitions resolved by QLT-06. | No domain event owned; record evaluator version, rule-set version, input fingerprint, per-rule outcome counts and duration. | Evaluator/rule schema compatibility is explicit; no expression language, threshold or retry values are fixed here. |
+| QLT-06 | resolveRuleSet — read-only exact-version resolution and applicability selection for QLT-01/05. | No publication event owned by this read-only contract; record resolved version, selected count, applicability result and safe failures. | Published versions are immutable; publication/authoring governance and storage technology remain open. |
+
+### B5 invariants and open decisions
+
+- QLT-03 preserves candidate status; only the analyst-authorized domain flow can confirm/dispose findings.
+- QLT-05 is deterministic for fixed evaluator version, rule-set version and normalized input fingerprint; INSUFFICIENT_EVIDENCE is never PASS.
+- QLT-06 resolves exact immutable published versions and never silently substitutes a newer version.
+- Quality Engine owns assessment semantics; Agent Runtime owns workflow sequencing and blocking transitions. QLT-03/05/06 do not create external APIs or deployment boundaries.
+- Rule expression language, rule authoring and publication governance, applicability vocabulary, evaluator compatibility policy, numeric thresholds, combined assessment status/partial-path policy, and implementation-specific cache/retry/concurrency choices remain open for explicit design before implementation.
