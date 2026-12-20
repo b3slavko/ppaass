@@ -131,7 +131,10 @@ export interface components {
         AssessmentRequest: {
             /** Context Text */
             context_text: string;
-            /** Data Class */
+            /**
+             * Data Class
+             * @enum {string}
+             */
             data_class: "synthetic" | "test" | "real" | "confidential";
             /** Evidence Refs */
             evidence_refs?: {
