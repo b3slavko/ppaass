@@ -470,3 +470,32 @@ class AgentWorkflowService:
         return self.repository.save(
             record, expected_version, operation_id, payload, outcome
         )
+
+    def artifact_command(self, workflow_id, context, expected_version, operation_id, command, data):
+        from app.agent.artifacts import ArtifactSnapshot
+
+        record = self.get(workflow_id, context)
+        payload = {"command": command, "expected_version": expected_version, "data": data}
+        if self.repository.replay(record.id, operation_id, payload):
+            return record
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
+        if record.status == "COMPLETED":
+            raise WorkflowPolicyError("Completed analyses are read-only.")
+        domain = ArtifactSnapshot(record.snapshot, context.analyst_id)
+        if command == "create":
+            domain.create(data["kind"], data["data"])
+        elif command == "edit":
+            domain.edit(data["kind"], data["id"], data["revision"], data["data"])
+        elif command == "decide":
+            domain.decide(data["kind"], data["id"], data["revision"],
+                          data["decision"], data.get("reason"))
+        elif command == "scope":
+            domain.put_scope(data["field"], data["text"], data["revision"])
+        else:
+            raise WorkflowPolicyError("Unknown artifact command.")
+        record.snapshot = domain.snapshot
+        return self.repository.save(
+            record, expected_version, operation_id, payload,
+            {"status": record.status, "next_version": expected_version + 1},
+        )
