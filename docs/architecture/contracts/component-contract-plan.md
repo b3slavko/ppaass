@@ -176,7 +176,7 @@ Batches are ordered to resolve shared semantics and boundary dependencies before
 | B5 | Quality Engine internals: QLT-03, QLT-05, QLT-06 | Finding schema normalization, versioned deterministic rule input/output and registry contracts — delivered in [Issue #43](https://github.com/b3slavko/ppaass/issues/43) | B0, B3 |
 | B6 | Document Service: DOC-01..07 | Identity/version/storage-port/adapter/sync/ingestion contracts — delivered in [Issue #44](https://github.com/b3slavko/ppaass/issues/44) | B0–B1; ADR-0004; evidence policy input |
 | B7 | Agent Runtime internal collaborators: AGT-02..06, AGT-11, AGT-13 | Seven Draft D2 records delivered in [Issue #45](https://github.com/b3slavko/ppaass/issues/45); state, transition, recovery, context, NBA, checkpoint and event contracts | B3–B6 |
-| B8 | Background Worker: WRK-01..05 | Job envelope, handler, lease, retry and durable state contracts | B0, B6; async scope decision |
+| B8 | Background Worker: WRK-01..05 | Five Draft contracts delivered in [Issue #47](https://github.com/b3slavko/ppaass/issues/47) / [PR #48](https://github.com/b3slavko/ppaass/pull/48): job envelope, handler, lease, retry and durable state contracts | B0, B6; async scope decision |
 | B9 | Integration and architecture review: all 56 IDs | Cross-module consistency review, traceability updates, examples and validation report | B1–B8 |
 
 The sequence is a review order, not a requirement to create a separate deployment or PR for every batch. Keep PRs reviewable and group adjacent batches only when dependencies and scope remain clear.
@@ -245,3 +245,9 @@ The contract-definition work is complete only when all conditions below hold:
 5. Validation/review report and project-owner approval record.
 
 This plan is proposed. Starting the contract-definition batches requires approval of this plan; it does not authorize Phase 1 implementation.
+
+
+B8 defines five Draft contracts in [Background Worker L4](../c4/level-4/background-worker.md#contract-records--b8-background-worker), tracked by [Issue #47](https://github.com/b3slavko/ppaass/issues/47) and delivered by [PR #48](https://github.com/b3slavko/ppaass/pull/48). Scope: WRK-01 Job Intake (M/D1), WRK-02 Job Dispatcher (I/D2), WRK-03 Job Executor (M/D1), WRK-04 Job Recovery Manager (I/D2), and WRK-05 Job State Repository (I/D2).
+
+The contracts define idempotent durable acceptance, atomic claims and leases, execution-time authorization, handler dispatch through owning application-module contracts, guarded versioned state and recovery that reconciles ambiguous side effects before retry. PostgreSQL remains the job-state source of truth. Worker execution remains optional; synchronous execution is valid for small workloads. Queue/broker selection, lease/retry values, dead-letter handling, cancellation, retention and deployment topology remain open. B8 depends on B0/B6 and preserves B7 workflow and authority semantics.
+
