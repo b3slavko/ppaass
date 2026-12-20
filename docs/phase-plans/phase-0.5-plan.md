@@ -1,7 +1,7 @@
 # Phase 0.5 Plan — Prototype and Analyst Validation
 
 - **Status:** Proposed; explicit project-owner approval pending. The 42 Core / 4 Light / 10 Out component register is approved; the rest of this plan is not thereby approved.
-- **Tracking:** [Issue #14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14); dedicated execution Issue to be created after plan approval.
+- **Tracking:** [Issue #14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14); prototype implementation tracking: [Issue #58 — W0.7](https://github.com/b3slavko/ppaass/issues/58). Issue #58 is blocked pending approval of this complete plan and required prerequisites.
 - **Predecessor:** [Phase 0 Plan](phase-0-plan.md)
 - **Evaluation specification:** [MVP and Pilot Evaluation Specification](../evaluation/mvp-pilot-evaluation-specification.md)
 - **Session record:** [Phase 0.5 Session Assessment Template](../evaluation/phase-0.5-session-assessment-template.md)
