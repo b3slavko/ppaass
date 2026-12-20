@@ -13,25 +13,29 @@ class WorkflowRepository:
             WorkflowRecord.id == workflow_id, WorkflowRecord.project_id == project_id))
         if record is None: raise WorkflowNotFound()
         return record
-    def find_operation(self, workflow_id: str, operation_id: str):
-        return self.session.scalar(select(WorkflowOperationRecord).where(
-            WorkflowOperationRecord.workflow_id == workflow_id,
-            WorkflowOperationRecord.operation_id == operation_id))
     @staticmethod
     def fingerprint(payload: dict) -> str:
         return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    def find_operation(self, workflow_id: str, operation_id: str):
+        with self.session.no_autoflush:
+            return self.session.scalar(select(WorkflowOperationRecord).where(
+                WorkflowOperationRecord.workflow_id == workflow_id,
+                WorkflowOperationRecord.operation_id == operation_id))
+    def replay(self, workflow_id: str, operation_id: str, payload: dict) -> bool:
+        previous = self.find_operation(workflow_id, operation_id)
+        if previous is None: return False
+        if previous.request_fingerprint != self.fingerprint(payload):
+            raise WorkflowConflict("Operation ID was reused with different input.")
+        return True
     def save(self, record: WorkflowRecord, expected_version: int, operation_id: str,
              payload: dict, outcome: dict) -> WorkflowRecord:
         fingerprint = self.fingerprint(payload)
-        previous = self.find_operation(record.id, operation_id)
-        if previous is not None:
-            if previous.request_fingerprint != fingerprint: raise WorkflowConflict("Operation ID was reused with different input.")
-            self.session.refresh(record); return record
-        result = self.session.execute(update(WorkflowRecord).where(
-            WorkflowRecord.id == record.id, WorkflowRecord.project_id == record.project_id,
-            WorkflowRecord.state_version == expected_version).values(
-            snapshot=record.snapshot, status=record.status, step=record.step,
-            state_version=expected_version + 1))
+        values = {"snapshot": record.snapshot, "status": record.status, "step": record.step,
+                  "state_version": expected_version + 1}
+        with self.session.no_autoflush:
+            result = self.session.execute(update(WorkflowRecord).where(
+                WorkflowRecord.id == record.id, WorkflowRecord.project_id == record.project_id,
+                WorkflowRecord.state_version == expected_version).values(**values))
         if result.rowcount != 1:
             self.session.rollback(); raise WorkflowConflict()
         self.session.add(WorkflowOperationRecord(workflow_id=record.id, operation_id=operation_id,
