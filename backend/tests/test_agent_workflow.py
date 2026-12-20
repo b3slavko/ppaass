@@ -298,3 +298,14 @@ def test_offline_quality_review_produces_unverified_candidates(session, context)
     assert facts.assessment["provider"] == "fake"
     assert facts.assessment["findings"][0]["verification_status"] == "UNVERIFIED_CANDIDATE"
     assert not service.quality_gate.project(facts).allowed
+
+
+def test_blocked_quality_review_is_persisted(session, context):
+    service = AgentWorkflowService(session)
+    record = reach_quality_review(service, context, "analysis-quality-persist")
+    workflow_id = record.id
+    session.expire_all()
+    snapshot = service.get(workflow_id, context).snapshot
+    assert snapshot["quality_assessment"]["provider"] == "fake"
+    assert snapshot["quality_assessment"]["findings"][0]["origin"] == "LLM_CANDIDATE"
+    assert snapshot["quality_gate"]["reason"] == "INSUFFICIENT_EVIDENCE"
