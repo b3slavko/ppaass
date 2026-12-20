@@ -1,7 +1,6 @@
 from logging.config import fileConfig
 
 from alembic import context
-
 from app.agent import models as agent_models  # noqa: F401
 from app.config import settings
 from app.documents.models import DocumentBase
