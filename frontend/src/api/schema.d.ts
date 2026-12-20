@@ -47,6 +47,13 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ProjectContextResponse */
+        ProjectContextResponse: {
+            /** Analyst Id */
+            analyst_id: string;
+            /** Project Id */
+            project_id: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -90,7 +97,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProjectContextResponse"];
                 };
             };
             /** @description Validation Error */

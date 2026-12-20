@@ -14,6 +14,25 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "ProjectContextResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "analyst_id": {
+            "title": "Analyst Id",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analyst_id",
+          "project_id"
+        ],
+        "title": "ProjectContextResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -128,7 +147,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectContextResponse"
+                }
               }
             },
             "description": "Successful Response"
