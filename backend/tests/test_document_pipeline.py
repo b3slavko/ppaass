@@ -2,7 +2,6 @@ import hashlib
 from io import BytesIO
 
 import pytest
-
 from app.documents.errors import (
     DocumentNotFound,
     IntegrityFailure,
