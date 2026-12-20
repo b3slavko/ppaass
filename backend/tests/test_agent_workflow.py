@@ -288,3 +288,36 @@ def test_pdf_page_provenance_survives_workflow_reload(session, context, monkeypa
     assert ref["page_number"] == 2
     assert ref["checksum_sha256"] == "a" * 64
     assert ref["trust"] == "UNTRUSTED_EVIDENCE"
+
+
+def test_offline_quality_review_produces_unverified_candidates(session, context):
+    service = AgentWorkflowService(session)
+    record = reach_quality_review(service, context, "analysis-quality-fake")
+    facts = service.quality_assessor.assess(record.snapshot)
+    assert facts.candidate_findings
+    assert facts.assessment["provider"] == "fake"
+    assert facts.assessment["findings"][0]["verification_status"] == "UNVERIFIED_CANDIDATE"
+    assert not service.quality_gate.project(facts).allowed
+
+
+def test_blocked_quality_review_is_persisted(session, context):
+    service = AgentWorkflowService(session)
+    record = reach_quality_review(service, context, "analysis-quality-persist")
+    workflow_id = record.id
+    session.expire_all()
+    snapshot = service.get(workflow_id, context).snapshot
+    assert snapshot["quality_assessment"]["provider"] == "fake"
+    assert snapshot["quality_assessment"]["findings"][0]["origin"] == "LLM_CANDIDATE"
+    assert snapshot["quality_gate"]["reason"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_finding_disposition_preserves_formal_gate(session, context):
+    service = AgentWorkflowService(session)
+    record = reach_quality_review(service, context, "analysis-disposition")
+    finding_id = record.snapshot["quality_assessment"]["findings"][0]["finding_id"]
+    updated = service.dispose_finding(
+        record.id, context, record.state_version, "dispose-1", finding_id, "CONFIRM"
+    )
+    assert updated.snapshot["quality_gate"]["reason"] == "INSUFFICIENT_EVIDENCE"
+    assert finding_id in updated.snapshot["quality_gate"]["blocking_finding_ids"]
+    assert updated.snapshot["quality_assessment"]["findings"][0]["decided_by"] == context.analyst_id

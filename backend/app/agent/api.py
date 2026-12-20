@@ -171,3 +171,19 @@ def update_process_fact(
         body.text,
     )
     return serialize(record)
+
+
+@router.post("/{workflow_id}/findings/{finding_id}/{decision}")
+def dispose_finding(
+    workflow_id: str,
+    finding_id: str,
+    decision: str,
+    body: CompleteAnalysisRequest,
+    project_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(AgentWorkflowService(session).dispose_finding(
+        workflow_id, context, body.expected_version, body.operation_id,
+        finding_id, decision,
+    ))

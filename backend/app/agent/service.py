@@ -15,7 +15,7 @@ from app.agent.ports import (
     QualityAssessmentPort,
     QualityEngineAssessmentAdapter,
 )
-from app.agent.quality import QualityGateCoordinator
+from app.agent.quality import MandatoryRuleOutcome, QualityGateCoordinator, QualityGateFacts
 from app.agent.repository import WorkflowRepository
 from app.auth.context import RequestContext
 from app.documents.service import PdfDocumentService
@@ -250,6 +250,7 @@ class AgentWorkflowService:
                     "checkpoint_id": checkpoint_id,
                 }
             )
+            self._record_quality(snapshot)
             status = "READY_FOR_QUALITY_REVIEW"
             step = "ANALYST_CONFIRMED_SCOPE"
         else:
@@ -285,6 +286,64 @@ class AgentWorkflowService:
             record, expected_version, operation_id, payload, outcome
         )
 
+    def _record_quality(self, snapshot: dict) -> None:
+        facts = self.quality_assessor.assess(snapshot)
+        gate = self.quality_gate.project(facts)
+        snapshot["quality_assessment"] = facts.assessment
+        snapshot["quality_gate"] = {
+            "allowed": gate.allowed,
+            "reason": gate.reason,
+            "blocking_rule_ids": list(gate.blocking_rule_ids),
+            "blocking_finding_ids": list(gate.blocking_finding_ids),
+        }
+
+    def dispose_finding(
+        self, workflow_id, context, expected_version, operation_id, finding_id, decision
+    ):
+        record = self.get(workflow_id, context)
+        payload = {
+            "command": "dispose_finding", "expected_version": expected_version,
+            "finding_id": finding_id, "decision": decision,
+        }
+        if self.repository.replay(record.id, operation_id, payload):
+            return record
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
+        if record.status != "READY_FOR_QUALITY_REVIEW":
+            raise WorkflowPolicyError("Quality review is not active.")
+        if decision not in {"CONFIRM", "DISMISS"}:
+            raise WorkflowPolicyError("Unknown finding disposition.")
+        snapshot = deepcopy(record.snapshot)
+        assessment = snapshot.get("quality_assessment") or {}
+        finding = next(
+            (f for f in assessment.get("findings", []) if f["finding_id"] == finding_id),
+            None,
+        )
+        if finding is None:
+            raise WorkflowPolicyError("Unknown finding.")
+        finding["disposition"] = decision
+        finding["decided_by"] = context.analyst_id
+        gate = self._stored_gate(snapshot)
+        snapshot["quality_gate"] = {
+            "allowed": gate.allowed, "reason": gate.reason,
+            "blocking_rule_ids": list(gate.blocking_rule_ids),
+            "blocking_finding_ids": list(gate.blocking_finding_ids),
+        }
+        record.snapshot = snapshot
+        return self.repository.save(
+            record, expected_version, operation_id, payload,
+            {"status": record.status, "next_version": expected_version + 1},
+        )
+
+    def _stored_gate(self, snapshot):
+        assessment = snapshot["quality_assessment"]
+        return self.quality_gate.project(QualityGateFacts(
+            tuple(MandatoryRuleOutcome(r["rule_id"], r["status"])
+                  for r in assessment["rule_outcomes"]),
+            frozenset(f["finding_id"] for f in assessment["findings"]
+                      if f.get("disposition") == "CONFIRM" and f["severity"] == "BLOCKER"),
+        ))
+
     def complete(
         self,
         workflow_id: str,
@@ -302,8 +361,9 @@ class AgentWorkflowService:
             raise WorkflowPolicyError(
                 "Analyst-confirmed scope is required before quality review."
             )
-        facts = self.quality_assessor.assess(record.snapshot)
-        gate = self.quality_gate.project(facts)
+        gate = (self._stored_gate(record.snapshot)
+                if record.snapshot.get("quality_assessment")
+                else self.quality_gate.project(self.quality_assessor.assess(record.snapshot)))
         if not gate.allowed:
             raise WorkflowPolicyError(gate.reason)
 
@@ -373,6 +433,8 @@ class AgentWorkflowService:
         fact["updated_by"] = context.analyst_id
         fact["updated_at_version"] = expected_version + 1
         snapshot.pop("quality_gate", None)
+        snapshot.pop("quality_assessment", None)
+        self._record_quality(snapshot)
         record.snapshot = snapshot
         if record.status == "READY_FOR_QUALITY_REVIEW":
             record.status = "READY_FOR_QUALITY_REVIEW"
