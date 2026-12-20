@@ -174,7 +174,7 @@ Batches are ordered to resolve shared semantics and boundary dependencies before
 | B3 | Cross-module runtime orchestration: AGT-01, AGT-07..10, AGT-12; QLT-01, QLT-02, QLT-04, QLT-07 | Agent↔Quality, Agent↔AI, Agent↔Memory and Agent↔Authorization contract set | B0–B2 |
 | B4 | AI Gateway internals and provider boundary: AI-01..06 | Task config/capability/invocation/result contracts and provider/secret/telemetry boundary — delivered in [Issue #41](https://github.com/b3slavko/ppaass/issues/41) / [PR #42](https://github.com/b3slavko/ppaass/pull/42) | B0–B3 |
 | B5 | Quality Engine internals: QLT-03, QLT-05, QLT-06 | Finding schema normalization, versioned deterministic rule input/output and registry contracts — delivered in [Issue #43](https://github.com/b3slavko/ppaass/issues/43) | B0, B3 |
-| B6 | Document Service: DOC-01..07 | Identity/version/storage-port/adapter/sync/ingestion contracts | B0–B1; ADR-0004; evidence policy input |
+| B6 | Document Service: DOC-01..07 | Identity/version/storage-port/adapter/sync/ingestion contracts — delivered in [Issue #44](https://github.com/b3slavko/ppaass/issues/44) | B0–B1; ADR-0004; evidence policy input |
 | B7 | Agent Runtime internal collaborators: AGT-02..06, AGT-11, AGT-13 | State, transition, recovery, context, NBA, checkpoint and event records | B3–B6 |
 | B8 | Background Worker: WRK-01..05 | Job envelope, handler, lease, retry and durable state contracts | B0, B6; async scope decision |
 | B9 | Integration and architecture review: all 56 IDs | Cross-module consistency review, traceability updates, examples and validation report | B1–B8 |
