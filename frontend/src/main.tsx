@@ -110,6 +110,16 @@ function App() {
           </div> :
           view === "findings" ? <div className="panel"><div className="panel-title"><div><h2>Quality review</h2><span>Deterministic gate state and analyst decisions</span></div></div>
             {workflow.snapshot.quality_gate ? <div className={workflow.snapshot.quality_gate.allowed ? "gate pass" : "gate blocked"}><strong>{workflow.snapshot.quality_gate.allowed ? "Gate passed" : "Gate blocked"}</strong><p>{workflow.snapshot.quality_gate.reason}</p><small>Blocking rules: {workflow.snapshot.quality_gate.blocking_rule_ids.join(", ") || "None"} · Findings: {workflow.snapshot.quality_gate.blocking_finding_ids.join(", ") || "None"}</small></div> : <div className="empty"><span>◇</span><strong>Quality gate not run</strong><p>Complete the analyst checkpoint to make the workflow eligible for deterministic quality review.</p></div>}
+            <section className="quality-section"><h3>Agent suggestions</h3><span className="tag candidate">UNVERIFIED · NOT FACTS</span>
+              {suggestions.length ? <ul>{suggestions.map((item,i)=><li key={i}>{item}</li>)}</ul> : <p className="muted">No agent suggestions recorded.</p>}
+            </section>
+            <section className="quality-section"><h3>Deterministic rule outcomes</h3>
+              {workflow.snapshot.quality_gate ? <p className="muted">Blocking rules: {workflow.snapshot.quality_gate.blocking_rule_ids.join(", ") || "None reported by the workflow gate."}</p> : <p className="muted">Rule outcomes are not available until the workflow quality gate runs.</p>}
+            </section>
+            <section className="quality-section"><h3>Analyst-confirmed information</h3>
+              {facts.length ? <ul>{facts.map((item,i)=><li key={i}>{item.text}</li>)}</ul> : <p className="muted">No confirmed facts.</p>}
+            </section>
+            <section className="quality-section"><h3>Unsupported / unknown</h3><p className="muted">The workspace does not infer missing process details. Unconfirmed suggestions remain candidates; unknown information must be clarified by the analyst.</p></section>
             {workflow.snapshot.ai_provenance && <div className="info-strip">Agent output is an unverified suggestion · {workflow.snapshot.ai_provenance.provider ?? "mock"} / {workflow.snapshot.ai_provenance.model ?? "offline"} · prompt {workflow.snapshot.ai_provenance.prompt_version ?? "n/a"}</div>}
             <button className="primary" disabled={busy || workflow.status !== "READY_FOR_QUALITY_REVIEW"} onClick={complete}>Run deterministic quality gate</button>
           </div> :
