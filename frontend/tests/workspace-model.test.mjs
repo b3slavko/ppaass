@@ -1,5 +1,6 @@
 
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { classifyApiError, currentCheckpoint, evidenceReferences, processFacts, VIEWS } from "../src/workspace-model.mjs";
 
@@ -23,4 +24,20 @@ test("API failures are classified without treating unknown outcomes as success",
   assert.equal(classifyApiError({ status: 403 }), "denied");
   assert.equal(classifyApiError({ status: 409 }), "conflict");
   assert.equal(classifyApiError({ status: 422 }), "validation");
+});
+
+test("workspace exposes keyboard-operable native controls and accessible labels", async () => {
+  const source = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
+  assert.match(source, /<button[^>]*onClick/);
+  assert.match(source, /<form[^>]*onSubmit/);
+  assert.match(source, /<label htmlFor="reply"/);
+  assert.match(source, /aria-current=/);
+  assert.match(source, /aria-label="Edit confirmed process fact"/);
+});
+test("critical analyst journey actions are wired to the workflow API", async () => {
+  const source = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
+  assert.match(source, /startAnalysis\(context, analysisId\)/);
+  assert.match(source, /respondToCheckpoint\(context/);
+  assert.match(source, /updateProcessFact\(context/);
+  assert.match(source, /completeAnalysis\(context/);
 });
