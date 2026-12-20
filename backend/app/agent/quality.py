@@ -37,6 +37,8 @@ class QualityGateCoordinator:
         valid = {"PASS", "FAIL", "NOT_APPLICABLE", "INSUFFICIENT_EVIDENCE"}
         if any(item.status not in valid for item in facts.mandatory_outcomes):
             raise WorkflowPolicyError("Unknown mandatory rule outcome.")
+        if not facts.mandatory_outcomes:
+            return GateProjection(False, "INSUFFICIENT_EVIDENCE", (), ())
 
         failed = tuple(
             item.rule_id for item in facts.mandatory_outcomes if item.status == "FAIL"
