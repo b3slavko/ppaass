@@ -1,0 +1,51 @@
+name: Generate dependency lockfiles
+
+on:
+  push:
+    branches:
+      - feat/59-python-react-foundation
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generate-lockfiles-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lockfiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package.json
+
+      - name: Generate Python lockfile
+        run: uv lock
+
+      - name: Generate frontend lockfile
+        working-directory: frontend
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Commit lockfiles when changed
+        run: |
+          if git diff --quiet -- uv.lock frontend/package-lock.json; then
+            echo "Lockfiles are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add uv.lock frontend/package-lock.json
+          git commit -m "build(59): add reproducible dependency lockfiles"
+          git push origin HEAD:${{ github.ref_name }}
