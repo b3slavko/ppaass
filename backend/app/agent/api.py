@@ -39,6 +39,13 @@ class CheckpointResponseRequest(BaseModel):
     decision: str
 
 
+class CompleteAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    operation_id: str = Field(min_length=1, max_length=128)
+
+
 def get_session():
     with _Session() as session:
         yield session
@@ -105,5 +112,19 @@ def respond(
         body.checkpoint_id,
         body.response,
         body.decision,
+    )
+    return serialize(record)
+
+
+@router.post("/{workflow_id}/complete")
+def complete(
+    workflow_id: str,
+    body: CompleteAnalysisRequest,
+    project_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    record = AgentWorkflowService(session).complete(
+        workflow_id, context, body.expected_version, body.operation_id
     )
     return serialize(record)
