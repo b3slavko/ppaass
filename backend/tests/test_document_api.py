@@ -7,12 +7,12 @@ from app.agent.api import get_session as agent_session
 from app.agent.errors import WorkflowPolicyError
 from app.agent.ports import FakeQualityGatewayAdapter
 from app.agent.tools import ToolDescriptor, ToolRegistry
-from app.auth.context import RequestContext
-from app.quality.rules import DeterministicRuleEvaluator
 from app.ai.gateway import AIError
+from app.auth.context import RequestContext
 from app.documents.api import get_session
 from app.documents.models import DocumentBase
 from app.main import app
+from app.quality.rules import DeterministicRuleEvaluator
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
