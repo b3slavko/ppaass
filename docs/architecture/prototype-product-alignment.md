@@ -1,6 +1,6 @@
 # Phase 0.5 — Analyst-centered prototype design (82.2)
 
-Status: proposed for owner approval; not implemented. Evidence: [manual dry-run](../testing/w0.7-manual-dry-run.md), Issue #82. Preserve modular monolith, 42 Core / 4 Light / 10 Out; no BPMN or external AI dispatch without approval.
+Status: concept approved by owner (PR #84); not implemented. Evidence: [manual dry-run](../testing/w0.7-manual-dry-run.md), Issue #82. Preserve modular monolith, 42 Core / 4 Light / 10 Out; no BPMN or external AI dispatch without approval.
 
 ## Product hypothesis
 An analyst can turn incomplete source material into a reviewable AS-IS, identify business problems and recommend improvements, optionally draft TO-BE. Conversation is the active coaching channel, not a wizard. Quality review is contextual, not a separate mandatory work stage.
@@ -72,5 +72,5 @@ WEB-01/02/03/04/05/06/07: artifact-centered layout, editing, named source select
 ## Implementation sequence after approval
 PR A: typed artifact model and versioned commands, tests. PR B: scoped source catalogue and links. PR C: workspace and coaching integration, contextual quality. PR D: synthetic end-to-end verification and revised evaluation protocol. No implementation authorized by this design alone.
 
-## Decisions requested
-Approve the artifact-centered layout, non-linear coaching, snapshot-based minimal persistence and optional TO-BE; or request revisions. Detailed contracts and rule catalogue remain follow-up design work. No new architecture decision assumed accepted.
+## Decision record
+Owner accepted Workspace, Workflow, Persistence, TO-BE and Quality without remarks. Detailed prototype contract refinements are proposed in [82.3.1](contracts/phase-0.5-artifact-contracts.md). No new architecture decision assumed accepted.
