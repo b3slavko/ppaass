@@ -219,3 +219,7 @@ Only after this plan is approved:
 - [Issue #29 — Component contract programme](https://github.com/b3slavko/ppaass/issues/29)
 - [PR #51–#54 — W0.3 security/evidence baselines](https://github.com/b3slavko/ppaass)
 - [PR #56 — Evaluation specification and session template](https://github.com/b3slavko/ppaass/pull/56)
+
+### Mandatory live LLM readiness for W0.7.7 (owner clarification)
+
+W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality workflow, with explicit MOCK/LIVE configuration, configurable task models, secure environment-based credentials, and no silent fallback to mock. Automated tests and CI remain mock-only. W0.7.7.4 must include an explicitly authorized live synthetic functional dry-run, verifying provider/model provenance and actionable provider failure handling. All three W0.8 analyst sessions must use LIVE mode; no session may start until live integration and data/provider authorization are verified. No external dispatch is authorized by this planning change alone.
