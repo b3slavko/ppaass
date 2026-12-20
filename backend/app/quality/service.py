@@ -61,7 +61,9 @@ class QualityAnalysisService:
                     "AI output failed quality finding validation.",
                 ) from exc
             invocation = {"request_id": result.request_id, "duration_ms": result.duration_ms,
-                          "usage": result.usage, "config_version": self.task_model.config_version}
+                          "usage": result.usage, "outcome": "success",
+             "configured_model": self.task_model.model, "returned_model": result.model,
+             "config_version": self.task_model.config_version}
             provider, model = result.provider, result.model
             prompt, schema = result.prompt_version, result.schema_version
         if any(outcome.status == "FAIL" for outcome in outcomes):
