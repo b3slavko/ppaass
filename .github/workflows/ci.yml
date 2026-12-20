@@ -19,7 +19,6 @@ jobs:
       - name: Export and verify OpenAPI document
         run: |
           PYTHONPATH=backend uv run --locked python scripts/export_openapi.py
-          cat backend/openapi.json
           git diff --exit-code -- backend/openapi.json
   frontend:
     runs-on: ubuntu-latest
@@ -37,7 +36,7 @@ jobs:
         run: npm ci
       - name: Audit locked Node dependencies
         run: npm audit --audit-level=low
-      - run: npm run verify:api
+      - run: npm run generate:api && cat src/api/schema.d.ts && git diff --exit-code -- src/api/schema.d.ts
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
