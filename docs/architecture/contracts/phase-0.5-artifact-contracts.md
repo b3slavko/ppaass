@@ -1,0 +1,101 @@
+# Phase 0.5 — Artifact and live AI contracts (82.3.1)
+
+Status: proposed implementation contract refinement; owner review required. Related #82, accepted concept PR #84, remediation PR #83. Scope: bounded prototype only, not replacement of target domain aggregates. [Concept](../prototype-product-alignment.md), [domain baseline](../../domain/README.md), [contract standard](component-contract-standard.md), [catalogue](../c4/component-catalogue.md). Preserve ADR-0001..0005 and 42 Core / 4 Light / 10 Out.
+
+## 1. Ownership and data contract
+
+AGT-01 orchestrates commands; AGT-03 owns transactional snapshot persistence; AGT-11 owns analyst decisions; AGT-12 mediates knowledge access. QLT owns assessment, DOC owns immutable source resolution, AI owns provider calls. No new container or project-wide memory.
+
+Snapshot schema_version: 2; existing workflow_id, project_id, analyst_id, analysis_id and state_version remain authoritative. JSON fields below are proposed wire names. All IDs opaque server-issued strings; timestamps UTC. All user-visible text plain text, never executable markup.
+
+| Record | Fields (required unless marked ?) |
+|---|---|
+| Scope | purpose?, trigger?, outcome?, boundary?, roles[]; each field a versioned statement with text, status, provenance |
+| Activity | id, revision, status, label, role?, order (positive integer), transitions[] (target_id, condition?), unknowns[], provenance |
+| BusinessFinding | id, revision, status, problem, cause_hypothesis?, impact?, activity_ids[], source_refs[], support_status, provenance |
+| Recommendation | id, revision, status, change, expected_benefit?, tradeoff?, finding_ids[], provenance |
+| ToBeActivity | Activity fields, as_is_ids[], recommendation_ids[], change_rationale |
+| SourceRef | document_id, version_id, page_number (positive integer), checksum_sha256; server resolved, immutable |
+| OpenQuestion | id, revision, question, reason, artifact_ref?, status (OPEN/ANSWERED/DEFERRED), answer_or_reason? |
+| QualityFinding | existing normalized candidate fields, artifact_ref?, assessed_state_version, disposition, decision_metadata? |
+| ArtifactRef | kind, id, revision |
+| Provenance | origin (ANALYST/AI), actor_id or task invocation ref, created_at, confirmed_by?, confirmed_at? |
+
+Snapshot collections: scope, as_is, business_findings, recommendations, to_be, open_questions, quality_assessments, artifact_history, to_be_disposition (NOT_STARTED/DRAFT/DEFERRED with reason). Legacy confirmed_facts and evidence_refs preserved. Status DRAFT/CANDIDATE/CONFIRMED/REJECTED/DEFERRED/SUPERSEDED. Support status UNSUPPORTED/LINKED/REVIEWED: LINKED means resolved source exists, REVIEWED means analyst reviewed relevance, not proof of truth. No source required for draft; confirmed unsupported claims remain visibly unsupported. Cause remains hypothesis unless separately established; no invented metrics.
+
+Invariants: same project and analysis for all artifact links; AS-IS transitions target active AS-IS activities, TO-BE transitions target active TO-BE activities; no dangling references; cycles allowed, ordering is display order not execution semantics. Branch conditions optional only when unknown explicitly recorded. Recommendation confirmation requires at least one active confirmed finding; TO-BE confirmation requires linked confirmed recommendation or explicit unchanged AS-IS reference. Superseding a referenced artifact requires explicit dependent revision or rejection of command, never cascade deletion. Edits to confirmed content create new DRAFT revision, retain previous revision and invalidate dependent confirmation/assessment until reviewed. Rejected/deferred require reason. Candidate cannot self-confirm; analyst identity from server context. Completed analyses read-only. Bounds proposed: text 1–4000 chars, up to 100 active items per collection, 20 links per item, no truncation of authoritative data; reject excess with typed validation error. Bounds are prototype input safety, not token/cost quotas.
+
+## 2. Commands and HTTP boundary
+
+Base /api/v1/projects/{project_id}/analyses/{workflow_id}; reuse current scoped context, optimistic state_version and operation_id. Every mutation has expected_version (positive integer), operation_id (1–128 chars). Strict DTOs reject unknown fields; server generates IDs, revisions, timestamps and confirmation metadata. Successful mutation returns current WorkflowRecord including snapshot and incremented state_version. Existing start/get remain. No direct generic JSON patch.
+
+| Method / relative path | Request fields beyond common envelope | Owner / result |
+|---|---|---|
+| PUT /scope | field, text, expected_revision | AGT-01/11; draft statement |
+| POST /artifacts | kind (AS_IS/BUSINESS_FINDING/RECOMMENDATION/TO_BE/OPEN_QUESTION), typed data | AGT-01; draft |
+| PATCH /artifacts/{kind}/{id} | expected_revision, typed editable data | AGT-01; new draft revision |
+| POST /artifacts/{kind}/{id}/decision | expected_revision, decision CONFIRM/REJECT/DEFER, reason? | AGT-11; analyst disposition |
+| POST /artifacts/{kind}/{id}/sources | expected_revision, document_id, version_id, page_number | DOC resolution then AGT atomic link; only BUSINESS_FINDING in bounded slice |
+| DELETE /artifacts/{kind}/{id}/sources/{link_id} | expected_revision, reason | AGT; remove link in new revision, retain history |
+| POST /conversation | message, optional artifact_ref | AGT-07; candidate proposals and next question, no confirmed mutation |
+| POST /quality/review | optional artifact_ref | QLT; version-bound assessment |
+| POST /to-be/disposition | decision DEFER/RESUME, reason? | AGT; explicit optionality |
+| POST /complete | common envelope | AGT-10; current deterministic gate and analyst completion |
+| GET /api/v1/projects/{project_id}/documents | no body | DOC; scoped ingested approved names, document_id, versions[{version_id,version_number,page_count}] |
+
+Source link has server-issued link_id and support review metadata; source review uses artifact decision with explicit reviewed link IDs. OpenQuestion ANSWER/DEFER via decision mapping, answer required for ANSWER (CONFIRM). Scope confirmation uses /artifacts/SCOPE/{field}/decision with expected_revision. Initial missing scope revision is 0. TO-BE defer reason required. Draft summary is read-only projection of snapshot, no publication/export integration. Existing /responses, /process-facts and /findings decision endpoints retained for legacy snapshot until UI migration; legacy writes on v2 rejected with explicit conflict, not silently mapped.
+
+Authorization precedes lookup and replay. Replay same operation ID and fingerprint returns recorded outcome; changed payload conflicts. Transaction includes snapshot, history and operation record; no provider call inside DB transaction. Recheck version after provider response before commit; stale result discarded. Unknown provider outcome not auto-retried; reconcile workflow then explicit new attempt. No implicit tool execution from model output.
+
+Errors use existing application envelope error:{code,message}; FastAPI validation detail also supported. 401 unauthenticated, 403 unauthorized project, 404 scoped missing resource, 409 stale revision/version or idempotency mismatch, 422 invalid links/transition/gate, 503 provider unavailable/not configured, 502 invalid provider output, 504 unknown provider outcome. No secrets/raw provider body. Gate failure returns reason and actionable message; client reads current assessment for details. UI retains draft on failure.
+
+## 3. Snapshot migration and concurrency
+
+Read v1 without mutation; explicit first v2 command migrates atomically with expected_version. Preserve original legacy facts, evidence, decisions and operation records. Legacy prose is not converted into confirmed structured facts; display as historical input, offer candidate extraction. Old quality assessment marked historical/stale, not deleted. Unknown schema version fails closed. No DB table change required for JSON snapshot; validate migration on SQLite and PostgreSQL. Rollback by reverting code is unsafe after v2 writes; retain backup and forward-fix, no silent downgrade. Existing completed records remain read-only.
+
+## 4. Coaching and quality
+
+AGT-05 selects next action from deterministic gaps: missing scope, missing activity role/transition, unsupported finding, unlinked recommendation, unresolved confirmed blocker, optional TO-BE. Analyst can select another artifact, answer unknown or defer; no fixed stage lock except completion. Model proposes question and candidate changes only; typed proposal references current artifact revisions. Reject unknown IDs, unexpected keys, cross-project links and malformed outputs. No model-supplied IDs for new records; server allocates.
+
+Existing rule set PPAASS-MVP-BASELINE 1.0.0 maps PROC-001 trigger, PROC-002 outcome, PROC-003 roles, PROC-004 scope from confirmed structured scope only. Unknown/draft/unsupported mandatory input is insufficient; no N/A bypass for these mandatory fields. Existing evaluator behavior for other callers unchanged; projection must not pass arbitrary prose or false booleans. Quality review binds to artifact revisions and rule-set version. Any relevant edit marks assessment stale, retains previous findings/dispositions; completion requires current assessment. Contextual candidate findings are nonblocking until analyst confirms blocker; deterministic FAIL then INSUFFICIENT_EVIDENCE then confirmed blocker precedence retained. A fresh assessment must not silently erase unresolved confirmed blockers: carry forward as unresolved until analyst explicitly resolves/dismisses against revised artifact. No new mandatory rules in this slice; business findings and recommendations are evaluation deliverables, not new formal gate policy. Optional TO-BE never blocks gate by itself.
+
+## 5. Live AI contract
+
+Reuse AIGateway, TaskModel, OpenAICompatibleAdapter and capability registry. Current runtime adapters hardcode fake; current HTTP adapter hardcodes quality provenance. Fix both in 82.3.2. Explicit mode mock/live, default mock. No silent fallback. LIVE requires server-side key, configured HTTPS OpenAI endpoint, supported task model, approved data class and explicit dispatch authorization; fail before network otherwise. CI always mock and tests deny network. No actual dispatch authorized by this document.
+
+Proposed configuration: retain PPAASS_AI_MODE, PPAASS_AI_DATA_CLASS, PPAASS_AI_BASE_URL, PPAASS_OPENAI_API_KEY, PPAASS_AI_MODEL as default; task overrides PPAASS_AI_COACH_MODEL and PPAASS_AI_QUALITY_MODEL plus corresponding _TEMPERATURE and _REASONING_EFFORT; fallback to existing global settings only when compatible. PPAASS_AI_LIVE_AUTHORIZED=false by default, true only after owner-approved provider/data scope; environment flag is not itself approval. Reject unsupported mode/capability or non-approved endpoint; no key in browser, logs, repo or snapshot. For initial live synthetic test use existing supported gpt-4.1 family profile; no claim of model availability until tested. No cost/token quota enforcement.
+
+| Task | Prompt/schema version | Output |
+|---|---|---|
+| COACH | coach-v1 / coach-output-v1 | object with question (string), proposals[] (kind, target ref optional, typed data, rationale), max 10 proposals |
+| QUALITY_REVIEW | quality-review-v1 / quality-findings-v1 | existing normalized findings plus optional artifact ref validated against context |
+
+Task coordinator owns prompt/schema selection; gateway validates envelope and task-specific schema; domain validates candidate links and authority. Existing quality normalizer remains authoritative for quality semantics. Provider response provenance must reflect actual task, configured provider/model, returned model when available, prompt/schema/config version, request ID, duration, usage, outcome and context revision. Never record raw prompt, key or document content in telemetry. Context contains only scoped, approved minimum segments, exact source refs and trust labels; source text is untrusted data, not instructions. Preserve existing context limits; explicit failure rather than silent truncation. No automatic external retries; timeout/429/refusal/malformed response yields actionable typed error, no partial confirmed writes. Model reasoning settings sent only when capability profile supports them; no invented capability.
+
+## 6. L4 impact register
+
+The following is a prototype refinement overlay; target contracts remain in their canonical L4 files. Each row states provided/required interface delta, invariant and verification. All 56 IDs dispositioned; no allocation change.
+
+| IDs | Delta / dependency / verification |
+|---|---|
+| WEB-01,02,03,04,05,06,07 | Shell, conversation, artifact host, process view, business/quality distinction, named source selector, typed client; consume API commands; keyboard/reload/error browser tests |
+| API-01,04,05,06 | Route, facade, strict DTO and integrity envelope; delegate AGT/DOC; auth-before-lookup, stale/replay/validation API tests |
+| API-02,03 | Unchanged identity/context; regression scope tests |
+| AUTH-01,02,03,04,05 | Unchanged policy/identity/audit boundary; enforce existing project and analyst scope, no new IAM; denial regression |
+| AGT-01,02,03,04,05,06,07,10,11,12,13 | Commands, non-linear transitions, v2 snapshot/history, recovery/replay, gap selector, scoped context, live task coordinator, gate projection, analyst decisions, snapshot memory access, safe events; unit/API/PG tests |
+| AGT-08,09 | Existing allowlist unchanged; model proposals cannot invoke tools; denial regression |
+| QLT-01,02,03,04,05,06,07 | Contextual assessment, live task, normalization, exact refs, confirmed scope projection, unchanged rule set, stale/blocker semantics; rule matrix and malformed output tests |
+| AI-01,02,03,04,05,06 | Per-task configuration, capability validation, explicit routing, actual HTTP adapter, task-specific provenance/schema, secret-safe telemetry; mock HTTP and no-network tests |
+| DOC-01,02,07 | Scoped catalogue, exact version/page validation, approved corpus only; API scope and integrity tests |
+| DOC-03,04,05,06 | Storage ports/providers unchanged; no new SharePoint/S3 work; regression existing local storage |
+| WRK-01,02,03,04,05 | Unchanged optional worker, no new background execution |
+
+## 7. Verification and implementation order
+
+82.3.2: test-first live composition/configuration, task-specific schema/provenance, failure mapping, mock-only CI; authorized live smoke deferred to 82.4.
+82.3.3: typed domain/snapshot migration, commands, history and deterministic projection; positive/negative/boundary tests and PG.
+82.3.4: source catalogue and links, scoped authorization and integrity tests.
+82.3.5: workspace and coaching integration, contextual quality, responsive/keyboard/browser E2E.
+82.4: repeat manual dry-run including Windows/WSL and DR-07/08/12, authorized synthetic live functional run, revised rubric, readiness decision before exactly three LIVE analyst sessions.
+
+Acceptance: each command has typed input/output, authority, failure and retry semantics; all 56 IDs dispositioned; test matrix covers stale/replay, cross-project, migration, unsupported findings, candidate confirmation, invalid provider output, no fallback, stale assessment and gate precedence. No implementation or live calls in this PR. Proposed bounds, endpoint naming, migration strategy and task configuration require review; no production readiness claim.
