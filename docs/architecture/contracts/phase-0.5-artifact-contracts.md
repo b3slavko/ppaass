@@ -78,17 +78,17 @@ The following is a prototype refinement overlay; target contracts remain in thei
 
 | IDs | Delta / dependency / verification |
 |---|---|
-| WEB-01,02,03,04,05,06,07 | Shell, conversation, artifact host, process view, business/quality distinction, named source selector, typed client; consume API commands; keyboard/reload/error browser tests |
-| API-01,04,05,06 | Route, facade, strict DTO and integrity envelope; delegate AGT/DOC; auth-before-lookup, stale/replay/validation API tests |
-| API-02,03 | Unchanged identity/context; regression scope tests |
-| AUTH-01,02,03,04,05 | Unchanged policy/identity/audit boundary; enforce existing project and analyst scope, no new IAM; denial regression |
-| AGT-01,02,03,04,05,06,07,10,11,12,13 | Commands, non-linear transitions, v2 snapshot/history, recovery/replay, gap selector, scoped context, live task coordinator, gate projection, analyst decisions, snapshot memory access, safe events; unit/API/PG tests |
-| AGT-08,09 | Existing allowlist unchanged; model proposals cannot invoke tools; denial regression |
-| QLT-01,02,03,04,05,06,07 | Contextual assessment, live task, normalization, exact refs, confirmed scope projection, unchanged rule set, stale/blocker semantics; rule matrix and malformed output tests |
-| AI-01,02,03,04,05,06 | Per-task configuration, capability validation, explicit routing, actual HTTP adapter, task-specific provenance/schema, secret-safe telemetry; mock HTTP and no-network tests |
-| DOC-01,02,07 | Scoped catalogue, exact version/page validation, approved corpus only; API scope and integrity tests |
-| DOC-03,04,05,06 | Storage ports/providers unchanged; no new SharePoint/S3 work; regression existing local storage |
-| WRK-01,02,03,04,05 | Unchanged optional worker, no new background execution |
+| WEB-01, WEB-02, WEB-03, WEB-04, WEB-05, WEB-06, WEB-07 | Shell, conversation, artifact host, process view, business/quality distinction, named source selector, typed client; consume API commands; keyboard/reload/error browser tests |
+| API-01, API-04, API-05, API-06 | Route, facade, strict DTO and integrity envelope; delegate AGT/DOC; auth-before-lookup, stale/replay/validation API tests |
+| API-02, API-03 | Unchanged identity/context; regression scope tests |
+| AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05 | Unchanged policy/identity/audit boundary; enforce existing project and analyst scope, no new IAM; denial regression |
+| AGT-01, AGT-02, AGT-03, AGT-04, AGT-05, AGT-06, AGT-07, AGT-10, AGT-11, AGT-12, AGT-13 | Commands, non-linear transitions, v2 snapshot/history, recovery/replay, gap selector, scoped context, live task coordinator, gate projection, analyst decisions, snapshot memory access, safe events; unit/API/PG tests |
+| AGT-08, AGT-09 | Existing allowlist unchanged; model proposals cannot invoke tools; denial regression |
+| QLT-01, QLT-02, QLT-03, QLT-04, QLT-05, QLT-06, QLT-07 | Contextual assessment, live task, normalization, exact refs, confirmed scope projection, unchanged rule set, stale/blocker semantics; rule matrix and malformed output tests |
+| AI-01, AI-02, AI-03, AI-04, AI-05, AI-06 | Per-task configuration, capability validation, explicit routing, actual HTTP adapter, task-specific provenance/schema, secret-safe telemetry; mock HTTP and no-network tests |
+| DOC-01, DOC-02, DOC-07 | Scoped catalogue, exact version/page validation, approved corpus only; API scope and integrity tests |
+| DOC-03, DOC-04, DOC-05, DOC-06 | Storage ports/providers unchanged; no new SharePoint/S3 work; regression existing local storage |
+| WRK-01, WRK-02, WRK-03, WRK-04, WRK-05 | Unchanged optional worker, no new background execution |
 
 ## 7. Verification and implementation order
 
