@@ -9,8 +9,8 @@ from app.agent.errors import WorkflowPolicyError
 from app.agent.ports import FakeQualityGatewayAdapter
 from app.agent.tools import ToolDescriptor, ToolRegistry
 from app.ai.gateway import AIError, AIResult, OpenAICompatibleAdapter
-from app.config import settings
 from app.auth.context import RequestContext
+from app.config import settings
 from app.documents.api import get_session
 from app.documents.models import DocumentBase
 from app.main import app
