@@ -1,0 +1,65 @@
+# Prototype Technology Stack
+
+- **Status:** Approved by the project owner on 2026-12-20 for W0.7 / Issue #59.
+- **Scope:** Phase 0.5 prototype foundation; not a production deployment architecture.
+
+## Selected stack
+
+| Concern | Selection |
+|---|---|
+| Backend | Python 3.12+, FastAPI, Pydantic |
+| Persistence foundation | SQLAlchemy 2, Alembic, PostgreSQL 17, psycopg 3 |
+| Frontend | React 18, TypeScript, Vite |
+| Backend tests and quality | pytest, FastAPI TestClient/HTTPX, Ruff |
+| Frontend checks | TypeScript compiler and Vite production build |
+| Local infrastructure | Docker Compose |
+| CI | GitHub Actions |
+| Python dependency management | uv |
+
+## Architectural rules
+
+- Implement a modular monolith. Logical modules own their contracts and may not depend on another module's internals.
+- HTTP routes are transport adapters; use cases and domain rules belong in application/domain modules.
+- PostgreSQL is the source of truth (ADR-0004). The initial foundation declares the persistence toolchain; schema and repositories are introduced with relevant work packages.
+- Browser code never receives provider credentials.
+- All model access goes through the central AI Gateway. The selected live prototype provider is OpenAI API, using its OpenAI-compatible interface; provider details remain behind AI-04.
+- Prototype interactive use may make live OpenAI requests only with synthetic/test data. Automated tests use mocks/fakes and must never call an external model. A mock/offline mode remains available.
+- Provider credentials are injected through local environment configuration and must never be committed.
+- The initial API/AUTH adapter is local-test-only. Header-based analyst/project context is a test harness, not authentication or production identity. Access fails closed against configured local analyst/project identifiers.
+
+## Local development
+
+Backend:
+
+```bash
+uv sync --extra dev
+uv run uvicorn app.main:app --app-dir backend --reload
+uv run ruff check backend
+uv run pytest
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+npm run typecheck
+npm run build
+```
+
+Local PostgreSQL: `docker compose up -d postgres`. Copy `.env.example` to `.env` and adjust local-only values. Never commit secrets. The OpenAI key is introduced with AI Gateway implementation, not needed by this foundation.
+
+## Initial API surface
+
+- `GET /health`: process health.
+- `GET /api/v1/projects/{project_id}/context`: resolves the configured local analyst/project fixture and denies missing, unknown or cross-project context.
+
+This endpoint is a narrow foundation check, not the final product API contract.
+
+## Explicit limitations
+
+- No production authentication, OIDC integration, enterprise membership source or production audit sink.
+- No AI Gateway implementation or live provider call in this work package; those belong to Issue #62. Provider selection and runtime policy are fixed.
+- No document ingestion, agent workflow, full authorization administration, migrations or production deployment.
+- Dependency lockfiles and local execution/CI validation remain required before Issue #59 can be considered complete.
