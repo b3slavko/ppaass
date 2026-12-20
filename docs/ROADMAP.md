@@ -53,7 +53,7 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 **Objective:** Demonstrate, with representative beginner analysts and a realistic task, that the proposed analyst–agent experience improves the creation of a source-grounded first process draft before investing in the full persistence, workflow, memory and AI architecture.
 
 **Scope**
-- Conduct 5–8 moderated, task-based observation sessions with beginner or early-career process analysts. Recruit participants who resemble the intended primary user; record experience level and relevant context without collecting unnecessary personal data.
+- Conduct 3 moderated, task-based observation sessions with beginner or early-career process analysts. Recruit exactly three participants who resemble the intended primary user; record experience level and relevant context without collecting unnecessary personal data. Treat findings as formative and directional, not statistically representative.
 - Use one realistic, permissioned and anonymized customer-service request-handling scenario. Prepare a small, deliberately imperfect set of source documents that expose gaps, outdated information or contradictions.
 - Limit the prototype to one source class: PDF. Do not expand to Word, email, repositories or interview transcription during this gate.
 - Build a thin, user-facing prototype without implementing the complete 56-component target architecture or production-grade backend. It must support one end task: produce a first, reviewable process draft and a list of open questions from the supplied PDFs.
@@ -66,13 +66,13 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 **Deliverables**
 - Research protocol, anonymized scenario and prepared PDF test corpus with known source issues.
 - Thin prototype and concise interaction alternatives tested.
-- Observation notes and results for 5–8 sessions, including task outcomes and representative failure cases.
+- Observation notes and results for 3 sessions, including task outcomes and representative failure cases.
 - Evidence-based recommendation on the MVP task, interaction model, required artifact views and minimum process representation.
 - Revised product requirements, domain implications and prioritized implementation backlog.
 - Go / iterate / stop recommendation before Phase 1 implementation.
 
 **Success criteria / exit gate**
-- [ ] 5–8 representative beginner-analyst sessions are completed, or the project owner explicitly accepts a documented recruitment limitation and revised evidence plan.
+- [ ] 3 representative beginner-analyst sessions are completed, or the project owner explicitly accepts a documented recruitment limitation and revised evidence plan.
 - [ ] Participants can complete the target task independently, without developer/author intervention, using the prototype.
 - [ ] For at least 80% of material process decisions in the resulting draft, the participant can identify supporting source evidence or an explicitly marked assumption. Treat this as a proposed minimum gate to validate, not a claim about current performance.
 - [ ] Participants can reliably distinguish source-supported information, analyst assumptions, unknowns/conflicts and items requiring organizational confirmation.
