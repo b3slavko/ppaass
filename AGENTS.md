@@ -140,3 +140,17 @@ Each phase plan should contain: metadata/status/approvals; objective and outcome
 ### Agent checklist
 
 Before editing: inspect the roadmap, plan register, target phase plan, related ADR/domain/security documents and linked Issues/PRs. After editing: validate links and status consistency, check for stale filenames and contradictory scope, update indexes, and report checks actually performed. Never claim tests or approvals that have not occurred.
+
+
+## 10. Mandatory engineering standard
+
+**Status:** Accepted by the project owner on 2026-12-20. Applies to Phase 0.5 prototype work (W0.7).
+
+- Follow `docs/development/engineering-standard.md` for the delivery workflow, pragmatic TDD, risk-based test strategy, AI-specific testing, CI, artifact-first CD, PR review and Definition of Done.
+- Apply test-first by default to domain rules and risk-bearing logic; document justified exceptions for exploratory UI, scaffolding or wiring, and add suitable verification before merge.
+- Scale verification to risk. Critical/high-risk behavior requires explicit positive, negative, boundary and failure-path tests as applicable. Do not treat a repository-wide line-coverage percentage as a proxy for quality.
+- Every PR must pass all applicable automated CI checks, disclose skipped/unavailable checks, and receive required human review/approval before merge.
+- CI must build and validate the application; successful main-branch delivery publishes a versioned artifact traceable to its commit. Artifact publication does not authorize deployment.
+- External AI dispatch and real/confidential data remain prohibited until the applicable project approvals are granted. Use mock providers and synthetic/local fixtures in the prototype meanwhile.
+- Preserve the approved 42 Core / 4 Light / 10 Out allocation and modular-monolith architecture. Do not implement Out components or claim production readiness from prototype verification.
+- Report only checks actually run and evidence actually obtained. The full engineering standard is authoritative if this summary is incomplete.

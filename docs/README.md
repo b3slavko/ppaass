@@ -64,6 +64,10 @@ This tree reflects the documentation files currently tracked in the repository. 
 - Label assumptions and proposed capabilities; do not present them as implemented facts.
 - Keep indexes and relative links synchronized with files actually present in the repository.
 
+## Engineering process
+
+The [PPAASS Prototype Engineering Standard](development/engineering-standard.md) defines pragmatic TDD, risk-based test coverage, mandatory CI checks for pull requests, and artifact-first Continuous Delivery. It was approved by the project owner on 2026-12-20 and is mandatory for Phase 0.5 prototype work.
+
 ## Current baseline
 
 - The [Project Roadmap](ROADMAP.md) defines proposed delivery phases and exit criteria. It is a planning baseline, not a dated commitment or a statement of implemented functionality.
