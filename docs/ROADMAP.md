@@ -282,7 +282,7 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 |---|---|---|
 | 0. Alignment | Approved product, UX and architecture baseline | Existing design baseline |
 | 0.5. User validation | Evidence that a thin prototype helps beginner analysts complete the target task | Phase 0; representative users and anonymized PDF scenario |
-| 1. Domain & persistence | Durable data foundation | Phase 0; domain baseline |
+| 1. Domain & persistence | Durable data foundation | Phase 0; successful Phase 0.5 Go decision; domain baseline |
 | 2. Deterministic core | Workflow, memory and quality capabilities | Phase 1 |
 | 3. AI & MVP slice | One working end-to-end analyst journey | Phase 2; AI Gateway |
 | 4. Pilot | Evidence of usefulness, usability and safety | Phase 3 |
