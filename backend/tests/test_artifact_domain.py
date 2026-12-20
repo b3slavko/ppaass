@@ -1,5 +1,4 @@
 import pytest
-
 from app.agent.artifacts import ArtifactSnapshot, confirmed_scope_facts
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 
@@ -29,7 +28,9 @@ def test_revision_history_and_stale_revision():
 def test_recommendation_requires_confirmed_finding():
     domain = ArtifactSnapshot({}, "analyst")
     finding = domain.create("BUSINESS_FINDING", {"problem": "Delay"})
-    recommendation = domain.create("RECOMMENDATION", {"change": "Simplify", "finding_ids": [finding["id"]]})
+    recommendation = domain.create(
+        "RECOMMENDATION", {"change": "Simplify", "finding_ids": [finding["id"]]}
+    )
     with pytest.raises(WorkflowPolicyError):
         domain.decide("RECOMMENDATION", recommendation["id"], 1, "CONFIRM")
     domain.decide("BUSINESS_FINDING", finding["id"], 1, "CONFIRM")
