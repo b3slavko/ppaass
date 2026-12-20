@@ -2,6 +2,7 @@ import json
 from io import BytesIO
 
 import pytest
+from app.documents.api import get_session
 from app.documents.models import DocumentBase
 from app.main import app
 from fastapi.testclient import TestClient
@@ -9,8 +10,6 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
-
-from app.documents.api import get_session
 
 client = TestClient(app)
 HEADERS = {"X-Analyst-ID": "analyst-local", "X-Project-ID": "project-local"}
