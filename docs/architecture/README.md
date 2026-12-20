@@ -70,3 +70,8 @@ The [Component Contract Standard](contracts/component-contract-standard.md) defi
 - Add an ADR for a consequential decision, including context, alternatives and consequences.
 - Keep diagrams consistent with the implementation, and mark planned components clearly.
 - Review architecture changes through pull requests.
+
+
+## Component contract delivery
+
+The Phase 0 component-contract programme is tracked by [Issue #29](https://github.com/b3slavko/ppaass/issues/29). B8 defines five Draft contracts for the optional Background Worker ([Issue #47](https://github.com/b3slavko/ppaass/issues/47), [PR #48](https://github.com/b3slavko/ppaass/pull/48)); this is architectural documentation only and does not imply implementation, broker adoption or a separate deployment boundary. See the [Background Worker L4 contract records](c4/level-4/background-worker.md#contract-records--b8-background-worker).
