@@ -252,3 +252,39 @@ def test_process_fact_update_rejects_stale_version_and_unknown_fact(session, con
             record.id, context, original_version + 1, "fact-edit-4",
             "missing", "Unknown fact",
         )
+
+
+def test_pdf_page_provenance_survives_workflow_reload(session, context, monkeypatch):
+    from app.documents.service import EvidenceReference, PdfDocumentService, ResolvedEvidence
+
+    class Documents:
+        def resolve_page(self, project_id, document_id, version_id, page_number):
+            assert project_id == context.project_id
+            return ResolvedEvidence(
+                EvidenceReference(document_id, version_id, "a" * 64, page_number, "PDF text"),
+                "PDF text",
+            )
+
+    class CapturingAgent(FakeAgentTaskAdapter):
+        def suggest_next_questions(self, task_context):
+            segment = task_context.segments[1]
+            assert segment.page_number == 2
+            assert segment.source_version == "v1"
+            assert segment.content == "PDF text"
+            return super().suggest_next_questions(task_context)
+
+    monkeypatch.setattr(PdfDocumentService, "from_config", lambda session: Documents())
+    service = AgentWorkflowService(session, CapturingAgent())
+    record = service.start(context, "analysis-evidence")
+    record = service.respond(
+        record.id, context, 1, "evidence-op", pending_checkpoint(record)["id"],
+        "Scope", "ACCEPT", [{"document_id": "doc", "version_id": "v1", "page_number": 2}],
+    )
+    workflow_id = record.id
+    session.expire_all()
+    ref = service.get(workflow_id, context).snapshot["evidence_refs"][0]
+    assert ref["source_id"] == "doc"
+    assert ref["source_version"] == "v1"
+    assert ref["page_number"] == 2
+    assert ref["checksum_sha256"] == "a" * 64
+    assert ref["trust"] == "UNTRUSTED_EVIDENCE"
