@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.configuration import live_task
-from app.ai.gateway import AIError, AIGateway
+from app.ai.gateway import AIGateway
 from app.auth.context import LocalProjectMembershipResolver, RequestContext, ResourceScopeGuard
 from app.config import settings
 from app.quality.service import QualityAnalysisService
@@ -65,15 +65,7 @@ def assess(
         ):
             raise HTTPException(422, "Evidence refs require source_id and source_version.")
         allowed.add((ref["source_id"], ref["source_version"]))
-    try:
-        result = service(body.data_class).assess(body.facts, body.context_text, allowed)
-    except AIError as exc:
-        status = (
-            503
-            if exc.code in {"AI_UNKNOWN_OUTCOME", "AI_PROVIDER_FAILURE", "AI_RATE_LIMITED"}
-            else 502
-        )
-        raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc
+    result = service(body.data_class).assess(body.facts, body.context_text, allowed)
     return {
         "assessment_id": result.assessment_id,
         "project_id": project_id,
