@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from app.api.errors import ApplicationError
+from app.common.errors import ApplicationError
 from app.config import Settings
 
 
