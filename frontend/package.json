@@ -1,3 +1,4 @@
+
 {
   "name": "ppaass-web",
   "private": true,
@@ -7,6 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
+    "test": "node --test tests/*.test.mjs",
     "generate:api": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
     "verify:api": "npm run generate:api && git diff --exit-code -- ../backend/openapi.json src/api/schema.d.ts"
   },

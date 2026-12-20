@@ -1,30 +1,66 @@
-import type { paths } from "./schema";
 
-type ProjectContext =
-  paths["/api/v1/projects/{project_id}/context"]["get"]["responses"][200]["content"]["application/json"];
+import type { components } from "./schema";
 
 export interface LocalAnalystContext {
   analystId: string;
   projectId: string;
 }
-
-export async function getProjectContext(
-  projectId: string,
-  localContext: LocalAnalystContext,
-): Promise<ProjectContext> {
-  const response = await fetch(
-    `/api/v1/projects/${encodeURIComponent(projectId)}/context`,
-    {
-      headers: {
-        "X-Analyst-ID": localContext.analystId,
-        "X-Project-ID": localContext.projectId,
-      },
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(`Project context request failed with status ${response.status}`);
+export interface WorkflowRecord {
+  workflow_id: string;
+  analysis_id: string;
+  project_id: string;
+  status: string;
+  step: string;
+  state_version: number;
+  snapshot: {
+    checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
+    messages?: Array<{ role: string; content: string; decision?: string; checkpoint_id?: string }>;
+    candidate_suggestions?: string[];
+    confirmed_facts?: Array<{ text: string; confirmed_by?: string; checkpoint_id?: string }>;
+    quality_gate?: { allowed: boolean; reason: string; blocking_rule_ids: string[]; blocking_finding_ids: string[] };
+    next_action?: { action: string; rationale: string; requires_analyst: boolean };
+    ai_provenance?: { provider?: string; model?: string; prompt_version?: string; schema_version?: string; trusted?: boolean };
+    evidence_refs?: Array<{ source_id: string; source_version: string; location?: string; document_name?: string }>;
+  };
+}
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public code?: string) {
+    super(message); this.name = "ApiError";
   }
-
-  return (await response.json()) as ProjectContext;
+}
+function headers(context: LocalAnalystContext): HeadersInit {
+  return { "Content-Type": "application/json", "X-Analyst-ID": context.analystId,
+    "X-Project-ID": context.projectId, "X-Correlation-ID": crypto.randomUUID() };
+}
+async function request<T>(url: string, context: LocalAnalystContext, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try { response = await fetch(url, { ...init, headers: { ...headers(context), ...init.headers } }); }
+  catch { throw new ApiError(0, "The connection was interrupted. The server outcome is unknown."); }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = payload?.detail;
+    throw new ApiError(response.status,
+      typeof detail === "string" ? detail : detail?.message ?? `Request failed (${response.status}).`,
+      detail?.code);
+  }
+  return payload as T;
+}
+const base = (projectId: string) => `/api/v1/projects/${encodeURIComponent(projectId)}/analyses`;
+export function startAnalysis(context: LocalAnalystContext, analysisId: string) {
+  return request<WorkflowRecord>(base(context.projectId), context, {
+    method: "POST", body: JSON.stringify({ analysis_id: analysisId }),
+  });
+}
+export function getAnalysis(context: LocalAnalystContext, workflowId: string) {
+  return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}`, context);
+}
+export function respondToCheckpoint(context: LocalAnalystContext, workflowId: string,
+  body: components["schemas"]["CheckpointResponseRequest"]) {
+  return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/responses`,
+    context, { method: "POST", body: JSON.stringify(body) });
+}
+export function completeAnalysis(context: LocalAnalystContext, workflowId: string,
+  body: components["schemas"]["CompleteAnalysisRequest"]) {
+  return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/complete`,
+    context, { method: "POST", body: JSON.stringify(body) });
 }
