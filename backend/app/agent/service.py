@@ -11,8 +11,8 @@ from app.agent.next_best_action import NextBestActionSelector
 from app.agent.policy import TransitionPolicy
 from app.agent.ports import (
     AgentTaskPort,
-    FakeAgentTaskAdapter,
     FailClosedQualityAssessmentAdapter,
+    FakeAgentTaskAdapter,
     QualityAssessmentPort,
 )
 from app.agent.quality import QualityGateCoordinator
@@ -263,6 +263,7 @@ class AgentWorkflowService:
         gate = self.quality_gate.project(facts)
         if not gate.allowed:
             raise WorkflowPolicyError(gate.reason)
+
         snapshot = deepcopy(record.snapshot)
         snapshot["quality_gate"] = {
             "allowed": gate.allowed,
