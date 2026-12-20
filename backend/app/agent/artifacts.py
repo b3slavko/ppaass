@@ -252,3 +252,17 @@ class ArtifactSnapshot:
         self.snapshot["scope"][field] = item
         self._stale()
         return item
+
+
+def confirmed_scope_facts(snapshot):
+    facts = {}
+    for field, key in (("trigger", "trigger"), ("outcome", "outcome"),
+                       ("roles", "roles"), ("boundary", "scope")):
+        statement = snapshot.get("scope", {}).get(field, {})
+        if statement.get("status") != "CONFIRMED":
+            continue
+        text = statement.get("text", "").strip()
+        if text.lower() not in {"", "unknown", "not known", "unsupported", "n/a",
+                               "not applicable"}:
+            facts[key] = text
+    return facts
