@@ -39,7 +39,7 @@ The evaluation should answer:
 
 The current roadmap defines a deliberately narrow validation gate:
 
-- 5–8 moderated sessions with beginner or early-career process analysts, subject to recruitment feasibility and project-owner approval of any revised evidence plan.
+- 3 moderated sessions with beginner or early-career process analysts, subject to recruitment feasibility and project-owner approval of any revised evidence plan.
 - One realistic, permissioned and anonymized customer-service request-handling scenario.
 - A small PDF-only source corpus containing known gaps, outdated information and/or contradictions.
 - A thin prototype whose end task is a first reviewable process draft plus open questions.
@@ -51,7 +51,7 @@ This evaluation does not authorize participant recruitment, processing of real/c
 
 ## 3. Measure catalogue
 
-All measures are collected at session level and summarized descriptively. For proportions, report numerator, denominator and the underlying count (for example, 5/7), not only a percentage. With 5–8 participants, results are directional and must not be presented as statistically representative.
+All measures are collected at session level and summarized descriptively. For proportions, report numerator, denominator and the underlying count (for example, 2/3), not only a percentage. With only three participants, results are strictly formative and directional; do not present percentages as statistically representative or use them to claim population-level effects.
 
 | ID | Dimension / measure | Operational definition and unit | Evidence source and collection | Accountable owner role | Privacy, limitations and interpretation |
 |---|---|---|---|---|---|
@@ -89,7 +89,7 @@ Before setting numerical targets:
 2. Conduct a small dry run with internal reviewers to check task clarity, rubric usability and timing. Exclude dry-run data from participant results unless the protocol explicitly approves its inclusion in advance.
 3. Capture a baseline for the current analyst approach or a no-assistance condition where feasible, using the same task rubric and comparable source material.
 4. Evaluate the prototype conditions using the same outcome definitions. If the same participant performs more than one condition, counterbalance condition order where feasible and document learning/carry-over effects.
-5. Summarize distributions, counts, failure modes and participant context. With 5–8 sessions, use descriptive comparison only; do not claim statistical significance or broad population generalizability.
+5. Summarize distributions, counts, failure modes and participant context. With only three sessions, use case-level descriptions and counts only; do not claim statistical significance, broad population generalizability or reliable superiority of one interaction condition. Any comparison between interaction alternatives is exploratory.
 6. Have the project owner review the baseline and proposed target thresholds with the relevant domain, UX and security reviewers before approving them.
 
 If a credible current-practice baseline cannot be collected, record why and use the first observed prototype sessions as a descriptive reference only. Do not manufacture a baseline or infer improvement from participant satisfaction.
@@ -118,11 +118,11 @@ Before recruitment or sessions:
 
 ### 5.2 Participant and session
 
-- Target 5–8 beginner or early-career process analysts. Record only experience/context fields necessary to interpret results.
+- Target exactly 3 beginner or early-career process analysts. Record only experience/context fields necessary to interpret results. If three suitable participants cannot be recruited, pause and obtain explicit project-owner approval of a revised evidence plan before proceeding.
 - Run moderated individual sessions; each participant acts as the sole analyst for the task.
 - Give participants the same task objective and permissioned PDF corpus, with no hidden source material.
 - Ask participants to produce a first reviewable process draft and a list of open questions.
-- Test the conversation-first and restrained structured alternative according to an approved order/counterbalancing plan. If equivalent task variants are unavailable, explicitly treat the second condition as affected by practice effects.
+- Test the conversation-first and restrained structured alternative according to an approved order/counterbalancing plan. With only three participants, treat the comparison as exploratory usability feedback, not a comparative effectiveness result. If equivalent task variants are unavailable, explicitly treat the second condition as affected by practice effects.
 - Do not provide hints about intended findings or status labels before the relevant observation.
 - After the task, run the fixed comprehension checks and a short debrief on usefulness, effort, confusing interactions and missing capabilities.
 - Record completion, time, assistance, corrections, source inspections, findings, comprehension answers and observed barriers using the versioned session form.
@@ -198,7 +198,7 @@ These are role assignments, not named-person appointments. Required specialist a
 - The current UX baseline is desk-based and the HTML wireframe is static; neither proves usability or accessibility.
 - The E2E acceptance suite is an unexecuted specification because application implementation does not yet exist.
 - The Phase 0.5 thin prototype will not validate the complete target architecture, production persistence, full Quality Engine, security controls or operational resilience.
-- A small convenience sample of 5–8 participants is suitable for formative discovery and failure finding, not statistical claims about all analysts.
+- A convenience sample of exactly 3 participants is suitable for formative discovery and failure finding, not statistical claims about all analysts.
 - A successful prototype task does not establish production readiness, legal compliance, security certification or permission to process real/confidential data.
 
 ## 9. References
