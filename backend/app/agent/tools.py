@@ -1,5 +1,5 @@
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from app.agent.errors import WorkflowPolicyError
 from app.auth.context import RequestContext
