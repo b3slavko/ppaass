@@ -1,6 +1,6 @@
 import pytest
 
-from app.agent.artifacts import ArtifactSnapshot
+from app.agent.artifacts import ArtifactSnapshot, confirmed_scope_facts
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 
 
@@ -43,3 +43,13 @@ def test_unknown_link_and_unknown_schema_rejected():
         domain.create("RECOMMENDATION", {"change": "Simplify", "finding_ids": ["unknown"]})
     with pytest.raises(WorkflowConflict):
         ArtifactSnapshot({"schema_version": 99}, "analyst")
+
+
+def test_scope_projection_requires_confirmation_and_no_na_bypass():
+    domain = ArtifactSnapshot({}, "analyst")
+    domain.put_scope("trigger", "Request received", 0)
+    assert confirmed_scope_facts(domain.snapshot) == {}
+    domain.decide("SCOPE", "trigger", 1, "CONFIRM")
+    domain.put_scope("outcome", "N/A", 0)
+    domain.decide("SCOPE", "outcome", 1, "CONFIRM")
+    assert confirmed_scope_facts(domain.snapshot) == {"trigger": "Request received"}
