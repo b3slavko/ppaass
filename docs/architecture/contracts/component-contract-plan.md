@@ -58,6 +58,12 @@ The contracts align the B3 consumer seams (AGT-07 and QLT-02) with one provider-
 
 Open implementation choices (secret manager, capability discovery governance, protocol subset, telemetry retention/outage behavior, retries/timeouts and schema/config storage) remain unresolved and are coordinated with Issue #17 where relevant. B4 depends on B0–B3.
 
+### 2.6 B8 — Background Worker
+
+B8 defines five Draft contracts in [Background Worker L4](../c4/level-4/background-worker.md#contract-records--b8-background-worker), tracked by [Issue #47](https://github.com/b3slavko/ppaass/issues/47) and delivered by [PR #48](https://github.com/b3slavko/ppaass/pull/48). Scope: WRK-01 Job Intake (M/D1), WRK-02 Job Dispatcher (I/D2), WRK-03 Job Executor (M/D1), WRK-04 Job Recovery Manager (I/D2), and WRK-05 Job State Repository (I/D2).
+
+The contracts define idempotent durable acceptance, atomic claims and leases, execution-time authorization, handler dispatch through owning application-module contracts, guarded versioned state and recovery that reconciles ambiguous side effects before retry. PostgreSQL remains the job-state source of truth. Worker execution remains optional; synchronous execution is valid for small workloads. Queue/broker selection, lease/retry values, dead-letter handling, cancellation, retention and deployment topology remain open. B8 depends on B0/B6 and preserves B7 workflow and authority semantics.
+
 ## 3. Contract coverage register
 
 The following register is the execution checklist. Every canonical component ID appears exactly once. Depth is the initial planning recommendation and may be changed only with a documented rationale during contract definition.
@@ -245,9 +251,3 @@ The contract-definition work is complete only when all conditions below hold:
 5. Validation/review report and project-owner approval record.
 
 This plan is proposed. Starting the contract-definition batches requires approval of this plan; it does not authorize Phase 1 implementation.
-
-
-B8 defines five Draft contracts in [Background Worker L4](../c4/level-4/background-worker.md#contract-records--b8-background-worker), tracked by [Issue #47](https://github.com/b3slavko/ppaass/issues/47) and delivered by [PR #48](https://github.com/b3slavko/ppaass/pull/48). Scope: WRK-01 Job Intake (M/D1), WRK-02 Job Dispatcher (I/D2), WRK-03 Job Executor (M/D1), WRK-04 Job Recovery Manager (I/D2), and WRK-05 Job State Repository (I/D2).
-
-The contracts define idempotent durable acceptance, atomic claims and leases, execution-time authorization, handler dispatch through owning application-module contracts, guarded versioned state and recovery that reconciles ambiguous side effects before retry. PostgreSQL remains the job-state source of truth. Worker execution remains optional; synchronous execution is valid for small workloads. Queue/broker selection, lease/retry values, dead-letter handling, cancellation, retention and deployment topology remain open. B8 depends on B0/B6 and preserves B7 workflow and authority semantics.
-
