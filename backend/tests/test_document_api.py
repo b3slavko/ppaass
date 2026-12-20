@@ -1,10 +1,18 @@
 import json
+from dataclasses import replace
 from io import BytesIO
 
 import pytest
+from app.agent.api import get_session as agent_session
+from app.agent.errors import WorkflowPolicyError
+from app.agent.ports import FakeQualityGatewayAdapter
+from app.agent.tools import ToolDescriptor, ToolRegistry
+from app.ai.gateway import AIError
+from app.auth.context import RequestContext
 from app.documents.api import get_session
 from app.documents.models import DocumentBase
 from app.main import app
+from app.quality.rules import DeterministicRuleEvaluator
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
@@ -63,7 +71,9 @@ def document_api(tmp_path, monkeypatch):
             yield session
 
     app.dependency_overrides[get_session] = override_session
+    app.dependency_overrides[agent_session] = override_session
     yield
+    app.dependency_overrides.pop(agent_session, None)
     app.dependency_overrides.pop(get_session, None)
     engine.dispose()
 
@@ -136,3 +146,211 @@ def test_document_api_openapi_declares_ingestion_contract():
     assert operation["requestBody"]["content"]["application/json"]["schema"][
         "$ref"
     ].endswith("/IngestCorpusDocumentRequest")
+
+
+ANALYSES = "/api/v1/projects/project-local/analyses"
+
+
+def submit_checkpoint(url, record, operation, text, **extra):
+    checkpoint = next(
+        c for c in record["snapshot"]["checkpoints"] if c["status"] == "PENDING"
+    )
+    return client.post(
+        url + "/responses", headers=HEADERS,
+        json={
+            "expected_version": record["state_version"],
+            "operation_id": operation,
+            "checkpoint_id": checkpoint["id"],
+            "response": text,
+            "decision": "ACCEPT",
+            **extra,
+        },
+    )
+
+
+def start_workflow():
+    response = client.post(ANALYSES, headers=HEADERS, json={"analysis_id": "integration"})
+    assert response.status_code == 200
+    record = response.json()
+    return ANALYSES + "/" + record["workflow_id"], record
+
+
+def test_pdf_to_quality_workflow(document_api):
+    response = client.post(
+        "/api/v1/projects/project-local/documents/ingest",
+        headers=HEADERS, json={"filename": "approved.pdf"},
+    )
+    assert response.status_code == 200
+    pdf = response.json()
+    url, initial = start_workflow()
+    page = {
+        "document_id": pdf["document_id"],
+        "version_id": pdf["version_id"],
+        "page_number": 1,
+    }
+    invalid = submit_checkpoint(
+        url, initial, "bad-page", "Scope",
+        evidence_pages=[{**page, "page_number": 999}],
+    )
+    assert invalid.status_code in {404, 422}
+    assert client.get(url, headers=HEADERS).json() == initial
+    response = submit_checkpoint(
+        url, initial, "scope", "Synthetic process scope", evidence_pages=[page],
+    )
+    assert response.status_code == 200
+    review = response.json()
+    snapshot = review["snapshot"]
+    assert snapshot["confirmed_facts"] == []
+    assert snapshot["candidate_suggestions"]
+    assert snapshot["ai_provenance"]["trusted"] is False
+    assert snapshot["evidence_refs"] == [{
+        "source_id": pdf["document_id"],
+        "source_version": pdf["version_id"],
+        "page_number": 1,
+        "checksum_sha256": pdf["checksum_sha256"],
+        "location": "Page 1",
+        "trust": "UNTRUSTED_EVIDENCE",
+    }]
+    response = submit_checkpoint(url, review, "confirm", "Analyst confirmed scope")
+    assert response.status_code == 200
+    ready = response.json()
+    assessment = ready["snapshot"]["quality_assessment"]
+    assert assessment["provider"] == "fake"
+    assert assessment["model"] == "fixture-v1"
+    assert assessment["prompt_version"] == "quality-review-v1"
+    assert assessment["schema_version"] == "quality-findings-v1"
+    assert assessment["findings"][0]["verification_status"] == "UNVERIFIED_CANDIDATE"
+    assert ready["snapshot"]["quality_gate"]["reason"] == "INSUFFICIENT_EVIDENCE"
+    fact = ready["snapshot"]["confirmed_facts"][0]
+    edit_url = url + "/process-facts/" + fact["fact_id"]
+    edit = {
+        "expected_version": ready["state_version"],
+        "operation_id": "edit",
+        "text": "Revised scope",
+    }
+    response = client.patch(edit_url, headers=HEADERS, json=edit)
+    assert response.status_code == 200
+    edited = response.json()
+    revised = edited["snapshot"]["confirmed_facts"][0]
+    assert revised["text"] == "Revised scope"
+    assert revised["revision_history"][0]["text"] == fact["text"]
+    assert client.patch(edit_url, headers=HEADERS, json=edit).json() == edited
+    assert client.patch(
+        edit_url, headers=HEADERS, json={**edit, "operation_id": "stale"},
+    ).status_code == 409
+    finding = edited["snapshot"]["quality_assessment"]["findings"][0]
+    response = client.post(
+        url + "/findings/" + finding["finding_id"] + "/CONFIRM",
+        headers=HEADERS,
+        json={"expected_version": edited["state_version"], "operation_id": "finding"},
+    )
+    assert response.status_code == 200
+    confirmed = response.json()
+    assert confirmed["snapshot"]["quality_assessment"]["findings"][0]["disposition"] == (
+        "CONFIRM"
+    )
+    assert confirmed["snapshot"]["quality_gate"]["reason"] == "INSUFFICIENT_EVIDENCE"
+    assert client.post(
+        url + "/complete", headers=HEADERS,
+        json={"expected_version": confirmed["state_version"], "operation_id": "complete"},
+    ).status_code == 422
+    assert client.get(url, headers=HEADERS).json() == confirmed
+    assert client.get(url).status_code == 401
+    assert client.get(url.replace("project-local", "other-project"), headers=HEADERS
+                      ).status_code == 403
+
+
+def test_invalid_model_output_does_not_commit_checkpoint(document_api, monkeypatch):
+    url, initial = start_workflow()
+    response = submit_checkpoint(url, initial, "scope", "Synthetic scope")
+    assert response.status_code == 200
+    review = response.json()
+    original = FakeQualityGatewayAdapter.complete
+
+    def malformed(self, task, system, user):
+        return replace(original(self, task, system, user), content="not JSON")
+
+    monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", malformed)
+    with pytest.raises(AIError) as error:
+        submit_checkpoint(url, review, "confirm", "Confirmed scope")
+    assert error.value.code == "AI_INVALID_PROVIDER_OUTPUT"
+    assert client.get(url, headers=HEADERS).json() == review
+    monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", original)
+    assert submit_checkpoint(url, review, "confirm", "Confirmed scope").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("facts", "reason", "allowed"),
+    [
+        ({"trigger": "request", "outcome": "closed", "roles": ["agent"],
+          "scope": "support"}, "NO_FORMAL_BLOCKERS", True),
+        ({"trigger": False}, "MANDATORY_RULE_FAILED", False),
+        ({}, "INSUFFICIENT_EVIDENCE", False),
+    ],
+)
+def test_formal_gate_matrix(document_api, monkeypatch, facts, reason, allowed):
+    # Supply validated structured facts at the evaluator boundary only.
+    # The prototype prose workflow intentionally supplies no structured facts.
+    original = DeterministicRuleEvaluator.evaluate
+
+    def evaluate(self, ignored, rules):
+        return original(self, facts, rules)
+
+    monkeypatch.setattr(DeterministicRuleEvaluator, "evaluate", evaluate)
+    url, initial = start_workflow()
+    review = submit_checkpoint(url, initial, "scope", "Scope").json()
+    response = submit_checkpoint(url, review, "confirm", "Confirmed")
+    assert response.status_code == 200
+    ready = response.json()
+    gate = ready["snapshot"]["quality_gate"]
+    assert gate["reason"] == reason
+    assert gate["allowed"] is allowed
+    finding = ready["snapshot"]["quality_assessment"]["findings"][0]
+    if allowed:
+        response = client.post(
+            url + "/findings/" + finding["finding_id"] + "/CONFIRM",
+            headers=HEADERS,
+            json={"expected_version": ready["state_version"], "operation_id": "block"},
+        )
+        assert response.status_code == 200
+        blocked = response.json()
+        assert blocked["snapshot"]["quality_gate"]["reason"] == "ANALYST_CONFIRMED_BLOCKER"
+        assert client.post(
+            url + "/complete", headers=HEADERS,
+            json={"expected_version": blocked["state_version"], "operation_id": "deny"},
+        ).status_code == 422
+        response = client.post(
+            url + "/findings/" + finding["finding_id"] + "/DISMISS",
+            headers=HEADERS,
+            json={"expected_version": blocked["state_version"], "operation_id": "dismiss"},
+        )
+        assert response.status_code == 200
+        ready = response.json()
+    response = client.post(
+        url + "/complete", headers=HEADERS,
+        json={"expected_version": ready["state_version"], "operation_id": "finish"},
+    )
+    assert response.status_code == (200 if allowed else 422)
+    persisted = client.get(url, headers=HEADERS).json()
+    if allowed:
+        assert persisted["status"] == "COMPLETED"
+        assert persisted == response.json()
+    else:
+        assert persisted == ready
+
+
+def test_tool_denial_never_invokes_handler():
+    registry = ToolRegistry()
+    calls = []
+    registry.register(ToolDescriptor("write", "v1", True, True), calls.append)
+    context = RequestContext("analyst-local", "project-local", "integration")
+    for tool, project, approved in [
+        ("unknown", "project-local", True),
+        ("write", "other-project", True),
+        ("write", "project-local", False),
+    ]:
+        with pytest.raises(WorkflowPolicyError):
+            registry.execute(tool, {"value": "synthetic"}, context, project, approved)
+    assert calls == []
+    registry.execute("write", {"value": "synthetic"}, context, "project-local", True)
+    assert calls == [{"value": "synthetic"}]
