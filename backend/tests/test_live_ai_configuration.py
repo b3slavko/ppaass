@@ -1,6 +1,6 @@
 import pytest
-from app.ai.gateway import AIError
 from app.ai.configuration import live_task
+from app.ai.gateway import AIError
 from app.config import Settings
 
 
