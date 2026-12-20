@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,6 +15,7 @@ _scope = ResourceScopeGuard()
 
 class AssessmentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    data_class: Literal["synthetic", "test", "real", "confidential"]
     facts: dict = Field(default_factory=dict)
     context_text: str = Field(min_length=1, max_length=12000)
     evidence_refs: list[dict] = Field(default_factory=list, max_length=20)
@@ -31,9 +32,9 @@ def get_context(
     return context
 
 
-def service() -> QualityAnalysisService:
+def service(data_class: str) -> QualityAnalysisService:
     if settings.ai_mode == "live":
-        if settings.ai_data_class.lower() != "synthetic":
+        if data_class not in {"synthetic", "test"} or settings.ai_data_class.lower() not in {"synthetic", "test"}:
             raise HTTPException(403, "Live AI dispatch is restricted to synthetic/test data.")
         task = TaskModel(
             "QUALITY_REVIEW", "openai", settings.ai_model, settings.ai_base_url,
@@ -58,7 +59,7 @@ def assess(
             raise HTTPException(422, "Evidence refs require source_id and source_version.")
         allowed.add((ref["source_id"], ref["source_version"]))
     try:
-        result = service().assess(body.facts, body.context_text, allowed)
+        result = service(body.data_class).assess(body.facts, body.context_text, allowed)
     except AIError as exc:
         status = 503 if exc.code in {"AI_UNKNOWN_OUTCOME", "AI_PROVIDER_FAILURE", "AI_RATE_LIMITED"} else 502
         raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc

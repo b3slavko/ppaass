@@ -11,11 +11,13 @@ RULES = (
     Rule("PROC-004", "The process boundary is described.", "scope"),
 )
 
+
 class RuleSetRegistry:
     def resolve(self, rule_set_id: str = RULE_SET_ID, version: str = RULE_SET_VERSION) -> tuple[Rule, ...]:
         if (rule_set_id, version) != (RULE_SET_ID, RULE_SET_VERSION):
             raise ValueError("Unknown immutable rule-set version.")
         return RULES
+
 
 class DeterministicRuleEvaluator:
     def evaluate(self, facts: dict, rules: tuple[Rule, ...] = RULES) -> tuple[RuleOutcome, ...]:
@@ -25,6 +27,9 @@ class DeterministicRuleEvaluator:
             if value is None or value == "" or value == []:
                 status = "INSUFFICIENT_EVIDENCE"
                 rationale = f"No validated evidence supplied for '{rule.required_fact}'."
+            elif value is False:
+                status = "FAIL"
+                rationale = f"Validated process facts explicitly fail '{rule.required_fact}'."
             elif isinstance(value, str) and value.strip().lower() in {"unknown", "not known", "unsupported"}:
                 status = "INSUFFICIENT_EVIDENCE"
                 rationale = f"The '{rule.required_fact}' fact is explicitly unknown."
