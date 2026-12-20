@@ -227,7 +227,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
 ### 82.3 implementation sequence
 
 - 82.3.1: artifact/API/live AI contract refinement — PR #85 owner accepted and merged (2d13a23e); CI 50684726931 passed.
-- 82.3.2: live AI composition and mock-only automated verification.
+- 82.3.2: live AI composition and mock-only automated verification — PR #86 owner accepted and merged (e0a8bf8c); CI 50689398480 passed. A05 structured proposals explicitly deferred to 82.3.5; authorized live run remains 82.4.
 - 82.3.3: versioned artifact domain and migration.
 - 82.3.4: scoped source catalogue and links.
 - 82.3.5: workspace, coaching and contextual quality integration.
