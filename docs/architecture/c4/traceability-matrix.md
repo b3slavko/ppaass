@@ -106,10 +106,11 @@ L4 designs are logical and implementation-neutral. They describe responsibilitie
 
 ## Validation checklist
 
+- [x] B9 integrated review reconciled all 56 IDs across catalogue, contract plan, traceability matrix and eight L4 contract sets; see [B9 review report](../contracts/b9-integrated-review.md).
 - [x] Every L3 component ID from the catalogue appears exactly once in the matrix.
 - [x] Each row links to the L4 document for its owning container.
 - [x] Each row identifies relevant ADRs, domain concepts/contracts and planned implementation Issues.
 - [x] All eight L2 application containers are represented.
 - [x] Optional/alternative components are explicitly described, not misreported as missing.
-- [ ] Relative links, ID/name parity and markdown structure rechecked on the final branch before PR.
+- [x] B9 source-level checks confirmed canonical ID parity, one contract heading per component, and balanced Markdown fences in all eight L4 documents.
 - [ ] PlantUML/Mermaid rendering and accessibility review performed where tooling is available; no rendering claim is made by this source-level matrix.
