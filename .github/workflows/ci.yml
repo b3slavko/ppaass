@@ -121,10 +121,6 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          npm install --save-dev --save-exact @playwright/test@1.58.2
-          echo LOCKFILE_BEGIN
-          cat package-lock.json
-          echo LOCKFILE_END
           npx playwright install --with-deps chromium
       - name: Start frontend
         working-directory: frontend
@@ -136,7 +132,7 @@ jobs:
             if curl -fsS http://127.0.0.1:8000/health && curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
             sleep 1
           done
-          npx playwright test e2e/workspace.spec.mjs --workers=1
+          npm run test:e2e
       - name: Server logs
         if: always()
         run: cat /tmp/backend.log /tmp/frontend.log || true
