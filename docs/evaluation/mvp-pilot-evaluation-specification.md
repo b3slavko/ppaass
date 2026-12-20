@@ -5,7 +5,7 @@
 - **Phase plan:** [Active Phase 0 plan](../ACTIVE_PHASE.md)
 - **Product baseline:** [Product and UX discovery](../ux/README.md)
 - **Product-level verification:** [Agent Collaboration E2E Acceptance Suite](../testing/agent-collaboration-e2e.md)
-- **Data-handling constraints:** [W0.3 security and evidence baseline](../security/README.md) (see the W0.3 documents linked from the documentation index)
+- **Data-handling constraints:** [W0.3 data and trust-boundary baseline](../security/data-inventory-classification-trust-boundaries.md), [evidence lifecycle policy](../security/evidence-source-retention-deletion-policy.md) and [owner/specialist review register](../security/w03-owner-decision-and-specialist-review-register.md)
 
 ## 1. Purpose and evidence boundary
 
