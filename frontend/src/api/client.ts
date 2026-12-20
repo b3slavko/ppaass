@@ -17,6 +17,7 @@ export interface WorkflowRecord {
     messages?: Array<{ role: string; content: string; decision?: string; checkpoint_id?: string }>;
     candidate_suggestions?: string[];
     confirmed_facts?: Array<{ text: string; confirmed_by?: string; checkpoint_id?: string }>;
+    quality_assessment?: { provider: string; model: string; prompt_version: string; schema_version: string; findings: Array<{finding_id: string; description: string; severity: string; rationale: string; verification_status: string; disposition?: string}> };
     quality_gate?: { allowed: boolean; reason: string; blocking_rule_ids: string[]; blocking_finding_ids: string[] };
     next_action?: { action: string; rationale: string; requires_analyst: boolean };
     ai_provenance?: { provider?: string; model?: string; prompt_version?: string; schema_version?: string; trusted?: boolean };
@@ -70,4 +71,8 @@ export function updateProcessFact(context: LocalAnalystContext, workflowId: stri
   return request<WorkflowRecord>(
     `${base(context.projectId)}/${encodeURIComponent(workflowId)}/process-facts/${encodeURIComponent(factId)}`,
     context, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function disposeFinding(context: LocalAnalystContext, workflowId: string, findingId: string, decision: "CONFIRM" | "DISMISS", body: components["schemas"]["CompleteAnalysisRequest"]) {
+  return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/findings/${encodeURIComponent(findingId)}/${decision}`, context, {method: "POST", body: JSON.stringify(body)});
 }
