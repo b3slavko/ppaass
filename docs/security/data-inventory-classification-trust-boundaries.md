@@ -3,6 +3,7 @@
 - **Status:** Phase 0 working baseline; proposed handling controls, not an approved organizational classification policy
 - **Workstream:** W0.3 — [Issue #17](https://github.com/b3slavko/ppaass/issues/17)
 - **Related decisions:** ADR-0001 through ADR-0005
+- **Lifecycle policy:** [Evidence source, retention and deletion policy](evidence-source-retention-deletion-policy.md)
 - **Architecture:** [C4 context and containers](../architecture/c4/README.md), [Authorization and Project Policy L4](../architecture/c4/level-4/authorization-project-policy.md), [Document Service L4](../architecture/c4/level-4/document-service.md), [AI Gateway L4](../architecture/c4/level-4/ai-gateway.md), [domain baseline](../domain/README.md)
 
 ## 1. Purpose and status
@@ -127,7 +128,7 @@ The following are intentionally not resolved here:
 - Network egress, provider endpoint allowlists, environment separation, backup/restore ownership and incident response.
 - Applicable organizational, contractual, privacy, legal and security requirements, including named reviewers and explicit sign-off criteria.
 
-Recommended next W0.3 artifact: decide evidence source/reference-copy and retention/deletion policy with source/data owners, including propagation to extracted text, embeddings, telemetry and backups. Follow with authorization/audit and untrusted-document operational controls.
+The detailed proposed lifecycle model and owner decisions are recorded in the [Evidence Source, Retention and Deletion Policy](evidence-source-retention-deletion-policy.md). Source authority, source mode, numeric retention periods and provider-specific deletion guarantees remain subject to owner/specialist approval. Follow with authorization/audit and untrusted-document operational controls.
 
 ## 9. Review and acceptance boundary
 
