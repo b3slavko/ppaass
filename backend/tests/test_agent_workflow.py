@@ -321,3 +321,21 @@ def test_finding_disposition_preserves_formal_gate(session, context):
     assert updated.snapshot["quality_gate"]["reason"] == "INSUFFICIENT_EVIDENCE"
     assert finding_id in updated.snapshot["quality_gate"]["blocking_finding_ids"]
     assert updated.snapshot["quality_assessment"]["findings"][0]["decided_by"] == context.analyst_id
+
+
+def test_ai_runs_outside_transaction(session, context):
+    class Coach(FakeAgentTaskAdapter):
+        def suggest_next_questions(self, task_context):
+            assert not session.in_transaction()
+            return super().suggest_next_questions(task_context)
+
+    class Quality(PassingQualityAssessmentAdapter):
+        def assess(self, workflow_snapshot):
+            assert not session.in_transaction()
+            return super().assess(workflow_snapshot)
+
+    service = AgentWorkflowService(session, agent=Coach(), quality_assessor=Quality())
+    record = reach_quality_review(service, context, "transaction-boundary")
+    assert record.snapshot["ai_provenance"]["context_state_version"] == 1
+    fact = record.snapshot["confirmed_facts"][0]
+    service.update_process_fact(record.id, context, 3, "edit", fact["fact_id"], "Revised")
