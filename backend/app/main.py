@@ -3,6 +3,7 @@ from uuid import uuid4
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
+from app.agent.api import router as agent_router
 from app.api.errors import ApplicationError, application_error_handler
 from app.api.schemas import ProjectContextResponse
 from app.auth.context import LocalProjectMembershipResolver, ResourceScopeGuard
@@ -10,6 +11,7 @@ from app.config import settings
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 app.add_exception_handler(ApplicationError, application_error_handler)
+app.include_router(agent_router)
 membership = LocalProjectMembershipResolver(settings)
 scope_guard = ResourceScopeGuard()
 
@@ -28,9 +30,7 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get(
-    "/api/v1/projects/{project_id}/context", response_model=ProjectContextResponse
-)
+@app.get("/api/v1/projects/{project_id}/context", response_model=ProjectContextResponse)
 async def get_project_context(
     project_id: str,
     x_analyst_id: str | None = Header(default=None),

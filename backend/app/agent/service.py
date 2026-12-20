@@ -1,0 +1,289 @@
+from copy import deepcopy
+from uuid import uuid4
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.agent.context import ContextBuilder
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.models import WorkflowRecord
+from app.agent.next_best_action import NextBestActionSelector
+from app.agent.policy import TransitionPolicy
+from app.agent.ports import (
+    AgentTaskPort,
+    FailClosedQualityAssessmentAdapter,
+    FakeAgentTaskAdapter,
+    QualityAssessmentPort,
+)
+from app.agent.quality import QualityGateCoordinator
+from app.agent.repository import WorkflowRepository
+from app.auth.context import RequestContext
+
+
+class AgentWorkflowService:
+    def __init__(
+        self,
+        session: Session,
+        agent: AgentTaskPort | None = None,
+        quality_assessor: QualityAssessmentPort | None = None,
+    ):
+        self.repository = WorkflowRepository(session)
+        self.agent = agent or FakeAgentTaskAdapter()
+        self.quality_assessor = quality_assessor or FailClosedQualityAssessmentAdapter()
+        self.context_builder = ContextBuilder()
+        self.quality_gate = QualityGateCoordinator()
+        self.next_action = NextBestActionSelector()
+        self.policy = TransitionPolicy()
+
+    def start(self, context: RequestContext, analysis_id: str) -> WorkflowRecord:
+        if not analysis_id or len(analysis_id) > 36:
+            raise WorkflowPolicyError(
+                "A valid analysis ID (maximum 36 characters) is required."
+            )
+        existing = self.repository.session.scalar(
+            select(WorkflowRecord).where(
+                WorkflowRecord.project_id == context.project_id,
+                WorkflowRecord.analysis_id == analysis_id,
+            )
+        )
+        if existing:
+            if existing.analyst_id != context.analyst_id:
+                raise WorkflowPolicyError(
+                    "Only the analysis analyst may access this workflow."
+                )
+            return existing
+
+        snapshot = {
+            "checkpoints": [
+                {
+                    "id": str(uuid4()),
+                    "kind": "INITIAL_PROCESS_INPUT",
+                    "status": "PENDING",
+                    "bound_version": 1,
+                }
+            ],
+            "messages": [],
+            "candidate_suggestions": [],
+            "confirmed_facts": [],
+            "next_action": {
+                "action": "ANSWER_ANALYST_CHECKPOINT",
+                "rationale": "The initial process scope is required.",
+                "requires_analyst": True,
+            },
+        }
+        record = self.repository.create(
+            analysis_id=analysis_id,
+            project_id=context.project_id,
+            analyst_id=context.analyst_id,
+            status="AWAITING_ANALYST_INPUT",
+            step="DEFINE_PROCESS_SCOPE",
+            state_version=1,
+            snapshot=snapshot,
+        )
+        self.repository.session.commit()
+        self.repository.session.refresh(record)
+        return record
+
+    def get(self, workflow_id: str, context: RequestContext) -> WorkflowRecord:
+        record = self.repository.get(workflow_id, context.project_id)
+        if record.analyst_id != context.analyst_id:
+            raise WorkflowPolicyError(
+                "Only the analysis analyst may access this workflow."
+            )
+        return record
+
+    def respond(
+        self,
+        workflow_id: str,
+        context: RequestContext,
+        expected_version: int,
+        operation_id: str,
+        checkpoint_id: str,
+        response: str,
+        decision: str,
+    ) -> WorkflowRecord:
+        record = self.get(workflow_id, context)
+        if not operation_id or len(operation_id) > 128:
+            raise WorkflowPolicyError("A valid operation ID is required.")
+        if not response.strip() or len(response) > 4000:
+            raise WorkflowPolicyError(
+                "Checkpoint response must contain 1–4000 characters."
+            )
+        if decision not in {"ACCEPT", "REJECT"}:
+            raise WorkflowPolicyError("Decision must be ACCEPT or REJECT.")
+
+        payload = {
+            "checkpoint_id": checkpoint_id,
+            "response": response,
+            "decision": decision,
+            "expected_version": expected_version,
+        }
+        if self.repository.replay(record.id, operation_id, payload):
+            return record
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
+
+        checkpoint = next(
+            (
+                item
+                for item in record.snapshot["checkpoints"]
+                if item["id"] == checkpoint_id
+            ),
+            None,
+        )
+        if (
+            checkpoint is None
+            or checkpoint["status"] != "PENDING"
+            or checkpoint["bound_version"] != expected_version
+        ):
+            raise WorkflowConflict("Checkpoint is stale, unknown or already answered.")
+
+        command = (
+            "submit_initial_input"
+            if record.status == "AWAITING_ANALYST_INPUT"
+            else "review_suggestions"
+        )
+        transition = self.policy.evaluate(
+            record.status, command, checkpoint["status"]
+        )
+        if not transition.allowed:
+            raise WorkflowPolicyError(transition.reason)
+
+        snapshot = deepcopy(record.snapshot)
+        checkpoint = next(
+            item
+            for item in snapshot["checkpoints"]
+            if item["id"] == checkpoint_id
+        )
+        checkpoint["status"] = "ACCEPTED" if decision == "ACCEPT" else "REJECTED"
+        checkpoint["response"] = response
+        checkpoint["decided_by"] = context.analyst_id
+        snapshot["messages"].append(
+            {
+                "role": "analyst",
+                "content": response,
+                "decision": decision,
+                "checkpoint_id": checkpoint_id,
+            }
+        )
+
+        if command == "submit_initial_input":
+            task_context = self.context_builder.build(
+                context,
+                "PROCESS_SCOPE_DISCOVERY",
+                [
+                    {
+                        "project_id": context.project_id,
+                        "source_id": f"analyst-turn-{operation_id}",
+                        "source_version": f"workflow-{expected_version}",
+                        "content": response,
+                    }
+                ],
+            )
+            suggestions = self.agent.suggest_next_questions(task_context)
+            snapshot["candidate_suggestions"] = list(suggestions.suggestions)
+            snapshot["ai_provenance"] = {
+                "provider": suggestions.provider,
+                "model": suggestions.model,
+                "prompt_version": suggestions.prompt_version,
+                "schema_version": suggestions.schema_version,
+                "trusted": False,
+            }
+            status = "AWAITING_SUGGESTION_REVIEW"
+            step = "REVIEW_AGENT_SUGGESTIONS"
+            snapshot["checkpoints"].append(
+                {
+                    "id": str(uuid4()),
+                    "kind": "SUGGESTION_REVIEW",
+                    "status": "PENDING",
+                    "bound_version": expected_version + 1,
+                }
+            )
+        elif decision == "ACCEPT":
+            snapshot["confirmed_facts"].append(
+                {
+                    "text": response,
+                    "confirmed_by": context.analyst_id,
+                    "checkpoint_id": checkpoint_id,
+                }
+            )
+            status = "READY_FOR_QUALITY_REVIEW"
+            step = "ANALYST_CONFIRMED_SCOPE"
+        else:
+            status = "AWAITING_ANALYST_INPUT"
+            step = "REFINE_PROCESS_SCOPE"
+            snapshot["checkpoints"].append(
+                {
+                    "id": str(uuid4()),
+                    "kind": "INITIAL_PROCESS_INPUT",
+                    "status": "PENDING",
+                    "bound_version": expected_version + 1,
+                }
+            )
+
+        pending = any(
+            item["status"] == "PENDING" for item in snapshot["checkpoints"]
+        )
+        next_action = self.next_action.select(pending, None)
+        snapshot["next_action"] = {
+            "action": next_action.action,
+            "rationale": next_action.rationale,
+            "requires_analyst": next_action.requires_analyst,
+        }
+        record.snapshot = snapshot
+        record.status = status
+        record.step = step
+        outcome = {
+            "status": status,
+            "step": step,
+            "next_version": expected_version + 1,
+        }
+        return self.repository.save(
+            record, expected_version, operation_id, payload, outcome
+        )
+
+    def complete(
+        self,
+        workflow_id: str,
+        context: RequestContext,
+        expected_version: int,
+        operation_id: str,
+    ) -> WorkflowRecord:
+        record = self.get(workflow_id, context)
+        payload = {"command": "complete", "expected_version": expected_version}
+        if self.repository.replay(record.id, operation_id, payload):
+            return record
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
+        if record.status != "READY_FOR_QUALITY_REVIEW":
+            raise WorkflowPolicyError(
+                "Analyst-confirmed scope is required before quality review."
+            )
+        facts = self.quality_assessor.assess(record.snapshot)
+        gate = self.quality_gate.project(facts)
+        if not gate.allowed:
+            raise WorkflowPolicyError(gate.reason)
+
+        snapshot = deepcopy(record.snapshot)
+        snapshot["quality_gate"] = {
+            "allowed": gate.allowed,
+            "reason": gate.reason,
+            "blocking_rule_ids": list(gate.blocking_rule_ids),
+            "blocking_finding_ids": list(gate.blocking_finding_ids),
+        }
+        snapshot["next_action"] = {
+            "action": "CONTINUE_ANALYSIS",
+            "rationale": "Formal quality gate facts permit continuation.",
+            "requires_analyst": False,
+        }
+        record.snapshot = snapshot
+        record.status = "COMPLETED"
+        record.step = "QUALITY_GATE_PASSED"
+        outcome = {
+            "status": record.status,
+            "step": record.step,
+            "next_version": expected_version + 1,
+        }
+        return self.repository.save(
+            record, expected_version, operation_id, payload, outcome
+        )

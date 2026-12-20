@@ -1,0 +1,130 @@
+from typing import Annotated
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Header
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.agent.service import AgentWorkflowService
+from app.auth.context import (
+    LocalProjectMembershipResolver,
+    RequestContext,
+    ResourceScopeGuard,
+)
+from app.config import settings
+
+router = APIRouter(
+    prefix="/api/v1/projects/{project_id}/analyses", tags=["agent-workflow"]
+)
+_engine = create_engine(settings.database_url, pool_pre_ping=True)
+_Session = sessionmaker(bind=_engine, expire_on_commit=False)
+_membership = LocalProjectMembershipResolver(settings)
+_scope = ResourceScopeGuard()
+
+
+class StartAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    analysis_id: str = Field(min_length=1, max_length=36)
+
+
+class CheckpointResponseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    operation_id: str = Field(min_length=1, max_length=128)
+    checkpoint_id: str = Field(min_length=1, max_length=64)
+    response: str = Field(min_length=1, max_length=4000)
+    decision: str
+
+
+class CompleteAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    operation_id: str = Field(min_length=1, max_length=128)
+
+
+def get_session():
+    with _Session() as session:
+        yield session
+
+
+def get_context(
+    project_id: str,
+    x_analyst_id: str | None = Header(default=None),
+    x_project_id: str | None = Header(default=None),
+    x_correlation_id: str | None = Header(default=None),
+) -> RequestContext:
+    context = _membership.resolve(
+        x_analyst_id, x_project_id, x_correlation_id or str(uuid4())
+    )
+    _scope.ensure_project_scope(context, project_id)
+    return context
+
+
+def serialize(record):
+    return {
+        "workflow_id": record.id,
+        "analysis_id": record.analysis_id,
+        "project_id": record.project_id,
+        "status": record.status,
+        "step": record.step,
+        "state_version": record.state_version,
+        "snapshot": record.snapshot,
+    }
+
+
+@router.post("")
+def start_analysis(
+    body: StartAnalysisRequest,
+    project_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(AgentWorkflowService(session).start(context, body.analysis_id))
+
+
+@router.get("/{workflow_id}")
+def get_analysis(
+    workflow_id: str,
+    project_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(AgentWorkflowService(session).get(workflow_id, context))
+
+
+@router.post("/{workflow_id}/responses")
+def respond(
+    workflow_id: str,
+    body: CheckpointResponseRequest,
+    project_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    record = AgentWorkflowService(session).respond(
+        workflow_id,
+        context,
+        body.expected_version,
+        body.operation_id,
+        body.checkpoint_id,
+        body.response,
+        body.decision,
+    )
+    return serialize(record)
+
+
+@router.post("/{workflow_id}/complete")
+def complete(
+    workflow_id: str,
+    body: CompleteAnalysisRequest,
+    project_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    record = AgentWorkflowService(session).complete(
+        workflow_id, context, body.expected_version, body.operation_id
+    )
+    return serialize(record)
