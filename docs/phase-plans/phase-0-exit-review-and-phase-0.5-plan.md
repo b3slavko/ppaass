@@ -66,11 +66,101 @@ Test whether a beginner analyst can create a reviewable, source-grounded first p
 - **Measures:** M01–M12 from the evaluation specification; retain raw counts, denominators, event evidence and reviewer disagreements.
 - **Decision:** project owner chooses Go, Iterate or Stop after reviewing all three session records and specialist input.
 
+### Prototype implementation scope — approved component register
+
+**Project-owner decision (2026-12-20): Approved.** The prototype shall implement the following 56-component scope from the C4 catalogue. The status describes the required depth in this constrained prototype, not production completeness. All components remain modules within the modular-monolith prototype; the register does not require separate deployable services.
+
+- **Core:** a working, minimal implementation of the component's responsibility and relevant contract, exercised by the single validation scenario.
+- **Light:** a deliberately limited implementation or test adapter. It must preserve the boundary but is not production-grade.
+- **Out:** no implementation in this prototype. Calls that would cross the excluded boundary must be absent, disabled or replaced by an explicitly documented local test fixture.
+
+| C4 container | Component ID | Component | Prototype status |
+|---|---|---|---|
+| WEB | WEB-01 | Workspace Shell | Core |
+| WEB | WEB-02 | Conversation Panel | Core |
+| WEB | WEB-03 | Artifact View Host | Core |
+| WEB | WEB-04 | Process Model View | Core |
+| WEB | WEB-05 | Findings and Quality View | Core |
+| WEB | WEB-06 | Evidence Viewer | Core |
+| WEB | WEB-07 | API Client | Core |
+| API | API-01 | API Router | Core |
+| API | API-02 | Authentication Adapter | Light |
+| API | API-03 | Request Context Resolver | Core |
+| API | API-04 | Application Use-case Facade | Core |
+| API | API-05 | Contract and DTO Mapper | Core |
+| API | API-06 | Request Integrity Handler | Light |
+| AUTH | AUTH-01 | Identity Claims Mapper | Core |
+| AUTH | AUTH-02 | Project Membership Resolver | Core |
+| AUTH | AUTH-03 | Authorization Policy Evaluator | Core |
+| AUTH | AUTH-04 | Resource Scope Guard | Core |
+| AUTH | AUTH-05 | Authorization Audit Publisher | Light |
+| AGT | AGT-01 | Workflow Orchestrator | Core |
+| AGT | AGT-02 | Transition Policy | Core |
+| AGT | AGT-03 | Workflow State Repository | Core |
+| AGT | AGT-04 | Workflow Recovery Manager | Out |
+| AGT | AGT-05 | Next Best Action Selector | Core |
+| AGT | AGT-06 | Context Builder | Core |
+| AGT | AGT-07 | LLM Task Coordinator | Core |
+| AGT | AGT-08 | Tool Registry and Executor | Core |
+| AGT | AGT-09 | Tool Policy Guard | Core |
+| AGT | AGT-10 | Quality Gate Coordinator | Core |
+| AGT | AGT-11 | Human Checkpoint Manager | Core |
+| AGT | AGT-12 | Project Memory Access | Out |
+| AGT | AGT-13 | Agent Event Publisher | Out |
+| QLT | QLT-01 | Quality Analysis Coordinator | Core |
+| QLT | QLT-02 | LLM Quality Analyst | Core |
+| QLT | QLT-03 | Finding Normalizer | Core |
+| QLT | QLT-04 | Evidence Linker | Core |
+| QLT | QLT-05 | Deterministic Rule Evaluator | Core |
+| QLT | QLT-06 | Rule Set Registry | Core |
+| QLT | QLT-07 | Assessment and Gate Resolver | Core |
+| AI | AI-01 | Task Model Configuration | Core |
+| AI | AI-02 | Provider Capability Registry | Core |
+| AI | AI-03 | Request Router | Core |
+| AI | AI-04 | OpenAI-compatible Provider Adapter | Core |
+| AI | AI-05 | Response Normalizer and Validator | Core |
+| AI | AI-06 | AI Observability and Secret Manager | Light |
+| DOC | DOC-01 | Document Identity Registry | Core |
+| DOC | DOC-02 | Document Version Manager | Core |
+| DOC | DOC-03 | Document Storage Port | Core |
+| DOC | DOC-04 | Local File Storage Provider | Core |
+| DOC | DOC-05 | SharePoint Synchronization Adapter | Out |
+| DOC | DOC-06 | S3-compatible Storage Provider | Out |
+| DOC | DOC-07 | Document Ingestion and Extraction | Core |
+| WRK | WRK-01 | Job Intake | Out |
+| WRK | WRK-02 | Job Dispatcher | Out |
+| WRK | WRK-03 | Job Executor | Out |
+| WRK | WRK-04 | Job Recovery Manager | Out |
+| WRK | WRK-05 | Job State Repository | Out |
+
+**Coverage:** 42 Core, 4 Light, 10 Out (56/56 catalogue IDs classified).
+
+#### Required behavior within the component scope
+
+- The WEB workspace provides conversation, process artifact, findings/quality and evidence views, including analyst editing and explicit accept/reject actions.
+- The API/AUTH path establishes a local test analyst and project context, checks project/resource scope at the application boundary and emits minimal audit records. It is not production identity federation or enterprise membership management.
+- AGT executes one bounded workflow for one analyst and one analysis. State is persisted for that analysis only; there is no cross-session/project knowledge memory. Tool execution is allowlisted and guarded. Analyst checkpoints are mandatory for confirmation of proposed process facts.
+- QLT performs both LLM-assisted expert review and a small, versioned deterministic rule set. Findings are normalized, linked to evidence where available, and distinguish supported claims, unsupported claims, unknowns and formal rule failures. This is a narrow working slice of all seven QLT components, not the full product rule catalogue or complete Quality Engine capability.
+- AI uses one explicitly configured OpenAI-compatible provider/model for the required task types. Configuration, capability checks, routing, provider adaptation and structural response validation remain separate logical responsibilities. AI-06 is limited to safe secret injection and basic metadata telemetry; no quota or cost enforcement is introduced.
+- DOC ingests the pre-approved, immutable PDF corpus, identifies document versions, extracts usable text and preserves page/source references. DOC-03 is a provider-neutral port with DOC-04 as its only prototype implementation.
+- WRK is not implemented. Required work is synchronous/in-process for the prototype; long-running/background job semantics are not part of this validation.
+
+#### Explicit implementation boundaries
+
+- No production authentication, enterprise identity integration, production authorization administration or production audit infrastructure.
+- No AGT-04 recovery subsystem, AGT-12 project memory lifecycle or AGT-13 event/outbox publication.
+- No SharePoint synchronization, S3 provider, participant file uploads, arbitrary file ingestion or multi-source retrieval.
+- No background worker, queue, distributed orchestration or independently deployed microservices.
+- No production-grade secrets platform, telemetry backend, compliance controls or operational hardening. The Light implementations must not be represented as satisfying those requirements.
+- No complete implementation of the 56 contracts, production rule catalogue, full MVP or production security posture. The prototype implements only the scenario-required behavior while preserving the approved module boundaries.
+
+The 42/4/10 classification is a scope baseline. Any proposed change to a component's status, or any dependency that would require implementing an Out component, must be recorded as a scope change and approved before implementation.
+
 ### Explicit exclusions
 
-- No production persistence or cross-session memory.
+- No production persistence or cross-session/project memory. Minimal persistence for the current test analysis is required through AGT-03.
 - No full 56-component architecture implementation.
-- No multi-source retrieval, broad orchestration or full Quality Engine.
+- No multi-source retrieval or broad orchestration. The Quality Engine components are included as a constrained vertical slice: only the single-scenario findings and small rule set described in the approved component register.
 - No autonomous approvals or automatic confirmation of business facts.
 - No real/confidential customer or process data unless separately approved.
 - No production-readiness, security-certification, legal-compliance or accessibility-conformance claim.
