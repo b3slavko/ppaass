@@ -305,7 +305,7 @@ export interface operations {
             };
         };
     };
-    update_process_fact_api_v1_projects__project_id__analyses__workflow_id__process_facts__fact_id__patch: {
+    complete_api_v1_projects__project_id__analyses__workflow_id__complete_post: {
         parameters: {
             query?: never;
             header?: {
@@ -315,14 +315,13 @@ export interface operations {
             };
             path: {
                 workflow_id: string;
-                fact_id: string;
                 project_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProcessFactUpdateRequest"];
+                "application/json": components["schemas"]["CompleteAnalysisRequest"];
             };
         };
         responses: {
@@ -346,7 +345,7 @@ export interface operations {
             };
         };
     };
-    complete_api_v1_projects__project_id__analyses__workflow_id__complete_post: {
+    update_process_fact_api_v1_projects__project_id__analyses__workflow_id__process_facts__fact_id__patch: {
         parameters: {
             query?: never;
             header?: {
@@ -356,13 +355,14 @@ export interface operations {
             };
             path: {
                 workflow_id: string;
+                fact_id: string;
                 project_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CompleteAnalysisRequest"];
+                "application/json": components["schemas"]["ProcessFactUpdateRequest"];
             };
         };
         responses: {
