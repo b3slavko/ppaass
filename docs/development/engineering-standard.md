@@ -1,6 +1,6 @@
 # Engineering Standard — PPAASS Prototype
 
-- **Status:** Proposed — pending explicit project-owner approval.
+- **Status:** Accepted by the project owner on 2026-12-20.
 - **Applies to:** Phase 0.5 prototype (W0.7), including work tracked by Issues #58–#64.
 - **Decision baseline:** Pragmatic TDD; risk-based test coverage; CI with automatically built and published versioned artifacts (CD artifact).
 - **Technology:** Tool- and language-neutral until the technology stack is selected and approved in Issue #59.
@@ -179,6 +179,6 @@ A feature is not complete merely because code exists or a PR is open.
 
 ## 11. Adoption and change control
 
-This document remains **Proposed** until explicitly approved by the project owner. Once approved, update its status/date and add a concise mandatory-agent summary to `AGENTS.md`. Until then, it is the proposal for review and must not be represented as an accepted repository rule.
+This standard was explicitly approved by the project owner on 2026-12-20 and is mandatory for Phase 0.5 prototype work (W0.7). `AGENTS.md` contains the concise agent operating requirements. Tool-specific implementation details may be maintained in CI configuration and contributor documentation, provided they remain consistent with this standard.
 
 Material changes to this standard require project-owner approval. Tool-specific implementation details may be maintained in CI configuration and contributor documentation, provided they remain consistent with this standard.
