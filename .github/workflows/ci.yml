@@ -80,7 +80,7 @@ jobs:
       - name: Verify integrated persistence
         run: uv run --locked pytest backend/tests/test_document_api.py -v
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17
@@ -133,4 +133,4 @@ jobs:
           npx playwright test e2e/workspace.spec.mjs --workers=1
       - name: Server logs
         if: always()
-        run: cat /tmp/backend.log /tmp/frontend.log
+        run: cat /tmp/backend.log /tmp/frontend.log || true
