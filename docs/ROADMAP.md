@@ -280,7 +280,8 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 
 | Phase | Main outcome | Depends on |
 |---|---|---|
-| 0. Alignment | Approved product, UX and architecture baseline | Existing design baseline |\n| 0.5. User validation | Evidence that a thin prototype helps beginner analysts complete the target task | Phase 0; representative users and anonymized PDF scenario |
+| 0. Alignment | Approved product, UX and architecture baseline | Existing design baseline |
+| 0.5. User validation | Evidence that a thin prototype helps beginner analysts complete the target task | Phase 0; representative users and anonymized PDF scenario |
 | 1. Domain & persistence | Durable data foundation | Phase 0; domain baseline |
 | 2. Deterministic core | Workflow, memory and quality capabilities | Phase 1 |
 | 3. AI & MVP slice | One working end-to-end analyst journey | Phase 2; AI Gateway |
@@ -302,7 +303,10 @@ Apply these principles throughout delivery:
 6. **Incremental delivery:** prefer a small vertical slice with observable value over implementing all modules in isolation.
 7. **Reproducibility:** schema, rules, prompts, model configuration and releases are versioned sufficiently to explain behavior.
 8. **User-centered design:** design around analyst goals and real workflows; validate important interaction choices with representative users before treating them as requirements.
-9. **Low-friction decisions:** source-grounded, low-risk extraction may be prefilled without repeated confirmation; group minor uncertainties, show one primary question and support confirm/correct/unknown/defer. Do not ask the analyst to reconfirm unchanged information on every turn.\n10. **Explainable quality and recommendations:** prioritize a small number of concrete problems, each with rule, evidence, consequence, one suggested action and the party responsible. Show the recommended next action with 1–2 reasonable alternatives and why the system prefers it.\n11. **Recoverability:** make save-and-exit, continue-with-limitations and cancel explicit; retain draft state, open decisions and failed-upload recovery, and invalidate/re-run assessments when their inputs change.\n12. **Usability and accessibility:** make system state, uncertainty, evidence, errors and human-approval boundaries understandable; check accessibility and interaction consistency across critical journeys.
+9. **Low-friction decisions:** source-grounded, low-risk extraction may be prefilled without repeated confirmation; group minor uncertainties, show one primary question and support confirm/correct/unknown/defer. Do not ask the analyst to reconfirm unchanged information on every turn.
+10. **Explainable quality and recommendations:** prioritize a small number of concrete problems, each with rule, evidence, consequence, one suggested action and the party responsible. Show the recommended next action with 1–2 reasonable alternatives and why the system prefers it.
+11. **Recoverability:** make save-and-exit, continue-with-limitations and cancel explicit; retain draft state, open decisions and failed-upload recovery, and invalidate/re-run assessments when their inputs change.
+12. **Usability and accessibility:** make system state, uncertainty, evidence, errors and human-approval boundaries understandable; check accessibility and interaction consistency across critical journeys.
 
 ## 5. Two-level planning and continuous roadmap control
 
@@ -370,7 +374,8 @@ These may be considered through evidence-backed Issues and, where consequential,
 
 - [x] Delivery phases cover alignment through controlled release and continuous improvement.
 - [x] Each phase defines objective, scope, deliverables, dependencies and measurable exit criteria.
-- [x] Existing MVP Issues #5–#10 are mapped to the relevant implementation phases.\n- [ ] A mandatory pre-implementation user-validation gate is defined with an observable task, thin prototype, representative-user sessions and a Go/Iterate/Stop decision.
+- [x] Existing MVP Issues #5–#10 are mapped to the relevant implementation phases.
+- [ ] A mandatory pre-implementation user-validation gate is defined with an observable task, thin prototype, representative-user sessions and a Go/Iterate/Stop decision.
 - [x] Pilot, security, operations and rollout are included.
 - [x] Proposed decisions and future capabilities are not presented as implemented facts.
 - [x] The roadmap is explicitly a planning baseline, not a dated commitment.
