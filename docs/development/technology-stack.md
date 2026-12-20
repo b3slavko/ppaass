@@ -16,6 +16,17 @@
 | CI | GitHub Actions |
 | Python dependency management | uv |
 
+## Alternatives and trade-offs
+
+| Alternative | Advantages | Why not selected for this prototype |
+|---|---|---|
+| Python + React (selected) | FastAPI exposes OpenAPI directly; Python ecosystem suits document processing and LLM integration; React/TypeScript supports a focused analyst workspace; separate backend/frontend testing | Two language toolchains and generated API types add some setup, controlled by lockfiles and CI drift checks |
+| TypeScript full stack (e.g. Node API + React) | One primary language across client/server; straightforward shared types | Less aligned with the Python-first document/AI processing ecosystem and would require additional choices for data/ML tooling |
+| Django + React | Mature batteries-included backend, ORM and admin | More framework surface than needed for a small modular-monolith prototype; FastAPI provides a smaller API-first foundation |
+| Python server-rendered UI | One language and simpler deployment shape | Less suitable for the interaction-heavy analyst/agent workspace and future artifact panels |
+
+The selected option prioritizes a thin API boundary, explicit module ownership, testability and future AI/document work. The trade-off is two independently managed dependency graphs; committed `uv.lock` and `package-lock.json` plus CI drift checks make them reproducible.
+
 ## Architectural rules
 
 - Implement a modular monolith. Logical modules own their contracts and may not depend on another module's internals.
