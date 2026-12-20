@@ -1,9 +1,11 @@
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from typing import Protocol
 
 from app.agent.context import TaskContext
 from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
 from app.quality.service import QualityAnalysisService
+from app.ai.gateway import AIResult, AIGateway, TaskModel
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,24 @@ class FakeAgentTaskAdapter:
         )
 
 
+class FakeQualityGatewayAdapter:
+    """Fixed offline fixture; never performs provider network I/O."""
+
+    def complete(self, task, system, user):
+        return AIResult(
+            json.dumps({"findings": [{
+                "description": "Verify the process approval responsibility.",
+                "category": "RESPONSIBILITY",
+                "severity": "BLOCKER",
+                "rationale": "Synthetic candidate for analyst review.",
+                "confidence": 0.5,
+                "evidence_refs": [],
+            }]}),
+            task.provider, task.model, "quality-review-v1",
+            "quality-findings-v1", None, 0, {},
+        )
+
+
 class QualityEngineAssessmentAdapter:
     """Connect deterministic quality review without external dispatch of unclassified text."""
 
@@ -44,8 +64,13 @@ class QualityEngineAssessmentAdapter:
         context_text = "\n".join(
             item.get("text", "") for item in confirmed if isinstance(item, dict)
         )
-        assessment = QualityAnalysisService().assess(
-            {}, context_text or "No structured process facts.", set()
+        assessment = QualityAnalysisService(
+            AIGateway(adapter=FakeQualityGatewayAdapter()),
+            TaskModel("QUALITY_REVIEW", "fake", "fixture-v1", "", None),
+        ).assess(
+            {}, context_text or "No structured process facts.",
+            {(ref["source_id"], ref["source_version"])
+             for ref in workflow_snapshot.get("evidence_refs", [])},
         )
         outcomes = tuple(
             MandatoryRuleOutcome(item.rule_id, item.status)
@@ -55,7 +80,9 @@ class QualityEngineAssessmentAdapter:
             CandidateFinding(item.finding_id, item.severity == "BLOCKER")
             for item in assessment.findings
         )
-        return QualityGateFacts(outcomes, candidate_findings=candidates)
+        return QualityGateFacts(
+            outcomes, candidate_findings=candidates, assessment=asdict(assessment)
+        )
 
 
 class FailClosedQualityAssessmentAdapter(QualityEngineAssessmentAdapter):
