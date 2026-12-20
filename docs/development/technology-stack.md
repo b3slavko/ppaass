@@ -19,6 +19,7 @@
 ## Architectural rules
 
 - Implement a modular monolith. Logical modules own their contracts and may not depend on another module's internals.
+- Python module boundaries are enforced by `backend/tests/test_architecture_boundaries.py`; `app.api` and `app.auth` must not import one another. Cross-module wiring belongs in the composition root (`app.main`). Extend the boundary matrix as new modules are introduced.
 - HTTP routes are transport adapters; use cases and domain rules belong in application/domain modules.
 - PostgreSQL is the source of truth (ADR-0004). The initial foundation declares the persistence toolchain; schema and repositories are introduced with relevant work packages.
 - Browser code never receives provider credentials.
