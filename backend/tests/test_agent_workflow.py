@@ -110,6 +110,32 @@ def test_operation_idempotency_and_payload_conflict(session, context):
         )
 
 
+def test_optimistic_version_guard_rejects_a_second_concurrent_writer(tmp_path, context):
+    database = tmp_path / "workflow.db"
+    engine = create_engine(f"sqlite:///{database}")
+    DocumentBase.metadata.create_all(engine)
+    with Session(engine) as first_session, Session(engine) as second_session:
+        first_service = AgentWorkflowService(first_session)
+        second_service = AgentWorkflowService(second_session)
+        record = first_service.start(context, "analysis-concurrent")
+        first_snapshot = second_service.get(record.id, context)
+        checkpoint_id = pending_checkpoint(record)["id"]
+        first_service.respond(
+            record.id, context, 1, "writer-1", checkpoint_id, "First writer", "ACCEPT"
+        )
+        assert first_snapshot.state_version == 1
+        with pytest.raises(WorkflowConflict):
+            second_service.respond(
+                first_snapshot.id,
+                context,
+                1,
+                "writer-2",
+                checkpoint_id,
+                "Stale second writer",
+                "ACCEPT",
+            )
+
+
 def test_project_and_analyst_scope_are_enforced(session, context):
     service = AgentWorkflowService(session)
     record = service.start(context, "analysis-4")
