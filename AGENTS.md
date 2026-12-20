@@ -107,6 +107,17 @@ The overall roadmap is the source of truth for direction; the active-phase plan 
 - A phase plan is the single source of truth for that phase's scope, assumptions, deliverables, workstreams, dependencies, Issue/PR mapping, validation, risks, decisions, approval records and exit criteria.
 - Keep the existing plan filename when a phase changes status. Do not create a second file such as `active-phase`, `current-phase`, `final` or `v2` for the same phase.
 
+### Phase numbering and insertion rules
+
+- Use whole numbers for the principal roadmap phases: `0`, `1`, `2`, and so on. The identifier is a stable phase ID, not a version number.
+- Use one decimal segment for an intermediate phase inserted between principal phases: `N.M`, where `N` is the preceding principal phase and `M` is a positive integer. For example, `0.5` identifies an intermediate phase after Phase 0 and before Phase 1.
+- The decimal segment is an ordinal label, **not a mathematical fraction**. Do not infer duration, scope or sequencing by comparing decimal values; the roadmap and plan register explicitly define execution order and dependencies.
+- When more than one intermediate phase is needed in the same interval, allocate distinct unused identifiers in the intended order (for example, `0.1`, `0.2`, `0.3` between Phases 0 and 1). If an identifier such as `0.5` already exists, preserve it and allocate other unused identifiers around it; never renumber existing phases to make the sequence look contiguous.
+- If a genuinely nested subphase is required within an existing intermediate phase, use another numeric segment (for example, `0.5.1`, `0.5.2`). Use this only for work that is subordinate to Phase 0.5, not as a substitute for a peer phase between 0.5 and 1.
+- A newly inserted phase must have its own canonical file, plan-register row, explicit predecessor/successor relationships, scope, deliverables and exit criteria. Update `docs/ROADMAP.md` and all affected links in the same change.
+- Phase IDs are permanent once referenced by Issues, PRs or documents. Never renumber or recycle an ID after work starts; if sequencing changes, update dependencies and ordering metadata instead.
+- The agent must propose the identifier and explain its placement before creating the plan when the intended position is ambiguous. Obtain project-owner approval for the new phase and its material scope before execution.
+
 ### Lifecycle and status
 
 - Use explicit statuses: **Draft**, **Proposed**, **Approved**, **In progress**, **Blocked**, **Complete**, or **Cancelled**. Record approver/date for owner-approved plans; never infer approval from a PR being opened or merged.
