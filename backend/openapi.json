@@ -252,7 +252,10 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Start Analysis"
+        "summary": "Start Analysis",
+        "tags": [
+          "agent-workflow"
+        ]
       }
     },
     "/api/v1/projects/{project_id}/analyses/{workflow_id}": {
@@ -261,19 +264,19 @@
         "parameters": [
           {
             "in": "path",
-            "name": "project_id",
+            "name": "workflow_id",
             "required": true,
             "schema": {
-              "title": "Project Id",
+              "title": "Workflow Id",
               "type": "string"
             }
           },
           {
             "in": "path",
-            "name": "workflow_id",
+            "name": "project_id",
             "required": true,
             "schema": {
-              "title": "Workflow Id",
+              "title": "Project Id",
               "type": "string"
             }
           },
@@ -346,7 +349,10 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get Analysis"
+        "summary": "Get Analysis",
+        "tags": [
+          "agent-workflow"
+        ]
       }
     },
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/complete": {
@@ -355,19 +361,19 @@
         "parameters": [
           {
             "in": "path",
-            "name": "project_id",
+            "name": "workflow_id",
             "required": true,
             "schema": {
-              "title": "Project Id",
+              "title": "Workflow Id",
               "type": "string"
             }
           },
           {
             "in": "path",
-            "name": "workflow_id",
+            "name": "project_id",
             "required": true,
             "schema": {
-              "title": "Workflow Id",
+              "title": "Project Id",
               "type": "string"
             }
           },
@@ -450,7 +456,10 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Complete"
+        "summary": "Complete",
+        "tags": [
+          "agent-workflow"
+        ]
       }
     },
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/responses": {
@@ -459,19 +468,19 @@
         "parameters": [
           {
             "in": "path",
-            "name": "project_id",
+            "name": "workflow_id",
             "required": true,
             "schema": {
-              "title": "Project Id",
+              "title": "Workflow Id",
               "type": "string"
             }
           },
           {
             "in": "path",
-            "name": "workflow_id",
+            "name": "project_id",
             "required": true,
             "schema": {
-              "title": "Workflow Id",
+              "title": "Project Id",
               "type": "string"
             }
           },
@@ -554,7 +563,10 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Respond"
+        "summary": "Respond",
+        "tags": [
+          "agent-workflow"
+        ]
       }
     },
     "/api/v1/projects/{project_id}/context": {
