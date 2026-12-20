@@ -55,8 +55,16 @@
             "title": "Decision",
             "type": "string"
           },
+          "evidence_pages": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePageRequest"
+            },
+            "maxItems": 19,
+            "title": "Evidence Pages",
+            "type": "array"
+          },
           "expected_version": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -87,7 +95,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -103,6 +111,35 @@
           "operation_id"
         ],
         "title": "CompleteAnalysisRequest",
+        "type": "object"
+      },
+      "EvidencePageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Document Id",
+            "type": "string"
+          },
+          "page_number": {
+            "minimum": 1,
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "version_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "version_id",
+          "page_number"
+        ],
+        "title": "EvidencePageRequest",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -138,7 +175,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Expected Version",
             "type": "integer"
           },
