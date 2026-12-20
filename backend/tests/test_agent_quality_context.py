@@ -83,3 +83,31 @@ def test_context_builder_requires_project_scope_and_exact_source_version():
                 {"project_id": "p1", "source_id": "doc-1", "content": "x"}
             ],
         )
+
+
+def test_pdf_context_preserves_page_and_checksum():
+    actor = RequestContext("a1", "p1", "c1")
+    segment = {
+        "project_id": "p1",
+        "source_id": "doc-1",
+        "source_version": "v2",
+        "content": "Synthetic source text",
+        "page_number": 2,
+        "checksum_sha256": "a" * 64,
+    }
+    result = ContextBuilder().build(actor, "PROCESS_DISCOVERY", [segment])
+    assert result.segments[0].page_number == 2
+    assert result.segments[0].checksum_sha256 == "a" * 64
+    assert result.segments[0].trust == "UNTRUSTED_EVIDENCE"
+
+    for invalid in (
+        {"page_number": 0},
+        {"page_number": True},
+        {"checksum_sha256": "invalid"},
+        {"checksum_sha256": None},
+        {"page_number": None},
+    ):
+        with pytest.raises(WorkflowPolicyError):
+            ContextBuilder().build(
+                actor, "PROCESS_DISCOVERY", [segment | invalid]
+            )
