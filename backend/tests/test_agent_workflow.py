@@ -4,10 +4,18 @@ from sqlalchemy.orm import Session
 
 from app.agent.errors import WorkflowConflict, WorkflowNotFound, WorkflowPolicyError
 from app.agent.models import WorkflowRecord
+from app.agent.ports import FakeAgentTaskAdapter
+from app.agent.quality import MandatoryRuleOutcome, QualityGateFacts
 from app.agent.service import AgentWorkflowService
 from app.agent.tools import ToolDescriptor, ToolPolicyGuard, ToolRegistry
 from app.auth.context import RequestContext
 from app.documents.models import DocumentBase
+
+
+class PassingQualityAssessmentAdapter:
+    def assess(self, workflow_snapshot: dict) -> QualityGateFacts:
+        del workflow_snapshot
+        return QualityGateFacts((MandatoryRuleOutcome("RULE-1", "PASS"),))
 
 
 @pytest.fixture
@@ -31,6 +39,18 @@ def pending_checkpoint(record):
     )
 
 
+def reach_quality_review(service, context, analysis_id):
+    record = service.start(context, analysis_id)
+    first = pending_checkpoint(record)
+    record = service.respond(
+        record.id, context, 1, "op-1", first["id"], "Process scope", "ACCEPT"
+    )
+    second = pending_checkpoint(record)
+    return service.respond(
+        record.id, context, 2, "op-2", second["id"], "Scope is correct", "ACCEPT"
+    )
+
+
 def test_bounded_workflow_requires_analyst_review_before_confirmation(
     session, context
 ):
@@ -45,6 +65,7 @@ def test_bounded_workflow_requires_analyst_review_before_confirmation(
     assert record.snapshot["candidate_suggestions"]
     assert record.snapshot["ai_provenance"]["trusted"] is False
     assert record.snapshot["confirmed_facts"] == []
+    assert record.snapshot["next_action"]["requires_analyst"] is True
 
     second = pending_checkpoint(record)
     record = service.respond(
@@ -71,9 +92,13 @@ def test_operation_idempotency_and_payload_conflict(session, context):
     service = AgentWorkflowService(session)
     record = service.start(context, "analysis-3")
     checkpoint = pending_checkpoint(record)
-    service.respond(
+    accepted = service.respond(
         record.id, context, 1, "op-1", checkpoint["id"], "Scope", "ACCEPT"
     )
+    replayed = service.respond(
+        record.id, context, 1, "op-1", checkpoint["id"], "Scope", "ACCEPT"
+    )
+    assert replayed.state_version == accepted.state_version
     with pytest.raises(WorkflowConflict):
         service.respond(
             record.id,
@@ -120,6 +145,30 @@ def test_tool_registry_is_allowlisted_and_checkpoint_guarded(context):
     assert registry.execute(
         "record-observation", {"text": "x"}, context, "project-1", True
     ) == {"recorded": "x"}
+
+
+def test_quality_gate_fails_closed_until_quality_engine_is_connected(session, context):
+    service = AgentWorkflowService(session)
+    record = reach_quality_review(service, context, "analysis-5")
+    with pytest.raises(WorkflowPolicyError, match="INSUFFICIENT_EVIDENCE"):
+        service.complete(record.id, context, record.state_version, "complete-1")
+    assert service.get(record.id, context).status == "READY_FOR_QUALITY_REVIEW"
+
+
+def test_quality_gate_allows_completion_only_after_formal_pass(session, context):
+    service = AgentWorkflowService(
+        session, FakeAgentTaskAdapter(), PassingQualityAssessmentAdapter()
+    )
+    record = reach_quality_review(service, context, "analysis-6")
+    completed = service.complete(
+        record.id, context, record.state_version, "complete-1"
+    )
+    assert completed.status == "COMPLETED"
+    assert completed.snapshot["quality_gate"]["allowed"] is True
+    replayed = service.complete(
+        record.id, context, record.state_version - 1, "complete-1"
+    )
+    assert replayed.state_version == completed.state_version
 
 
 def test_excluded_runtime_capabilities_are_not_persisted():
