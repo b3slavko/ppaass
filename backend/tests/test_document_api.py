@@ -1,4 +1,5 @@
 import json
+import os
 from dataclasses import replace
 from io import BytesIO
 
@@ -59,12 +60,24 @@ def document_api(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "pdf_corpus_dir", str(corpus))
     monkeypatch.setattr(settings, "document_storage_dir", str(tmp_path / "storage"))
 
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    DocumentBase.metadata.create_all(engine)
+    postgres_url = os.getenv("PPAASS_TEST_POSTGRES_URL")
+    if postgres_url:
+        engine = create_engine(postgres_url, poolclass=StaticPool)
+        # The CI database is disposable and already migrated by Alembic.
+        assert engine.dialect.name == "postgresql"
+        assert engine.url.database == "ppaass_test"
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "TRUNCATE agent_workflow_operations, agent_workflows, "
+                "document_versions, documents"
+            )
+    else:
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        DocumentBase.metadata.create_all(engine)
 
     def override_session():
         with Session(engine) as session:
