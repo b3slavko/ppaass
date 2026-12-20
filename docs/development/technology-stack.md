@@ -19,7 +19,7 @@
 ## Architectural rules
 
 - Implement a modular monolith. Logical modules own their contracts and may not depend on another module's internals.
-- Python module boundaries are enforced by `backend/tests/test_architecture_boundaries.py`; `app.api` and `app.auth` must not import one another. Cross-module wiring belongs in the composition root (`app.main`). Extend the boundary matrix as new modules are introduced.
+- Python module boundaries are enforced by `backend/tests/test_architecture_boundaries.py`; `app.api` and `app.auth` must not import one another. Shared primitives live in `app.common`; cross-module wiring belongs in the composition root (`app.main`). Extend the boundary matrix as new modules are introduced.
 - HTTP routes are transport adapters; use cases and domain rules belong in application/domain modules.
 - PostgreSQL is the source of truth (ADR-0004). The initial foundation declares the persistence toolchain; schema and repositories are introduced with relevant work packages.
 - Browser code never receives provider credentials.
@@ -27,6 +27,13 @@
 - Prototype interactive use may make live OpenAI requests only with synthetic/test data. Automated tests use mocks/fakes and must never call an external model. A mock/offline mode remains available.
 - Provider credentials are injected through local environment configuration and must never be committed.
 - The initial API/AUTH adapter is local-test-only. Header-based analyst/project context is a test harness, not authentication or production identity. Access fails closed against configured local analyst/project identifiers.
+
+## OpenAPI and typed frontend client
+
+- FastAPI is the source of truth for the API schema. `scripts/export_openapi.py` deterministically exports it to `backend/openapi.json`.
+- `openapi-typescript` generates `frontend/src/api/schema.d.ts`; `frontend/src/api/client.ts` uses those generated types for API responses.
+- CI re-exports OpenAPI and regenerates TypeScript declarations, failing when committed artifacts are stale.
+- Regenerate locally with `PYTHONPATH=backend uv run python scripts/export_openapi.py`, then `cd frontend && npm ci && npm run generate:api`.
 
 ## Local development
 
