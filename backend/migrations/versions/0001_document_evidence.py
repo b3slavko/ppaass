@@ -1,6 +1,6 @@
 """Create document identity and immutable version metadata."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0001_document_evidence"
 down_revision = None
