@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from sqlalchemy import create_engine
-from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 client = TestClient(app)
 HEADERS = {"X-Analyst-ID": "analyst-local", "X-Project-ID": "project-local"}
