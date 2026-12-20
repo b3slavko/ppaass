@@ -250,18 +250,19 @@ class AgentWorkflowService:
         operation_id: str,
     ) -> WorkflowRecord:
         record = self.get(workflow_id, context)
+        payload = {"command": "complete", "expected_version": expected_version}
+        if self.repository.replay(record.id, operation_id, payload):
+            return record
         if record.state_version != expected_version:
             raise WorkflowConflict()
         if record.status != "READY_FOR_QUALITY_REVIEW":
-            raise WorkflowPolicyError("Analyst-confirmed scope is required before quality review.")
+            raise WorkflowPolicyError(
+                "Analyst-confirmed scope is required before quality review."
+            )
         facts = self.quality_assessor.assess(record.snapshot)
         gate = self.quality_gate.project(facts)
         if not gate.allowed:
             raise WorkflowPolicyError(gate.reason)
-
-        payload = {"command": "complete", "expected_version": expected_version}
-        if self.repository.replay(record.id, operation_id, payload):
-            return record
         snapshot = deepcopy(record.snapshot)
         snapshot["quality_gate"] = {
             "allowed": gate.allowed,
