@@ -135,6 +135,8 @@ class OpenAICompatibleAdapter:
         try:
             envelope = json.loads(raw)
             message = envelope["choices"][0]["message"]
+            if not isinstance(message, dict):
+                raise ValueError("invalid message")
             content = message.get("content")
             if message.get("refusal"):
                 raise AIError("AI_REFUSAL", "AI provider refused the request.")
@@ -155,6 +157,9 @@ class OpenAICompatibleAdapter:
             "completion_tokens": usage_raw.get("completion_tokens"),
             "total_tokens": usage_raw.get("total_tokens"),
         }
+        if any(value is not None and (type(value) is not int or value < 0)
+               for value in usage.values()):
+            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid token usage.")
         duration = int((time.monotonic() - started) * 1000)
         logger.info(
             "ai_invocation provider=%s model=%s duration_ms=%s outcome=success",
