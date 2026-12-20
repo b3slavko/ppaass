@@ -4,6 +4,7 @@ from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
 from app.api.errors import ApplicationError, application_error_handler
+from app.api.schemas import ProjectContextResponse
 from app.auth.context import LocalProjectMembershipResolver, ResourceScopeGuard
 from app.config import settings
 
@@ -27,7 +28,9 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/v1/projects/{project_id}/context")
+@app.get(
+    "/api/v1/projects/{project_id}/context", response_model=ProjectContextResponse
+)
 async def get_project_context(
     project_id: str,
     x_analyst_id: str | None = Header(default=None),
