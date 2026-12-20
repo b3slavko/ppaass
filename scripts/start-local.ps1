@@ -1,0 +1,34 @@
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path -Parent $PSScriptRoot)
+function Check-Exit { if ($LASTEXITCODE -ne 0) { throw "Command failed: $LASTEXITCODE" } }
+$env:PYTHONPATH = 'backend'
+$env:PPAASS_AI_MODE = 'mock'
+$env:PPAASS_DATABASE_URL = 'postgresql+psycopg://ppaass:ppaass@localhost:5432/ppaass'
+$env:PPAASS_PDF_CORPUS_DIR = Join-Path (Get-Location) 'data/local-dry-run-corpus'
+$env:PPAASS_DOCUMENT_STORAGE_DIR = Join-Path (Get-Location) 'data/local-dry-run-documents'
+$env:VITE_ANALYST_ID = 'analyst-local'
+$env:VITE_PROJECT_ID = 'project-local'
+docker compose up -d --wait postgres
+Check-Exit
+uv sync --locked --extra dev --no-install-project
+Check-Exit
+uv run --locked python scripts/prepare_dry_run.py
+Check-Exit
+uv run --locked alembic upgrade head
+Check-Exit
+Push-Location frontend
+try { npm ci; Check-Exit } finally { Pop-Location }
+$root = (Get-Location).Path
+$backend = Start-Process -FilePath 'uv' -ArgumentList 'run','--locked','uvicorn','app.main:app','--host','127.0.0.1','--port','8000' -WorkingDirectory $root -PassThru -NoNewWindow
+try {
+    $ready = $false
+    for ($i=0; $i -lt 30; $i++) {
+        if ($backend.HasExited) { throw 'Backend exited' }
+        try { $null = Invoke-RestMethod 'http://127.0.0.1:8000/health' -TimeoutSec 2; $ready = $true; break } catch { Start-Sleep -Seconds 1 }
+    }
+    if (-not $ready) { throw 'Backend health check timed out' }
+    Push-Location frontend
+    try { npm run dev -- --host 127.0.0.1 --port 5173 --strictPort; Check-Exit } finally { Pop-Location }
+} finally {
+    if (-not $backend.HasExited) { taskkill /PID $backend.Id /T /F | Out-Null }
+}
