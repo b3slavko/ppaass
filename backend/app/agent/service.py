@@ -454,8 +454,10 @@ class AgentWorkflowService:
         snapshot.pop("quality_gate", None)
         snapshot.pop("quality_assessment", None)
         self.repository.session.rollback()
-            record = self.get(workflow_id, context)
-            self._record_quality(snapshot, expected_version)
+        self._record_quality(snapshot, expected_version)
+        record = self.get(workflow_id, context)
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
         record.snapshot = snapshot
         if record.status == "READY_FOR_QUALITY_REVIEW":
             record.status = "READY_FOR_QUALITY_REVIEW"
