@@ -1,4 +1,5 @@
 """Create document identity and immutable version metadata."""
+
 import sqlalchemy as sa
 from alembic import op
 
