@@ -4,7 +4,11 @@ from io import BytesIO
 
 import pytest
 from app.agent.api import get_session as agent_session
+from app.agent.errors import WorkflowPolicyError
 from app.agent.ports import FakeQualityGatewayAdapter
+from app.agent.tools import ToolDescriptor, ToolRegistry
+from app.auth.context import RequestContext
+from app.quality.rules import DeterministicRuleEvaluator
 from app.ai.gateway import AIError
 from app.documents.api import get_session
 from app.documents.models import DocumentBase
@@ -273,3 +277,80 @@ def test_invalid_model_output_does_not_commit_checkpoint(document_api, monkeypat
     assert client.get(url, headers=HEADERS).json() == review
     monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", original)
     assert submit_checkpoint(url, review, "confirm", "Confirmed scope").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("facts", "reason", "allowed"),
+    [
+        ({"trigger": "request", "outcome": "closed", "roles": ["agent"],
+          "scope": "support"}, "NO_FORMAL_BLOCKERS", True),
+        ({"trigger": False}, "MANDATORY_RULE_FAILED", False),
+        ({}, "INSUFFICIENT_EVIDENCE", False),
+    ],
+)
+def test_formal_gate_matrix(document_api, monkeypatch, facts, reason, allowed):
+    # Supply validated structured facts at the evaluator boundary only.
+    # The prototype prose workflow intentionally supplies no structured facts.
+    original = DeterministicRuleEvaluator.evaluate
+
+    def evaluate(self, ignored, rules):
+        return original(self, facts, rules)
+
+    monkeypatch.setattr(DeterministicRuleEvaluator, "evaluate", evaluate)
+    url, initial = start_workflow()
+    review = submit_checkpoint(url, initial, "scope", "Scope").json()
+    response = submit_checkpoint(url, review, "confirm", "Confirmed")
+    assert response.status_code == 200
+    ready = response.json()
+    gate = ready["snapshot"]["quality_gate"]
+    assert gate["reason"] == reason
+    assert gate["allowed"] is allowed
+    finding = ready["snapshot"]["quality_assessment"]["findings"][0]
+    if allowed:
+        response = client.post(
+            url + "/findings/" + finding["finding_id"] + "/CONFIRM",
+            headers=HEADERS,
+            json={"expected_version": ready["state_version"], "operation_id": "block"},
+        )
+        assert response.status_code == 200
+        blocked = response.json()
+        assert blocked["snapshot"]["quality_gate"]["reason"] == "ANALYST_CONFIRMED_BLOCKER"
+        assert client.post(
+            url + "/complete", headers=HEADERS,
+            json={"expected_version": blocked["state_version"], "operation_id": "deny"},
+        ).status_code == 422
+        response = client.post(
+            url + "/findings/" + finding["finding_id"] + "/DISMISS",
+            headers=HEADERS,
+            json={"expected_version": blocked["state_version"], "operation_id": "dismiss"},
+        )
+        assert response.status_code == 200
+        ready = response.json()
+    response = client.post(
+        url + "/complete", headers=HEADERS,
+        json={"expected_version": ready["state_version"], "operation_id": "finish"},
+    )
+    assert response.status_code == (200 if allowed else 422)
+    persisted = client.get(url, headers=HEADERS).json()
+    if allowed:
+        assert persisted["status"] == "COMPLETED"
+        assert persisted == response.json()
+    else:
+        assert persisted == ready
+
+
+def test_tool_denial_never_invokes_handler():
+    registry = ToolRegistry()
+    calls = []
+    registry.register(ToolDescriptor("write", "v1", True, True), calls.append)
+    context = RequestContext("analyst-local", "project-local", "integration")
+    for tool, project, approved in [
+        ("unknown", "project-local", True),
+        ("write", "other-project", True),
+        ("write", "project-local", False),
+    ]:
+        with pytest.raises(WorkflowPolicyError):
+            registry.execute(tool, {"value": "synthetic"}, context, project, approved)
+    assert calls == []
+    registry.execute("write", {"value": "synthetic"}, context, "project-local", True)
+    assert calls == [{"value": "synthetic"}]
