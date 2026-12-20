@@ -40,7 +40,9 @@ class LocalFileStorageProvider:
         if target.exists():
             existing = target.read_bytes()
             if hashlib.sha256(existing).hexdigest() != expected_sha256:
-                raise IntegrityFailure("Immutable storage object already exists with different bytes")
+                raise IntegrityFailure(
+                    "Immutable storage object already exists with different bytes"
+                )
             return
         temporary_name = None
         try:
