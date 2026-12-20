@@ -93,3 +93,39 @@ The agent MUST:
 - Mark the active plan complete and move it to `docs/phase-plans/` through a PR. Prepare the next `docs/ACTIVE_PHASE.md` and obtain approval before starting the next phase.
 
 The overall roadmap is the source of truth for direction; the active-phase plan is the source of truth for current execution detail; GitHub Issues are the source of truth for actionable work; PRs are the review and change-control mechanism. Avoid duplicating full task descriptions across these artifacts. Unless explicitly approved by the project owner, plan and execute only one active phase at a time.
+
+
+## 9. Phase plan file-management standard (proposed — pending project-owner approval)
+
+**Status:** Proposal only. Until explicitly approved, existing repository rules remain authoritative where they conflict with this section. Once approved, maintain this section as the agent's mandatory operating guidance.
+
+### Canonical files and naming
+
+- `docs/ROADMAP.md` is the canonical multi-phase direction, dependencies and phase-gate overview. It is not an execution checklist.
+- Each phase has one durable plan file under `docs/phase-plans/`, named `phase-<number>-plan.md` (for example, `phase-0-plan.md`, `phase-0.5-plan.md`, `phase-1-plan.md`). Do not use a mutable `ACTIVE_PHASE.md` as a second copy of the plan.
+- `docs/phase-plans/README.md` is the plan register and navigation index. It records each phase's status, canonical plan link, tracking Issue, approval state and successor/dependency. It contains summaries, not duplicated plans.
+- A phase plan is the single source of truth for that phase's scope, assumptions, deliverables, workstreams, dependencies, Issue/PR mapping, validation, risks, decisions, approval records and exit criteria.
+- Keep the existing plan filename when a phase changes status. Do not create a second file such as `active-phase`, `current-phase`, `final` or `v2` for the same phase.
+
+### Lifecycle and status
+
+- Use explicit statuses: **Draft**, **Proposed**, **Approved**, **In progress**, **Blocked**, **Complete**, or **Cancelled**. Record approver/date for owner-approved plans; never infer approval from a PR being opened or merged.
+- Create/update the phase plan before substantial phase work. Approval of the roadmap does not approve a detailed phase plan.
+- Keep exactly one phase designated as the current execution focus. A later phase may have a proposed plan, but must not be represented as active or executable before its predecessor's exit gates are met.
+- At phase close, preserve the plan in place, record actual outcomes against every exit criterion, link merged PRs/issues and validation evidence, list deviations and residual risks, and update the plan register and roadmap where needed.
+- Do not overwrite planned intent with history: retain the original scope and add a dated completion/disposition section.
+
+### Change control and traceability
+
+- Routine plan corrections and maintenance may be committed directly to the current task branch; when no task branch exists and the change is plan-only, the existing planning exception permits a direct commit to `main`. Material changes to scope, success criteria, phase gates, architecture, security, data handling or cost require explicit human approval and the normal Issue/PR path unless an existing documented exception applies.
+- Every substantial deliverable must map to an Issue; PRs implement/review bounded changes and link to their Issue. Plans summarize this mapping rather than duplicating full Issue descriptions.
+- Update all affected relative links, plan register entries, `docs/README.md`, `docs/ROADMAP.md` and relevant agent guidance in the same change set. Remove stale references to retired filenames.
+- Never close an Issue or merge a PR merely because a plan says work is complete. Verify repository state and obtain the required owner authorization.
+
+### Minimum plan structure
+
+Each phase plan should contain: metadata/status/approvals; objective and outcomes; current-state evidence; scope and explicit exclusions; assumptions/constraints; deliverables; workstreams and dependencies; Issue/PR mapping; validation strategy and evidence; risks/open decisions/owners; measurable exit criteria; and a dated outcome/closure record when complete.
+
+### Agent checklist
+
+Before editing: inspect the roadmap, plan register, target phase plan, related ADR/domain/security documents and linked Issues/PRs. After editing: validate links and status consistency, check for stale filenames and contradictory scope, update indexes, and report checks actually performed. Never claim tests or approvals that have not occurred.
