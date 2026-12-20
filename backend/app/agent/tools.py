@@ -25,7 +25,9 @@ class ToolPolicyGuard:
             raise WorkflowPolicyError(
                 "Tool resource is outside the trusted project scope."
             )
-        if descriptor.analyst_checkpoint_required and not checkpoint_approved:
+        if (
+            descriptor.side_effect or descriptor.analyst_checkpoint_required
+        ) and not checkpoint_approved:
             raise WorkflowPolicyError(
                 "An analyst checkpoint is required before this tool can run."
             )
