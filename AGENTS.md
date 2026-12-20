@@ -90,7 +90,7 @@ The agent MUST:
 
 - Verify each exit criterion against merged PRs, tests, pilot results or explicit decision records. Code being written or a PR being open is not completion evidence.
 - Record outcomes, deviations, unresolved risks and lessons in the phase plan; update the overall roadmap if approved changes affect the end-to-end plan.
-- Mark the active plan complete and move it to `docs/phase-plans/` through a PR. Prepare the next the canonical phase plan under `docs/phase-plans/` and obtain approval before starting the next phase.
+- Mark the phase plan complete in place, record evidence against every exit criterion, and update the phase-plan register. Prepare the next phase plan under `docs/phase-plans/` and obtain approval before starting the next phase.
 
 The overall roadmap is the source of truth for direction; the active-phase plan is the source of truth for current execution detail; GitHub Issues are the source of truth for actionable work; PRs are the review and change-control mechanism. Avoid duplicating full task descriptions across these artifacts. Unless explicitly approved by the project owner, plan and execute only one active phase at a time.
 
