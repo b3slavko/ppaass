@@ -64,3 +64,10 @@ export function completeAnalysis(context: LocalAnalystContext, workflowId: strin
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/complete`,
     context, { method: "POST", body: JSON.stringify(body) });
 }
+
+export function updateProcessFact(context: LocalAnalystContext, workflowId: string, factId: string,
+  body: { expected_version: number; operation_id: string; text: string }) {
+  return request<WorkflowRecord>(
+    `${base(context.projectId)}/${encodeURIComponent(workflowId)}/process-facts/${encodeURIComponent(factId)}`,
+    context, { method: "PATCH", body: JSON.stringify(body) });
+}

@@ -1,7 +1,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { ApiError, completeAnalysis, getAnalysis, respondToCheckpoint, startAnalysis, type WorkflowRecord } from "./api/client";
+import { ApiError, completeAnalysis, getAnalysis, respondToCheckpoint, startAnalysis, updateProcessFact, type WorkflowRecord } from "./api/client";
 import { classifyApiError, currentCheckpoint, evidenceReferences, processFacts, VIEWS } from "./workspace-model.mjs";
 import "./style.css";
 
@@ -16,6 +16,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{kind: string; text: string} | null>(null);
   const [pendingOperation, setPendingOperation] = useState<string | null>(null);
+  const [editingFact, setEditingFact] = useState<string | null>(null);
+  const [factDraft, setFactDraft] = useState("");
   const checkpoint = useMemo(() => currentCheckpoint(workflow), [workflow]);
   const facts = processFacts(workflow);
   const evidence = evidenceReferences(workflow);
@@ -56,6 +58,15 @@ function App() {
       response: draft.trim(), decision,
     }), "The checkpoint response may have been saved. Refresh the analysis before retrying; do not submit a new operation.");
   };
+  const saveFact = (factId: string) => {
+    if (!workflow || !factDraft.trim()) return;
+    const operationId = pendingOperation ?? crypto.randomUUID();
+    setPendingOperation(operationId);
+    void run(() => updateProcessFact(context, workflow.workflow_id, factId, {
+      expected_version: workflow.state_version, operation_id: operationId, text: factDraft.trim(),
+    }), "The edit may have been saved. Refresh the analysis before retrying.");
+    setEditingFact(null); setFactDraft("");
+  };
   const complete = () => {
     if (!workflow) return;
     const operationId = pendingOperation ?? crypto.randomUUID();
@@ -94,7 +105,7 @@ function App() {
             </form> : <div className="completed-note">No pending analyst checkpoint. {workflow.status === "READY_FOR_QUALITY_REVIEW" ? <button className="primary" onClick={complete} disabled={busy}>Run quality gate</button> : workflow.status === "COMPLETED" ? "Quality gate passed." : "Refresh to check for updates."}</div>}
           </div><aside className="right-rail"><div className="panel mini-panel"><h3>Next best action</h3><strong>{workflow.snapshot.next_action?.action?.replaceAll("_"," ") ?? "—"}</strong><p>{workflow.snapshot.next_action?.rationale ?? "No next action."}</p></div><div className="panel mini-panel"><h3>Analysis progress</h3><div className="progress"><span style={{width: workflow.status === "COMPLETED" ? "100%" : workflow.status === "READY_FOR_QUALITY_REVIEW" ? "75%" : workflow.status === "AWAITING_SUGGESTION_REVIEW" ? "50%" : "20%"}}/></div><small>State version {workflow.state_version}</small></div></aside></div> :
           view === "process" ? <div className="panel"><div className="panel-title"><div><h2>Process facts</h2><span>Only analyst-confirmed information appears here</span></div><span className="version">v{workflow.state_version}</span></div>
-            {facts.length ? <div className="fact-list">{facts.map((f,i)=><article className="fact" key={i}><span className="fact-index">{String(i+1).padStart(2,"0")}</span><div><p>{f.text}</p><small>Confirmed by {f.confirmed_by ?? "analyst"} · checkpoint {f.checkpoint_id}</small></div><span className="confirmed">CONFIRMED</span></article>)}</div> : <div className="empty"><span>▤</span><strong>No confirmed process facts yet</strong><p>Continue the conversation and explicitly confirm the process scope. Unknown details remain unknown until clarified.</p></div>}
+            {facts.length ? <div className="fact-list">{facts.map((f,i)=><article className="fact" key={i}><span className="fact-index">{String(i+1).padStart(2,"0")}</span><div className="fact-body">{editingFact === f.fact_id ? <><textarea aria-label="Edit confirmed process fact" value={factDraft} onChange={(e)=>setFactDraft(e.target.value)} maxLength={4000}/><div className="fact-actions"><button className="secondary" onClick={()=>setEditingFact(null)}>Cancel</button><button className="primary" disabled={busy || !factDraft.trim()} onClick={()=>saveFact(f.fact_id)}>Save version</button></div></> : <><p>{f.text}</p><small>Confirmed by {f.confirmed_by ?? "analyst"} · checkpoint {f.checkpoint_id}</small><button className="text-button" onClick={()=>{setEditingFact(f.fact_id);setFactDraft(f.text);}}>Edit fact</button></>}</div><span className="confirmed">CONFIRMED</span></article>)}</div> : <div className="empty"><span>▤</span><strong>No confirmed process facts yet</strong><p>Continue the conversation and explicitly confirm the process scope. Unknown details remain unknown until clarified.</p></div>}
             <div className="info-strip">This prototype captures confirmed scope as versioned workflow facts. Dedicated process-model editing and activity/role structuring are not exposed by the current API.</div>
           </div> :
           view === "findings" ? <div className="panel"><div className="panel-title"><div><h2>Quality review</h2><span>Deterministic gate state and analyst decisions</span></div></div>
