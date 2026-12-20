@@ -223,3 +223,13 @@ Only after this plan is approved:
 ### Mandatory live LLM readiness for W0.7.7 (owner clarification)
 
 W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality workflow, with explicit MOCK/LIVE configuration, configurable task models, secure environment-based credentials, and no silent fallback to mock. Automated tests and CI remain mock-only. W0.7.7.4 must include an explicitly authorized live synthetic functional dry-run, verifying provider/model provenance and actionable provider failure handling. All three W0.8 analyst sessions must use LIVE mode; no session may start until live integration and data/provider authorization are verified. No external dispatch is authorized by this planning change alone.
+
+### 82.3 implementation sequence
+
+- 82.3.1: artifact/API/live AI contract refinement — PR #85 submitted for owner review.
+- 82.3.2: live AI composition and mock-only automated verification.
+- 82.3.3: versioned artifact domain and migration.
+- 82.3.4: scoped source catalogue and links.
+- 82.3.5: workspace, coaching and contextual quality integration.
+
+No implementation before contract review; 82.4 retains authorized live dry-run and local retests.
