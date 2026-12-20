@@ -51,7 +51,11 @@ def document_api(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "pdf_corpus_dir", str(corpus))
     monkeypatch.setattr(settings, "document_storage_dir", str(tmp_path / "storage"))
 
-    engine = create_engine(\n        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool\n    )
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     DocumentBase.metadata.create_all(engine)
 
     def override_session():
