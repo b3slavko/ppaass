@@ -15,7 +15,7 @@ from app.agent.ports import (
     QualityAssessmentPort,
     QualityEngineAssessmentAdapter,
 )
-from app.agent.quality import QualityGateCoordinator, QualityGateFacts, MandatoryRuleOutcome
+from app.agent.quality import MandatoryRuleOutcome, QualityGateCoordinator, QualityGateFacts
 from app.agent.repository import WorkflowRepository
 from app.auth.context import RequestContext
 from app.documents.service import PdfDocumentService
