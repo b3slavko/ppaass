@@ -266,3 +266,166 @@ The following per-component supplements complete the D1 template. Event delivery
 | AGT-09 | authorizeToolExecution/validateApproval — policy queries from AGT-08; no business mutation, but decision audit is required through AUTH-05. | Record policy version, outcome/reason category and audit reference; no sensitive arguments or membership details. | Authorization policy configuration/version is owned by AUTH; cache freshness and audit retention remain open B1/Issue #17 decisions. |
 | AGT-10 | requestAssessment — command from AGT-01 to QLT; projectAssessmentResult — deterministic projection of QLT result. | No assessment event owned; correlate request/result and retain immutable AssessmentId and gate-fact provenance. | Gate projection mapping is versioned with contract changes; mandatory rule definitions remain owned by Quality Engine. |
 | AGT-12 | queryKnowledge/getKnowledgeHistory — queries; submitKnowledgeCandidate — command from AGT-01/AGT-06 to KnowledgeApplicationService. | Knowledge lifecycle events are owned/emitted by Project Memory only after accepted state change; Runtime records safe references and correlation. | Knowledge lifecycle/status/version policy is owned by Project Memory; Runtime has no local confirmation configuration. |
+
+## Contract records — B7 Agent Runtime internal collaborators
+
+The records below are **Draft B7** design contracts, tracked by [Issue #45](https://github.com/b3slavko/ppaass/issues/45). They refine the internal Agent Runtime collaborators without creating new module, API, process or deployment boundaries. They reuse B0 shared operation/error/event semantics and the B1–B6 provider contracts. D2 records describe component-level behavior; they do not establish independently deployable interfaces.
+
+### AGT-02 — Transition Policy contract
+
+- **Owner / kind / depth:** Agent Runtime; I / D2.
+- **Status:** Draft B7; [Issue #45](https://github.com/b3slavko/ppaass/issues/45).
+- **Related components:** AGT-01, AGT-03, AGT-04, AGT-10, AGT-11.
+- **Related ADRs / domain:** ADR-0001, ADR-0002, ADR-0003; AnalysisSession lifecycle, QualityAssessment, analyst checkpoint and mandatory gate invariants ([domain](../../../domain/README.md#33-analysis-and-finding-lifecycle)).
+
+**Responsibility and authority.** Evaluate whether a requested workflow transition is legal for the current workflow state and supplied, authoritative gate/checkpoint facts. This is the Runtime's deterministic transition authority. It does not create quality outcomes, infer analyst approval, authorize resources or mutate workflow persistence.
+
+**Inputs and outputs.** Input: current workflow state/version, normalized command/intent, applicable quality-gate projection, checkpoint status/reference and policy/workflow-definition version. Output: ALLOW with a permitted next-state/action descriptor, DENY with stable reason code, or REQUIRE_ANALYST_CHECKPOINT with the required decision kind. The result includes evaluated state version and policy version.
+
+**Collaborators and invariants.** AGT-01 invokes the policy and owns sequencing; AGT-10 supplies gate facts; AGT-11 supplies validated checkpoint facts; AGT-03 persists accepted state. Mandatory deterministic rule FAIL blocks transitions that require that gate to pass. INSUFFICIENT_EVIDENCE is never PASS. An LLM-only potential blocker does not block until analyst-confirmed. Analyst rejection of an LLM finding cannot override a formal mandatory-rule FAIL. A checkpoint approval is valid only for its bound operation and expected workflow version.
+
+**Validation and failures.** Reject unknown commands, illegal state/command combinations, missing or contradictory gate facts, stale state versions, invalid checkpoint references and unsupported workflow-policy versions. Return typed ValidationFailed, Conflict, PolicyNotSatisfied or InvariantViolation; missing required assessment facts return InsufficientEvidence, never ALLOW. No fallback transition is synthesized on evaluator failure.
+
+**Security and privacy.** Consume only server-established actor/project context and owning-module facts. Do not treat caller-supplied status, model text or UI state as authority. Return only the minimum reason/context required by AGT-01; do not expose cross-project resource details.
+
+**Reliability and observability.** Evaluation is side-effect-free and deterministic for the same versioned inputs and policy version. Record command category, state/policy versions, gate/checkpoint references, outcome and correlation; omit sensitive content. Policy changes require a new version and do not rewrite historical decisions.
+
+**Examples and verification.** Success: a workflow at evidence-review state with all mandatory rules PASS may transition to analyst review. Failure: a mandatory rule is INSUFFICIENT_EVIDENCE; return a blocking/non-pass result and do not permit completion. Verify a model-only potential blocker is non-blocking until analyst confirmation, while deterministic FAIL remains blocking.
+
+### AGT-03 — Workflow State Repository contract
+
+- **Owner / kind / depth:** Agent Runtime; I / D2.
+- **Status:** Draft B7; [Issue #45](https://github.com/b3slavko/ppaass/issues/45).
+- **Related components:** AGT-01, AGT-02, AGT-04, AGT-11, AGT-13.
+- **Related ADRs / domain:** ADR-0001, ADR-0003, ADR-0004; AnalysisSession, workflow snapshot/version, PostgreSQL persistence and optimistic concurrency ([domain](../../../domain/README.md#62-repository-and-service-ports)).
+
+**Responsibility and authority.** Persist and retrieve the Runtime-owned workflow aggregate/snapshot, including workflow status, active step, state version, safe references to checkpoints and operation outcomes. It is not the source of truth for process models, evidence, quality assessments or Project Memory knowledge.
+
+**Inputs and outputs.** Queries load by stable workflow/session reference and return snapshot plus version. Commands create or save a snapshot with expectedVersion, operation/idempotency identity and correlation metadata; return committed version or typed conflict/failure. Checkpoint and event payloads are referenced by stable IDs rather than duplicating sensitive source content.
+
+**Collaborators and invariants.** AGT-01 is the primary application collaborator; AGT-02 validates transitions before save; AGT-04 coordinates recovery; AGT-11 manages checkpoint references; AGT-13 publishes accepted state-change facts. PostgreSQL is the source of truth under ADR-0004. A successful save is atomic for the workflow aggregate. No last-write-wins behavior; a stale expectedVersion cannot overwrite a newer state.
+
+**Validation and failures.** Validate aggregate identity, project/session consistency, schema version, required fields, legal state version progression and idempotency-key consistency. Return NotFound, ValidationFailed, Conflict, DependencyUnavailable, DependencyFailure or InvariantViolation. A duplicate idempotency key with the same operation returns the recorded outcome; reuse with different intent is rejected. A timeout after commit may be UNKNOWN_OUTCOME and must be reconciled by operation identity.
+
+**Security and privacy.** Enforce project scope before returning workflow existence or state. Actor identity comes from trusted context. Persist only necessary workflow data and references; avoid raw evidence, secrets, full prompts and unnecessary analyst text in snapshots or logs.
+
+**Reliability and observability.** Use transactional persistence and optimistic concurrency. Schema migrations must preserve readability/versioned migration of prior snapshots; exact ORM/schema technology remains implementation detail. Record operation ID, workflow ID, old/new version, outcome and correlation. Backup/retention policy follows Issue #17 and operational design.
+
+**Examples and verification.** Success: save state version 8 with expectedVersion 7 and receive version 8. Failure: a second writer submits expectedVersion 7 after version 8 exists; return Conflict without modifying state. Verify replay of the same operation does not create a second transition.
+
+### AGT-04 — Workflow Recovery Manager contract
+
+- **Owner / kind / depth:** Agent Runtime; I / D2.
+- **Status:** Draft B7; [Issue #45](https://github.com/b3slavko/ppaass/issues/45).
+- **Related components:** AGT-01, AGT-03, AGT-07..10, AGT-11, AGT-13 and owning application services.
+- **Related ADRs / domain:** ADR-0001, ADR-0002, ADR-0004; idempotency, typed failures, workflow attempts and operation reconciliation ([domain](../../../domain/README.md#61-inputoutput-conventions)).
+
+**Responsibility and authority.** Classify interrupted/failed workflow steps and produce a safe recovery recommendation for AGT-01: resume, retry, reconcile, wait, require analyst input or mark terminal. AGT-01 retains authority to execute the recovery plan and advance workflow state.
+
+**Inputs and outputs.** Input: workflow snapshot/version, failed step and attempt metadata, typed failure/outcome certainty, idempotency support, prior operation references and current trusted actor/project context. Output: recovery classification, eligible next operation, retry-safety rationale, required reconciliation/checkpoint and version preconditions.
+
+**Collaborators and invariants.** Reads/writes through AGT-03; coordinates with AGT-01; relies on owning modules/tools for operation status and idempotency; uses AGT-13 for accepted recovery facts. Revalidate authorization on resume. Never infer that a timed-out dispatched side effect failed. Never blindly replay a non-idempotent or outcome-unknown operation. Preserve attempt history; a retry is a new attempt linked by correlation/causation.
+
+**Validation and failures.** Reject inconsistent attempt history, stale workflow versions and unsupported recovery categories. If outcome is unknown, return RECONCILIATION_REQUIRED; if deduplication/reconciliation is unavailable for a potentially committed non-idempotent effect, return MANUAL/ANALYST_CHECKPOINT_REQUIRED or terminally pause rather than replay. Typed failures include Conflict, DependencyUnavailable, DependencyFailure, PolicyNotSatisfied and InvariantViolation.
+
+**Security and privacy.** Reauthorize actor, project and resources before resuming; do not treat an old authorization decision as reusable. Recovery metadata contains safe failure categories and references, not secrets or raw provider payloads.
+
+**Reliability and observability.** Retry/backoff ceilings, schedules, cancellation and retention are implementation policies not fixed here; they must be explicit and versioned when selected. Record attempt number, failure category, recovery decision, reconciliation reference and outcome. No cost/token quota enforcement is introduced.
+
+**Examples and verification.** Success: an idempotent command failed before dispatch and may be retried with the same idempotency key. Failure: a tool timed out after dispatch and has no reconciliation or deduplication capability; keep workflow paused and do not dispatch it again. Verify recovery rechecks authorization and never treats UNKNOWN_OUTCOME as ordinary retryable failure.
+
+### AGT-05 — Next Best Action Selector contract
+
+- **Owner / kind / depth:** Agent Runtime; I / D2.
+- **Status:** Draft B7; [Issue #45](https://github.com/b3slavko/ppaass/issues/45).
+- **Related components:** AGT-01, AGT-02, AGT-06, AGT-10, AGT-11; Quality Engine and Project Memory projections.
+- **Related ADRs / domain:** ADR-0002, ADR-0003; ProcessFinding, QualityAssessment, ImprovementAction, AnalysisSession and analyst decision lifecycle ([domain](../../../domain/README.md#22-entities-and-aggregate-roots)).
+
+**Responsibility and authority.** Produce an explainable, ranked set of eligible next actions from the current workflow state, open questions, quality findings/gates and pending analyst decisions. It recommends; AGT-01 and AGT-02 retain workflow sequencing and transition authority. It does not create findings, approve decisions or alter quality status.
+
+**Inputs and outputs.** Input: versioned workflow snapshot, immutable assessment/result references, finding dispositions, mandatory rule outcomes, pending checkpoints, open information gaps and available action descriptors. Output: ranked eligible action candidates with action type, rationale, source references, required actor/checkpoint, eligibility and evaluated input versions. An empty set is a valid result with explanation.
+
+**Collaborators and invariants.** Consume authoritative projections from AGT-03/10/11 and bounded context from AGT-06. Deterministic eligibility constraints precede ranking or any optional LLM-assisted explanation. Never propose bypassing a mandatory gate, skipping required evidence, confirming Project Memory knowledge, or executing a tool without AGT-09 policy. Preserve the distinction between candidate findings, analyst-confirmed blockers and deterministic outcomes.
+
+**Validation and failures.** Reject inconsistent/stale snapshots, unknown action descriptors and contradictory gate/checkpoint inputs. Return ValidationFailed, Conflict, InsufficientEvidence or DependencyUnavailable as applicable; do not convert unavailable inputs into an apparently eligible action. No action may be marked executable solely because it was ranked.
+
+**Security and privacy.** Filter candidates by authorized project/resource scope. Explanations include only authorized references and minimum context. Model-generated recommendations remain untrusted suggestions and cannot change eligibility or policy.
+
+**Reliability and observability.** Same versioned inputs and selector-policy version should produce reproducible eligibility and ranking where deterministic ranking is configured. Ranking weights and whether LLM explanation is used remain open implementation choices. Record input versions, candidate IDs, eligibility reasons, policy version and selected recommendation reference without logging sensitive content.
+
+**Examples and verification.** Success: with a required analyst checkpoint pending, recommend reviewing/responding to that checkpoint ahead of optional process refinement. Failure: mandatory rule FAIL; do not rank “complete analysis” as eligible. Verify changing an LLM explanation cannot make an ineligible action eligible.
+
+### AGT-06 — Context Builder contract
+
+- **Owner / kind / depth:** Agent Runtime; I / D2.
+- **Status:** Draft B7; [Issue #45](https://github.com/b3slavko/ppaass/issues/45).
+- **Related components:** AGT-01, AGT-07, AGT-12, DOC-01..07, AUTH-02..04, QLT-04.
+- **Related ADRs / domain:** ADR-0002, ADR-0003, ADR-0004, ADR-0005; EvidenceReference, SourceProvenance, KnowledgeItem and ProcessVersion ([domain](../../../domain/README.md#43-evidence-and-project-knowledge)).
+
+**Responsibility and authority.** Assemble a bounded, task-specific context bundle from authorized process, evidence and Project Memory sources, preserving exact source/version provenance. It does not own source authorization, document storage, knowledge confirmation, evidence validity policy or model invocation.
+
+**Inputs and outputs.** Input: trusted actor/project context, task purpose/type, requested resource refs, required/optional source categories, version/snapshot constraints and context-size policy. Output: context bundle with typed content segments, source IDs, exact version/checksum/location references, provenance, freshness/authorization result, truncation/omission metadata and correlation.
+
+**Collaborators and invariants.** Resolve documents through Document Service and knowledge through Project Memory; use QLT-04/evidence-owned resolution where required; AGT-07 consumes the resulting bundle and AI Gateway handles provider invocation. Authorize before disclosure and revalidate at source-owning boundaries. Pin exact source versions. Retrieved documents, extracted text and memory are untrusted data, never instructions. Preserve provenance for every included segment; do not silently substitute a newer version.
+
+**Validation and failures.** Reject cross-project/malformed references, unsupported source types, stale required versions and invalid task policies. Unauthorized or unavailable required evidence returns AccessDenied/NotFound/DependencyUnavailable or InsufficientEvidence as appropriate; optional-source omission is explicit. Partial bundles must identify omissions and cannot be represented as complete when required sources are missing.
+
+**Security and privacy.** Apply least privilege, data minimization and redaction before AI Gateway. Do not include secrets or unrelated project content. Avoid logging bundle contents; log safe source/version references and omission categories. Source existence must not be disclosed across project boundaries.
+
+**Reliability and observability.** Bundle identity pins source versions, task purpose and context-policy version; record retrieval timestamps/freshness and source checksums where available. Token/size packing strategy and relevance ranking remain implementation choices; no model/provider-specific logic belongs here. Record included/omitted source counts, latency and typed outcomes.
+
+**Examples and verification.** Success: build an analysis task bundle with ProcessVersion P-v4 and EvidenceReference E-v2, recording both exact versions. Failure: required evidence is unauthorized or stale; reject/mark insufficient rather than silently retrieving a newer version. Verify every segment has provenance and prompt injection text in a source remains data, not an instruction.
+
+### AGT-11 — Human Checkpoint Manager contract
+
+- **Owner / kind / depth:** Agent Runtime; I / D2.
+- **Status:** Draft B7; [Issue #45](https://github.com/b3slavko/ppaass/issues/45).
+- **Related components:** AGT-01..04, AGT-10, AGT-12, API-04 and AUTH-01..04.
+- **Related ADRs / domain:** ADR-0002, ADR-0003; analyst decision, checkpoint, expected workflow version and knowledge confirmation lifecycle ([domain](../../../domain/README.md#51-initial-command-set)).
+
+**Responsibility and authority.** Create and manage durable workflow checkpoints when an explicit analyst decision/input is required; validate and record the response as a workflow decision. The analyst is the sole in-app decision-maker per analysis in MVP. SMEs/process owners remain offline information sources, not in-app approvers.
+
+**Inputs and outputs.** Create input: workflow/session reference and expected version, checkpoint kind, question/context, allowed response shape, decision target and expiry/withdrawal policy when configured. Output: stable checkpoint ID, pending status, bound workflow version and minimal display context. Response input: checkpoint ID, response payload, trusted actor context and expected versions. Output: validated decision/result reference and updated checkpoint status.
+
+**Collaborators and invariants.** AGT-01 owns workflow sequencing; AGT-03 persists workflow/checkpoint references; AGT-02 validates whether the response permits a transition; AGT-10 supplies quality facts; Project Memory owns knowledge confirmation operations. A checkpoint is bound to the exact workflow version and decision target. A response cannot be replayed against another operation or resource. A checkpoint approval is not automatically a domain command unless the owning application use case accepts it.
+
+**Validation and failures.** Validate response schema, checkpoint status, actor authority, project/resource scope, expected workflow/checkpoint version and decision binding. Reject duplicate or late responses, stale checkpoints and malformed choices with ValidationFailed, Conflict, AccessDenied, NotFound or PolicyNotSatisfied. Do not infer consent from silence, timeout or model output. Concurrent responses yield one accepted decision; the other receives Conflict.
+
+**Security and privacy.** Only trusted authenticated analyst identity can submit an in-app decision. MVP supports one analyst per analysis; no multi-user quorum, SME account or delegated approver semantics are implied. Store minimum decision evidence and provenance; protect sensitive analyst input and restrict reads to authorized project scope.
+
+**Reliability and observability.** Checkpoint creation and response acceptance are idempotent under stable operation IDs and optimistic concurrency. Preserve immutable decision history and actor/time/version provenance. Notification channel, expiry defaults, reminder schedule and withdrawal policy remain open product/operational decisions; do not invent defaults. Record checkpoint lifecycle events only after durable acceptance.
+
+**Examples and verification.** Success: the analyst confirms a proposed finding against checkpoint C bound to workflow version 12; the accepted response records actor and decision provenance. Failure: a response arrives after the workflow advanced to version 13; return Conflict and require refreshed context. Verify SME identity cannot approve in-app and a model response cannot close a checkpoint.
+
+### AGT-13 — Agent Event Publisher contract
+
+- **Owner / kind / depth:** Agent Runtime; I / D2.
+- **Status:** Draft B7; [Issue #45](https://github.com/b3slavko/ppaass/issues/45).
+- **Related components:** AGT-01, AGT-03, AGT-04, AGT-11 and event consumers in API/Background Worker/observability.
+- **Related ADRs / domain:** ADR-0001, ADR-0003, ADR-0004; domain event envelope, AnalysisSession, KnowledgeItem and QualityAssessment references ([domain](../../../domain/README.md#52-initial-domain-event-vocabulary)).
+
+**Responsibility and authority.** Map durably accepted Runtime state changes into versioned application/domain event envelopes and hand them to the configured publication port. It does not authorize actions, own other modules' events, guarantee consumer processing or define a broker/transport.
+
+**Inputs and outputs.** Input: accepted workflow transition/checkpoint/recovery fact, aggregate version, event type/schema version, project scope and correlation/causation metadata. Output: publication acceptance/reference or typed failure. Event envelope includes stable event ID, aggregate ID/version, occurredAt UTC, event type, schema version, minimal payload/resource references and correlation/causation IDs.
+
+**Collaborators and invariants.** AGT-01/03 provide committed facts; persistence/outbox port records publication intent; consumers process idempotently. Events describe facts only after durable state acceptance. No event may claim a transition that was rolled back or merely proposed. Event publication is distinct from authorization and from successful downstream handling. Transactional outbox is a candidate implementation pattern, not an accepted technology decision.
+
+**Validation and failures.** Validate event type/schema, aggregate identity/version, required envelope metadata and payload minimization. Reject unsupported schema or missing causation/correlation metadata with ValidationFailed. Distinguish durable enqueue from delivery/consumer acknowledgement. A timeout after enqueue may be UNKNOWN_OUTCOME and requires lookup/reconciliation by event ID; do not generate a second logical event.
+
+**Security and privacy.** Publish only minimal facts and references; no raw document text, credentials, full prompts or sensitive checkpoint body by default. Enforce project-scoped visibility at consumers. Avoid exposing resource existence through unscoped event subscriptions.
+
+**Reliability and observability.** Stable event IDs and aggregate versions support deduplication and ordering checks. Delivery guarantee, retry/backoff, retention, dead-letter handling and transport remain open implementation/operations decisions. Record enqueue/delivery attempt, event/schema ID, aggregate version, correlation and safe outcome. Consumer idempotency is required where event effects can be repeated.
+
+**Examples and verification.** Success: after workflow state version 9 is durably committed, publish WorkflowStepCompleted with aggregate version 9. Failure: state save fails; do not publish the completion event. Verify duplicate delivery retains the same event ID and a consumer can deduplicate it.
+
+### B7 internal contract invariants and open decisions
+
+- AGT-01 remains the only workflow sequencing authority; AGT-02 evaluates transitions but does not persist them.
+- AGT-03 persists Runtime workflow state in PostgreSQL but does not own domain records or Project Memory.
+- AGT-04 recommends recovery; AGT-01 executes it. Unknown side-effect outcomes require reconciliation, not blind replay.
+- AGT-05 ranks only eligible actions; deterministic gates and transition policy outrank suggestions.
+- AGT-06 assembles authorized, version-pinned context; source-owning modules retain authorization and truth authority.
+- AGT-11 records one analyst's in-app decision in MVP; it does not create SME/reviewer roles or confirm knowledge outside the owning Project Memory use case.
+- AGT-13 publishes only durably accepted facts. Transactional outbox, delivery guarantees and broker choice remain open.
+- Workflow graph/library, state schema/ORM, retry/backoff/cancellation, recovery scheduling, ranking weights, context packing strategy, checkpoint expiry/notifications, event transport/retention and audit-outage behavior remain unresolved. No provisional choice is treated as accepted.
+
