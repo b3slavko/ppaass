@@ -250,6 +250,7 @@ class AgentWorkflowService:
                     "checkpoint_id": checkpoint_id,
                 }
             )
+            self._record_quality(snapshot)
             status = "READY_FOR_QUALITY_REVIEW"
             step = "ANALYST_CONFIRMED_SCOPE"
         else:
@@ -284,6 +285,17 @@ class AgentWorkflowService:
         return self.repository.save(
             record, expected_version, operation_id, payload, outcome
         )
+
+    def _record_quality(self, snapshot: dict) -> None:
+        facts = self.quality_assessor.assess(snapshot)
+        gate = self.quality_gate.project(facts)
+        snapshot["quality_assessment"] = facts.assessment
+        snapshot["quality_gate"] = {
+            "allowed": gate.allowed,
+            "reason": gate.reason,
+            "blocking_rule_ids": list(gate.blocking_rule_ids),
+            "blocking_finding_ids": list(gate.blocking_finding_ids),
+        }
 
     def complete(
         self,
@@ -373,6 +385,8 @@ class AgentWorkflowService:
         fact["updated_by"] = context.analyst_id
         fact["updated_at_version"] = expected_version + 1
         snapshot.pop("quality_gate", None)
+        snapshot.pop("quality_assessment", None)
+        self._record_quality(snapshot)
         record.snapshot = snapshot
         if record.status == "READY_FOR_QUALITY_REVIEW":
             record.status = "READY_FOR_QUALITY_REVIEW"
