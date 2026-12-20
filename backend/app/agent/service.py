@@ -229,6 +229,7 @@ class AgentWorkflowService:
                 "model": suggestions.model,
                 "prompt_version": suggestions.prompt_version,
                 "schema_version": suggestions.schema_version,
+                "invocation": suggestions.invocation,
                 "trusted": False,
             }
             status = "AWAITING_SUGGESTION_REVIEW"
