@@ -1,6 +1,4 @@
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
 
 from app.agent.errors import WorkflowConflict, WorkflowNotFound, WorkflowPolicyError
 from app.agent.models import WorkflowRecord
@@ -10,6 +8,8 @@ from app.agent.service import AgentWorkflowService
 from app.agent.tools import ToolDescriptor, ToolPolicyGuard, ToolRegistry
 from app.auth.context import RequestContext
 from app.documents.models import DocumentBase
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 
 class PassingQualityAssessmentAdapter:
