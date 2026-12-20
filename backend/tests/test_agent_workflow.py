@@ -175,7 +175,9 @@ def test_tool_registry_is_allowlisted_and_checkpoint_guarded(context):
     ) == {"recorded": "x"}
 
 
-def test_quality_gate_fails_closed_until_quality_engine_is_connected(session, context):
+def test_quality_gate_uses_connected_engine_and_fails_closed_without_structured_evidence(
+    session, context
+):
     service = AgentWorkflowService(session)
     record = reach_quality_review(service, context, "analysis-5")
     with pytest.raises(WorkflowPolicyError, match="INSUFFICIENT_EVIDENCE"):

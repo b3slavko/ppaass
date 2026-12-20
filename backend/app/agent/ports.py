@@ -2,7 +2,8 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app.agent.context import TaskContext
-from app.agent.quality import MandatoryRuleOutcome, QualityGateFacts
+from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
+from app.quality.service import QualityAnalysisService
 
 
 @dataclass(frozen=True)
@@ -35,11 +36,27 @@ class FakeAgentTaskAdapter:
         )
 
 
-class FailClosedQualityAssessmentAdapter:
-    """Until Issue #62 is integrated, quality assessment cannot produce a pass."""
+class QualityEngineAssessmentAdapter:
+    """Connect deterministic quality review without external dispatch of unclassified text."""
 
     def assess(self, workflow_snapshot: dict) -> QualityGateFacts:
-        del workflow_snapshot
-        return QualityGateFacts(
-            (MandatoryRuleOutcome("QUALITY_ENGINE_NOT_CONNECTED", "INSUFFICIENT_EVIDENCE"),)
+        confirmed = workflow_snapshot.get("confirmed_facts", [])
+        context_text = "\n".join(
+            item.get("text", "") for item in confirmed if isinstance(item, dict)
         )
+        assessment = QualityAnalysisService().assess(
+            {}, context_text or "No structured process facts.", set()
+        )
+        outcomes = tuple(
+            MandatoryRuleOutcome(item.rule_id, item.status)
+            for item in assessment.rule_outcomes
+        )
+        candidates = tuple(
+            CandidateFinding(item.finding_id, item.severity == "BLOCKER")
+            for item in assessment.findings
+        )
+        return QualityGateFacts(outcomes, candidate_findings=candidates)
+
+
+class FailClosedQualityAssessmentAdapter(QualityEngineAssessmentAdapter):
+    """Backward-compatible name for the connected deterministic quality adapter."""
