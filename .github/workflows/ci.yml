@@ -79,3 +79,60 @@ jobs:
           uv run --locked alembic current
       - name: Verify integrated persistence
         run: uv run --locked pytest backend/tests/test_document_api.py -v
+  browser:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ppaass_test
+          POSTGRES_USER: ppaass
+          POSTGRES_PASSWORD: ppaass_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ppaass -d ppaass_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      PPAASS_DATABASE_URL: postgresql+psycopg://ppaass:ppaass_test@localhost:5432/ppaass_test
+      PPAASS_AI_MODE: mock
+      VITE_ANALYST_ID: analyst-local
+      VITE_PROJECT_ID: project-local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: uv sync --locked --extra dev --no-install-project
+      - run: uv run --locked alembic upgrade head
+      - name: Prepare synthetic PDF corpus
+        run: |
+          PYTHONPATH=backend uv run --locked python -c "import runpy; from pathlib import Path; p=Path('data/approved-pdf-corpus'); p.mkdir(parents=True, exist_ok=True); (p/'manifest.json').write_text('{\"files\":[\"approved.pdf\"]}'); (p/'approved.pdf').write_bytes(runpy.run_path('backend/tests/test_document_api.py')['make_pdf']())"
+      - name: Start backend
+        run: |
+          PYTHONPATH=backend uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/backend.log 2>&1 &
+      - name: Install browser test runner
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Start frontend
+        working-directory: frontend
+        run: npm run dev -- --port 5173 > /tmp/frontend.log 2>&1 &
+      - name: Browser E2E
+        working-directory: frontend
+        run: |
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:8000/health && curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:e2e
+      - name: Server logs
+        if: always()
+        run: cat /tmp/backend.log /tmp/frontend.log || true

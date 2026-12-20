@@ -16,8 +16,8 @@ The React workspace is a single-analyst prototype client for the bounded agent w
 3. Open the Vite URL printed in the terminal. The Vite development server proxies `/api` and `/health` to `http://127.0.0.1:8000`.
 
 Optional Vite variables:
-- `VITE_ANALYST_ID`: local analyst context; defaults to `local-analyst`.
-- `VITE_PROJECT_ID`: project context; defaults to `demo-project`.
+- `VITE_ANALYST_ID`: local analyst context; defaults to `analyst-local`.
+- `VITE_PROJECT_ID`: project context; defaults to `project-local`.
 
 These values support the prototype's local context adapter only. They are not authentication credentials or a production identity mechanism.
 
@@ -33,4 +33,4 @@ Use synthetic/test information only. Live external AI processing and real/confid
 
 ## Verification
 
-`npm test` exercises workspace state selection, error classification, accessible native control wiring and critical action wiring. It is not a browser E2E suite or a formal accessibility audit; browser E2E and hands-on dry-run validation belong to W0.7.6 / Issue #64.
+`npm test` exercises workspace state selection, error classification, accessible native control wiring and critical action wiring. It is not a browser E2E suite or a formal accessibility audit; browser E2E is run separately in CI with Chromium, migrated disposable PostgreSQL, a synthetic PDF corpus and mock AI. `npm run test:e2e` runs the browser scenario against the local API and Vite server (see the browser job for fixture setup). Manual dry-run remains separate. No formal accessibility conformance is claimed.

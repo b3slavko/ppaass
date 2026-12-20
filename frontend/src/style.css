@@ -3,3 +3,6 @@
 
 .fact-body{flex:1;min-width:0}.fact-body textarea{width:100%;min-height:70px;border:1px solid #dce3e6;border-radius:7px;padding:10px;font:12px "DM Sans"}.fact-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.fact-body .text-button{padding:7px 0}
 .quality-section{border-top:1px solid #edf0f2;padding:16px 0}.quality-section h3{font:700 12px Manrope;margin:0 0 8px;color:#41525d}.quality-section ul{padding-left:19px;margin:8px 0}.quality-section li{font-size:12px;line-height:1.55;color:#61717b;margin:5px 0}.tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.5px;padding:4px 7px;border-radius:4px}.tag.candidate{background:#fff5e8;color:#9a6b32}.muted{font-size:11px;line-height:1.6;color:#87939c}
+:focus-visible{outline:2px solid #174d57;outline-offset:3px}
+.evidence{overflow-wrap:anywhere}.composer fieldset{min-width:0}.composer fieldset input{max-width:100%}
+@media(max-width:650px){.sidebar{flex-wrap:wrap;overflow-x:visible}.side-bottom{display:block;width:100%;margin-top:0;padding-top:8px}.side-bottom .analysis-id{display:none}}
