@@ -20,6 +20,7 @@ class QualityGateFacts:
     mandatory_outcomes: tuple[MandatoryRuleOutcome, ...]
     analyst_confirmed_blockers: frozenset[str] = frozenset()
     candidate_findings: tuple[CandidateFinding, ...] = ()
+    assessment: dict | None = None
 
 
 @dataclass(frozen=True)
