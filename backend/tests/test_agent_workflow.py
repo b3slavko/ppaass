@@ -114,11 +114,14 @@ def test_optimistic_version_guard_rejects_a_second_concurrent_writer(tmp_path, c
     database = tmp_path / "workflow.db"
     engine = create_engine(f"sqlite:///{database}")
     DocumentBase.metadata.create_all(engine)
-    with Session(engine) as first_session, Session(engine) as second_session:
+    with Session(engine, expire_on_commit=False) as first_session, Session(
+        engine, expire_on_commit=False
+    ) as second_session:
         first_service = AgentWorkflowService(first_session)
         second_service = AgentWorkflowService(second_session)
         record = first_service.start(context, "analysis-concurrent")
         first_snapshot = second_service.get(record.id, context)
+        second_session.commit()
         checkpoint_id = pending_checkpoint(record)["id"]
         first_service.respond(
             record.id, context, 1, "writer-1", checkpoint_id, "First writer", "ACCEPT"
