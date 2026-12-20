@@ -39,9 +39,15 @@ async function request<T>(url: string, context: LocalAnalystContext, init: Reque
   catch { throw new ApiError(0, "The connection was interrupted. The server outcome is unknown."); }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = payload?.detail;
+    const detail = payload?.error ?? payload?.detail;
+    const message = typeof detail === "string" ? detail : detail?.message;
+    const gateMessages: Record<string, string> = {
+      INSUFFICIENT_EVIDENCE: "Required process information is missing. Review the blocking rules and clarify the process scope. This prototype cannot complete until structured mandatory facts are available.",
+      MANDATORY_RULE_FAILED: "A mandatory rule failed. Review the blocking rules and correct the process information.",
+      ANALYST_CONFIRMED_BLOCKER: "A confirmed quality issue blocks completion. Review the finding and resolve the issue before continuing.",
+    };
     throw new ApiError(response.status,
-      typeof detail === "string" ? detail : detail?.message ?? `Request failed (${response.status}).`,
+      (message && gateMessages[message]) || message || `Request failed (${response.status}).`,
       detail?.code);
   }
   return payload as T;
