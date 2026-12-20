@@ -217,8 +217,8 @@ export interface operations {
                 "x-correlation-id"?: string | null;
             };
             path: {
-                project_id: string;
                 workflow_id: string;
+                project_id: string;
             };
             cookie?: never;
         };
@@ -253,8 +253,8 @@ export interface operations {
                 "x-correlation-id"?: string | null;
             };
             path: {
-                project_id: string;
                 workflow_id: string;
+                project_id: string;
             };
             cookie?: never;
         };
@@ -293,8 +293,8 @@ export interface operations {
                 "x-correlation-id"?: string | null;
             };
             path: {
-                project_id: string;
                 workflow_id: string;
+                project_id: string;
             };
             cookie?: never;
         };
