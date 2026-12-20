@@ -8,8 +8,9 @@ from app.agent.api import get_session as agent_session
 from app.agent.errors import WorkflowPolicyError
 from app.agent.ports import FakeQualityGatewayAdapter
 from app.agent.tools import ToolDescriptor, ToolRegistry
-from app.ai.gateway import AIError
+from app.ai.gateway import AIError, AIResult, OpenAICompatibleAdapter
 from app.auth.context import RequestContext
+from app.config import settings
 from app.documents.api import get_session
 from app.documents.models import DocumentBase
 from app.main import app
@@ -284,9 +285,9 @@ def test_invalid_model_output_does_not_commit_checkpoint(document_api, monkeypat
         return replace(original(self, task, system, user), content="not JSON")
 
     monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", malformed)
-    with pytest.raises(AIError) as error:
-        submit_checkpoint(url, review, "confirm", "Confirmed scope")
-    assert error.value.code == "AI_INVALID_PROVIDER_OUTPUT"
+    failed = submit_checkpoint(url, review, "confirm", "Confirmed scope")
+    assert failed.status_code == 502
+    assert failed.json()["error"]["code"] == "AI_INVALID_PROVIDER_OUTPUT"
     assert client.get(url, headers=HEADERS).json() == review
     monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", original)
     assert submit_checkpoint(url, review, "confirm", "Confirmed scope").status_code == 200
@@ -367,3 +368,45 @@ def test_tool_denial_never_invokes_handler():
     assert calls == []
     registry.execute("write", {"value": "synthetic"}, context, "project-local", True)
     assert calls == [{"value": "synthetic"}]
+
+
+def test_live_workflow_routes_both_tasks(document_api, monkeypatch):
+    for key, value in {"ai_mode": "live", "ai_live_authorized": True,
+                       "ai_data_class": "synthetic", "openai_api_key": "test",
+                       "ai_coach_model": "gpt-4.1-mini",
+                       "ai_quality_model": "gpt-4.1"}.items():
+        monkeypatch.setattr(settings, key, value)
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(task.task_type)
+        coach = task.task_type == "COACH"
+        content = '{"question":"Who approves?","proposals":[]}' if coach else '{"findings":[]}'
+        return AIResult(content, task.provider, task.model,
+                        "coach-v1" if coach else "quality-review-v1",
+                        "coach-output-v1" if coach else "quality-findings-v1",
+                        "test-request", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    url, initial = start_workflow()
+    review = submit_checkpoint(url, initial, "scope", "Synthetic scope").json()
+    assert review["snapshot"]["ai_provenance"]["provider"] == "openai"
+    response = submit_checkpoint(url, review, "confirm", "Confirmed scope")
+    assert response.status_code == 200
+    assert response.json()["snapshot"]["quality_assessment"]["model"] == "gpt-4.1"
+    assert calls == ["COACH", "QUALITY_REVIEW"]
+
+
+def test_live_failure_does_not_fallback(document_api, monkeypatch):
+    for key, value in {"ai_mode": "live", "ai_live_authorized": True,
+                       "ai_data_class": "synthetic", "openai_api_key": "test"}.items():
+        monkeypatch.setattr(settings, key, value)
+
+    def fail(self, task, system, user):
+        raise AIError("AI_UNKNOWN_OUTCOME", "Provider timeout")
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", fail)
+    url, initial = start_workflow()
+    response = submit_checkpoint(url, initial, "scope", "Synthetic scope")
+    assert response.status_code == 504
+    assert client.get(url, headers=HEADERS).json() == initial

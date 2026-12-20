@@ -11,6 +11,13 @@ class Settings(BaseSettings):
     document_storage_dir: str = "./data/documents"
     document_max_bytes: int = 20_000_000
     document_max_pages: int = 250
+    ai_live_authorized: bool = False
+    ai_coach_model: str | None = None
+    ai_quality_model: str | None = None
+    ai_coach_temperature: float | None = None
+    ai_quality_temperature: float | None = None
+    ai_coach_reasoning_effort: str | None = None
+    ai_quality_reasoning_effort: str | None = None
     ai_mode: str = "mock"
     ai_data_class: str = "unclassified"
     ai_model: str = "gpt-4.1-mini"

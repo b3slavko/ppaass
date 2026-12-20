@@ -3,7 +3,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.gateway import AIError, AIGateway, TaskModel
+from app.ai.configuration import live_task
+from app.ai.gateway import AIGateway
 from app.auth.context import LocalProjectMembershipResolver, RequestContext, ResourceScopeGuard
 from app.config import settings
 from app.quality.service import QualityAnalysisService
@@ -41,10 +42,7 @@ def service(data_class: str) -> QualityAnalysisService:
             raise HTTPException(
                 403, "Live AI dispatch is restricted to synthetic/test data."
             )
-        task = TaskModel(
-            "QUALITY_REVIEW", "openai", settings.ai_model, settings.ai_base_url,
-            settings.openai_api_key, settings.ai_temperature, settings.ai_reasoning_effort,
-        )
+        task = live_task(settings, "QUALITY_REVIEW")
         return QualityAnalysisService(AIGateway(), task)
     if settings.ai_mode != "mock":
         raise HTTPException(500, "PPAASS_AI_MODE must be 'mock' or 'live'.")
@@ -67,15 +65,7 @@ def assess(
         ):
             raise HTTPException(422, "Evidence refs require source_id and source_version.")
         allowed.add((ref["source_id"], ref["source_version"]))
-    try:
-        result = service(body.data_class).assess(body.facts, body.context_text, allowed)
-    except AIError as exc:
-        status = (
-            503
-            if exc.code in {"AI_UNKNOWN_OUTCOME", "AI_PROVIDER_FAILURE", "AI_RATE_LIMITED"}
-            else 502
-        )
-        raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc
+    result = service(body.data_class).assess(body.facts, body.context_text, allowed)
     return {
         "assessment_id": result.assessment_id,
         "project_id": project_id,

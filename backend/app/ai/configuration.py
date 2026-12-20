@@ -1,0 +1,25 @@
+from app.ai.gateway import AIError, ProviderCapabilityRegistry, TaskModel
+from app.config import Settings
+
+
+def live_task(config: Settings, task_type: str) -> TaskModel:
+    if (
+        config.ai_mode != "live"
+        or not config.ai_live_authorized
+        or config.ai_data_class not in {"synthetic", "test"}
+        or config.ai_base_url.rstrip("/") != "https://api.openai.com/v1"
+        or not config.openai_api_key
+    ):
+        raise AIError("AI_NOT_CONFIGURED", "Live AI configuration or authorization is missing.")
+    if task_type not in {"COACH", "QUALITY_REVIEW"}:
+        raise AIError("AI_NOT_CONFIGURED", "Unknown AI task.")
+    prefix = "ai_coach" if task_type == "COACH" else "ai_quality"
+    temperature = getattr(config, prefix + "_temperature")
+    task = TaskModel(
+        task_type, "openai", getattr(config, prefix + "_model") or config.ai_model,
+        config.ai_base_url, config.openai_api_key,
+        config.ai_temperature if temperature is None else temperature,
+        getattr(config, prefix + "_reasoning_effort") or config.ai_reasoning_effort,
+    )
+    ProviderCapabilityRegistry().validate(task)
+    return task

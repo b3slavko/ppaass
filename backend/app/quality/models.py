@@ -58,3 +58,4 @@ class QualityAssessment:
     prompt_version: str | None = None
     schema_version: str | None = None
     warnings: tuple[str, ...] = field(default_factory=tuple)
+    invocation: dict | None = None

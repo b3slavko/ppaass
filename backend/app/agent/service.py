@@ -11,9 +11,9 @@ from app.agent.next_best_action import NextBestActionSelector
 from app.agent.policy import TransitionPolicy
 from app.agent.ports import (
     AgentTaskPort,
-    FakeAgentTaskAdapter,
     QualityAssessmentPort,
     QualityEngineAssessmentAdapter,
+    configured_agent,
 )
 from app.agent.quality import MandatoryRuleOutcome, QualityGateCoordinator, QualityGateFacts
 from app.agent.repository import WorkflowRepository
@@ -29,7 +29,7 @@ class AgentWorkflowService:
         quality_assessor: QualityAssessmentPort | None = None,
     ):
         self.repository = WorkflowRepository(session)
-        self.agent = agent or FakeAgentTaskAdapter()
+        self.agent = agent or configured_agent()
         self.quality_assessor = quality_assessor or QualityEngineAssessmentAdapter()
         self.context_builder = ContextBuilder()
         self.quality_gate = QualityGateCoordinator()
@@ -222,13 +222,19 @@ class AgentWorkflowService:
                     *segments,
                 ],
             )
+            self.repository.session.rollback()
             suggestions = self.agent.suggest_next_questions(task_context)
+            record = self.get(workflow_id, context)
+            if record.state_version != expected_version:
+                raise WorkflowConflict()
             snapshot["candidate_suggestions"] = list(suggestions.suggestions)
             snapshot["ai_provenance"] = {
                 "provider": suggestions.provider,
                 "model": suggestions.model,
                 "prompt_version": suggestions.prompt_version,
                 "schema_version": suggestions.schema_version,
+                "invocation": suggestions.invocation,
+                "context_state_version": expected_version,
                 "trusted": False,
             }
             status = "AWAITING_SUGGESTION_REVIEW"
@@ -250,7 +256,11 @@ class AgentWorkflowService:
                     "checkpoint_id": checkpoint_id,
                 }
             )
-            self._record_quality(snapshot)
+            self.repository.session.rollback()
+            self._record_quality(snapshot, expected_version)
+            record = self.get(workflow_id, context)
+            if record.state_version != expected_version:
+                raise WorkflowConflict()
             status = "READY_FOR_QUALITY_REVIEW"
             step = "ANALYST_CONFIRMED_SCOPE"
         else:
@@ -286,10 +296,13 @@ class AgentWorkflowService:
             record, expected_version, operation_id, payload, outcome
         )
 
-    def _record_quality(self, snapshot: dict) -> None:
+    def _record_quality(self, snapshot: dict, expected_version: int) -> None:
         facts = self.quality_assessor.assess(snapshot)
         gate = self.quality_gate.project(facts)
         snapshot["quality_assessment"] = facts.assessment
+        if facts.assessment is not None:
+            snapshot["quality_assessment"]["context_state_version"] = expected_version
+            snapshot["quality_assessment"]["assessed_state_version"] = expected_version + 1
         snapshot["quality_gate"] = {
             "allowed": gate.allowed,
             "reason": gate.reason,
@@ -361,9 +374,15 @@ class AgentWorkflowService:
             raise WorkflowPolicyError(
                 "Analyst-confirmed scope is required before quality review."
             )
-        gate = (self._stored_gate(record.snapshot)
-                if record.snapshot.get("quality_assessment")
-                else self.quality_gate.project(self.quality_assessor.assess(record.snapshot)))
+        if record.snapshot.get("quality_assessment"):
+            gate = self._stored_gate(record.snapshot)
+        else:
+            assessment_input = deepcopy(record.snapshot)
+            self.repository.session.rollback()
+            gate = self.quality_gate.project(self.quality_assessor.assess(assessment_input))
+            record = self.get(workflow_id, context)
+            if record.state_version != expected_version:
+                raise WorkflowConflict()
         if not gate.allowed:
             raise WorkflowPolicyError(gate.reason)
 
@@ -434,7 +453,11 @@ class AgentWorkflowService:
         fact["updated_at_version"] = expected_version + 1
         snapshot.pop("quality_gate", None)
         snapshot.pop("quality_assessment", None)
-        self._record_quality(snapshot)
+        self.repository.session.rollback()
+        self._record_quality(snapshot, expected_version)
+        record = self.get(workflow_id, context)
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
         record.snapshot = snapshot
         if record.status == "READY_FOR_QUALITY_REVIEW":
             record.status = "READY_FOR_QUALITY_REVIEW"
