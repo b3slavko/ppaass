@@ -212,15 +212,16 @@ def test_process_fact_update_is_versioned_idempotent_and_preserves_history(
     service = AgentWorkflowService(session)
     record = reach_quality_review(service, context, "analysis-fact-edit")
     fact = record.snapshot["confirmed_facts"][0]
+    original_version = record.state_version
     updated = service.update_process_fact(
-        record.id, context, record.state_version, "fact-edit-1",
+        record.id, context, original_version, "fact-edit-1",
         fact["fact_id"], "Updated confirmed process scope",
     )
     assert updated.state_version == record.state_version + 1
     assert updated.snapshot["confirmed_facts"][0]["text"] == "Updated confirmed process scope"
     assert updated.snapshot["confirmed_facts"][0]["revision_history"][0]["text"] == "Scope is correct"
     replayed = service.update_process_fact(
-        record.id, context, record.state_version, "fact-edit-1",
+        record.id, context, original_version, "fact-edit-1",
         fact["fact_id"], "Updated confirmed process scope",
     )
     assert replayed.state_version == updated.state_version
