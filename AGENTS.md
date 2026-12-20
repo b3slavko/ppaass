@@ -95,9 +95,9 @@ The agent MUST:
 The overall roadmap is the source of truth for direction; the active-phase plan is the source of truth for current execution detail; GitHub Issues are the source of truth for actionable work; PRs are the review and change-control mechanism. Avoid duplicating full task descriptions across these artifacts. Unless explicitly approved by the project owner, plan and execute only one active phase at a time.
 
 
-## 9. Phase plan file-management standard (proposed — pending project-owner approval)
+## 9. Phase plan file-management standard
 
-**Status:** Proposal only. Until explicitly approved, existing repository rules remain authoritative where they conflict with this section. Once approved, maintain this section as the agent's mandatory operating guidance.
+**Status:** Accepted by the project owner on 2026-12-20. This section is mandatory agent operating guidance.
 
 ### Canonical files and naming
 
