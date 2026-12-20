@@ -2,10 +2,6 @@ import hashlib
 from io import BytesIO
 
 import pytest
-from pypdf import PdfWriter
-from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
 
 from app.documents.errors import (
     DocumentNotFound,
@@ -18,6 +14,10 @@ from app.documents.models import DocumentBase
 from app.documents.pdf import PdfTextExtractor
 from app.documents.service import PdfDocumentService
 from app.documents.storage import LocalFileStorageProvider
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 
 def make_pdf(text: str = "Process evidence") -> bytes:
