@@ -202,6 +202,8 @@ export interface components {
             checkpoint_id: string;
             /** Decision */
             decision: string;
+            /** Evidence Pages */
+            evidence_pages?: components["schemas"]["EvidencePageRequest"][];
             /** Expected Version */
             expected_version: number;
             /** Operation Id */
@@ -215,6 +217,15 @@ export interface components {
             expected_version: number;
             /** Operation Id */
             operation_id: string;
+        };
+        /** EvidencePageRequest */
+        EvidencePageRequest: {
+            /** Document Id */
+            document_id: string;
+            /** Page Number */
+            page_number: number;
+            /** Version Id */
+            version_id: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

@@ -13,6 +13,8 @@ from app.auth.context import (
     ResourceScopeGuard,
 )
 from app.config import settings
+from app.documents.api import _raise_document_error
+from app.documents.errors import DocumentPipelineError
 
 router = APIRouter(
     prefix="/api/v1/projects/{project_id}/analyses", tags=["agent-workflow"]
@@ -29,6 +31,14 @@ class StartAnalysisRequest(BaseModel):
     analysis_id: str = Field(min_length=1, max_length=36)
 
 
+class EvidencePageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+    page_number: int = Field(ge=1, strict=True)
+
+
 class CheckpointResponseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -37,6 +47,7 @@ class CheckpointResponseRequest(BaseModel):
     checkpoint_id: str = Field(min_length=1, max_length=64)
     response: str = Field(min_length=1, max_length=4000)
     decision: str
+    evidence_pages: list[EvidencePageRequest] = Field(default_factory=list, max_length=19)
 
 
 class ProcessFactUpdateRequest(BaseModel):
@@ -112,15 +123,19 @@ def respond(
     context: Annotated[RequestContext, Depends(get_context)],
     session: Annotated[Session, Depends(get_session)],
 ):
-    record = AgentWorkflowService(session).respond(
-        workflow_id,
-        context,
-        body.expected_version,
-        body.operation_id,
-        body.checkpoint_id,
-        body.response,
-        body.decision,
-    )
+    try:
+        record = AgentWorkflowService(session).respond(
+            workflow_id,
+            context,
+            body.expected_version,
+            body.operation_id,
+            body.checkpoint_id,
+            body.response,
+            body.decision,
+            [page.model_dump() for page in body.evidence_pages],
+        )
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
     return serialize(record)
 
 

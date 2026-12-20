@@ -18,6 +18,7 @@ from app.agent.ports import (
 from app.agent.quality import QualityGateCoordinator
 from app.agent.repository import WorkflowRepository
 from app.auth.context import RequestContext
+from app.documents.service import PdfDocumentService
 
 
 class AgentWorkflowService:
@@ -101,6 +102,7 @@ class AgentWorkflowService:
         checkpoint_id: str,
         response: str,
         decision: str,
+        evidence_pages: list[dict] | None = None,
     ) -> WorkflowRecord:
         record = self.get(workflow_id, context)
         if not operation_id or len(operation_id) > 128:
@@ -118,6 +120,8 @@ class AgentWorkflowService:
             "decision": decision,
             "expected_version": expected_version,
         }
+        if evidence_pages:
+            payload["evidence_pages"] = evidence_pages
         if self.repository.replay(record.id, operation_id, payload):
             return record
         if record.state_version != expected_version:
@@ -167,7 +171,44 @@ class AgentWorkflowService:
             }
         )
 
+        if evidence_pages and command != "submit_initial_input":
+            raise WorkflowPolicyError("Evidence may be linked during scope discovery.")
         if command == "submit_initial_input":
+            refs = snapshot.get("evidence_refs", [])
+            pages = evidence_pages or [
+                {
+                    "document_id": ref["source_id"],
+                    "version_id": ref["source_version"],
+                    "page_number": ref["page_number"],
+                }
+                for ref in refs
+            ]
+            if len(pages) > 19:
+                raise WorkflowPolicyError("At most 19 evidence pages are supported.")
+            segments = []
+            refs = []
+            if pages:
+                documents = PdfDocumentService.from_config(self.repository.session)
+                for page in pages:
+                    resolved = documents.resolve_page(context.project_id, **page)
+                    ref = resolved.reference
+                    segments.append({
+                        "project_id": context.project_id,
+                        "source_id": ref.document_id,
+                        "source_version": ref.version_id,
+                        "page_number": ref.page_number,
+                        "checksum_sha256": ref.checksum_sha256,
+                        "content": resolved.text,
+                    })
+                    refs.append({
+                        "source_id": ref.document_id,
+                        "source_version": ref.version_id,
+                        "page_number": ref.page_number,
+                        "checksum_sha256": ref.checksum_sha256,
+                        "location": f"Page {ref.page_number}",
+                        "trust": "UNTRUSTED_EVIDENCE",
+                    })
+            snapshot["evidence_refs"] = refs
             task_context = self.context_builder.build(
                 context,
                 "PROCESS_SCOPE_DISCOVERY",
@@ -177,7 +218,8 @@ class AgentWorkflowService:
                         "source_id": f"analyst-turn-{operation_id}",
                         "source_version": f"workflow-{expected_version}",
                         "content": response,
-                    }
+                    },
+                    *segments,
                 ],
             )
             suggestions = self.agent.suggest_next_questions(task_context)
