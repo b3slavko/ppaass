@@ -35,5 +35,6 @@ jobs:
           git add backend/openapi.json frontend/src/api/schema.d.ts
           if ! git diff --cached --quiet; then
             git commit -m "chore: generate API artifacts"
-            git push
+            git pull --rebase origin feat/59-python-react-foundation
+          git push
           fi
