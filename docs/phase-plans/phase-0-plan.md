@@ -1,11 +1,13 @@
-# Active Phase Plan — Phase 0: Product and Architecture Alignment
+# Phase 0 Plan — Product and Architecture Alignment
 
-- **Status:** Approved by project owner — execution authorized
+- **Status:** Complete — design-baseline scope only; closure evidence recorded below
 - **Phase:** 0
 - **Roadmap:** [Project Roadmap](ROADMAP.md#phase-0--product-and-architecture-alignment)
-- **Tracking Issue:** [#14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14)
+- **Tracking Issue:** [#14 — Phase 0 alignment](https://github.com/b3slavko/ppaass/issues/14) (exit review remains tracked there)
+- **Phase 0.5 successor plan:** [Phase 0.5 Plan](phase-0.5-plan.md)
+- **Exit evidence:** [PR #57](https://github.com/b3slavko/ppaass/pull/57), [PR #56](https://github.com/b3slavko/ppaass/pull/56), [W0.3 security baseline PRs #51–#54](https://github.com/b3slavko/ppaass)
 - **Prepared through:** roadmap baseline and UX/UI planning guidance merged in [PR #23](https://github.com/b3slavko/ppaass/pull/23)
-- **Execution status:** Authorized to start. Approval of this plan authorizes Phase 0 work only; individual ADRs, product decisions and implementation-phase work still require their defined approvals.
+- **Execution status:** Phase 0 design-baseline work is complete. This plan is retained as the historical execution record; it does not claim empirical validation or authorize Phase 1 implementation.
 
 ## 1. Purpose and expected outcome
 
@@ -99,16 +101,16 @@ Repository inspection after merging PR #23 found:
 
 ## 5. Work breakdown and execution sequence
 
-W0.1 is **Complete as a desk-based product/UX baseline**, not as empirical user validation: the approved single-analyst conversational workspace and four artifact views remain the current product-owner direction, while the persona, task sequence and interaction ergonomics remain hypotheses. W0.2's C4 L3/L4, traceability and 56 component contract records have been documented. Contract batches B0–B9 are delivered and the project owner accepted the contract documentation set; Issue #29 is closed. The contracts describe intended behavior and boundaries, not implemented behavior. W0.3 (#17) is complete as a Phase 0 design baseline; W0.4 (#18) is now active, and W0.5 (#14) remains blocked pending W0.4 and the other Phase 0 exit criteria. W0.6 prepares the mandatory Phase 0.5 validation gate; Phase 1 implementation remains blocked until that gate is passed.
+W0.1–W0.4 are **complete as Phase 0 design baselines**: W0.1 is explicitly desk-based (not empirical user validation); W0.2 covers ADR-0001–0005, C4 L3/L4, traceability and all 56 component contracts; W0.3 is complete as a data/security/evidence design baseline; W0.4 is complete through merged PR #56 and closed Issue #18. The project owner accepted the delivered 56-component contract documentation set and Issue #29 is closed. These contracts remain design artifacts, not implementation evidence. W0.5 exit evidence and the Phase 0.5 handoff are recorded in this plan's completion record and the separate [Phase 0.5 Plan](phase-0.5-plan.md); the Phase 0.5 plan remains pending explicit project-owner approval. W0.6's protocol, three-session template and Go/Iterate/Stop framework are prepared, but the Phase 0.5 plan, recruitment, prototype work and data processing are not yet authorized. Phase 1 implementation Issues #5–#10 remain blocked.
 
 | ID | Workstream | Issue | Planned output | Depends on | Status |
 |---|---|---|---|---|
 | W0.1 | Persona, scenario, analyst journey, HTML wireframes and MVP boundaries | [#15](https://github.com/b3slavko/ppaass/issues/15) | Approved persona, stakeholder roles, current-state tasks/pain points, core journey, low-fidelity standalone HTML wireframes for the critical journey, UX principles, usability requirements, outputs, scope and non-goals | Representative analyst/stakeholder availability | **Complete (Phase 0 baseline)** — approved direction and accepted research limitation documented in [PR #24](https://github.com/b3slavko/ppaass/pull/24) and [UX baseline](ux/README.md); representative-user validation moved to the mandatory pre-implementation Phase 0.5 gate |
 | W0.2 | Architecture decisions, C4 L3/L4, traceability and component contracts | [#16](https://github.com/b3slavko/ppaass/issues/16) (ADR dispositions — complete); [#26](https://github.com/b3slavko/ppaass/issues/26) (L4 and traceability — complete); [#29](https://github.com/b3slavko/ppaass/issues/29) (contract standard and 56 contracts — complete) | Accepted ADR dispositions; L3 views for all 8 in-scope application containers (56 components); L4 design and traceability for all 56; contract standard and 56 component contract records across B0–B9 | W0.1 and policy inputs | **Complete** — L3 [PR #27](https://github.com/b3slavko/ppaass/pull/27), L4 [PR #28](https://github.com/b3slavko/ppaass/pull/28), contract standard/plan [PR #30](https://github.com/b3slavko/ppaass/pull/30), execution batches [PRs #33, #34, #38, #42, #44, #46, #48 and #50](https://github.com/b3slavko/ppaass); integrated review in [B9 report](architecture/contracts/b9-integrated-review.md). Project owner accepted the delivered contract documentation set; Issue #29 closed. |
 | W0.3 | Data, evidence and operational constraints | [#17](https://github.com/b3slavko/ppaass/issues/17) | Data/trust boundaries, evidence policy, human controls, hybrid constraints and specialist review needs; include UX implications of evidence visibility and approval controls | W0.1; relevant stakeholders | **Complete (Phase 0 design baseline)** — documented in [PRs #51–#54](https://github.com/b3slavko/ppaass); Issue #17 closed. Deferred owner/specialist approvals remain gates before real-data or production activation. |
-| W0.4 | MVP and pilot success measures | [#18](https://github.com/b3slavko/ppaass/issues/18) | Metric definitions, collection/baseline method, task/usability measures, pilot evaluation and go/no-go evidence | W0.1; W0.3 | **In progress** — active workstream (Issue #18) |
-| W0.5 | Phase 0 exit review and handoff | [#14](https://github.com/b3slavko/ppaass/issues/14) | Evidence-based Phase 0 closure, unresolved-risk register and handoff to the validation gate | W0.1–W0.4 and contract owner review (#29) | **Blocked by W0.3, W0.4 and formal contract acceptance** (Issue #14) |
-| W0.6 | Prepare the mandatory pre-implementation validation gate | [#18](https://github.com/b3slavko/ppaass/issues/18) plus a new validation execution Issue to be created after plan approval | Research protocol for exactly 3 beginner analysts; formative, non-statistical evidence only; anonymized customer-service scenario; PDF corpus; thin-prototype scope; observation metrics; Go/Iterate/Stop criteria; proposed Phase 0.5 active plan | W0.1; W0.3; W0.4; project-owner approval | Proposed — plan update only; no research/prototype execution authorized yet |
+| W0.4 | MVP and pilot success measures | [#18](https://github.com/b3slavko/ppaass/issues/18) | Metric definitions, collection/baseline method, task/usability measures, pilot evaluation and go/no-go evidence | W0.1; W0.3 | **Complete (evaluation design)** — [PR #56](https://github.com/b3slavko/ppaass/pull/56) merged; Issue #18 closed. No empirical sessions or thresholds approved. |
+| W0.5 | Phase 0 exit review and handoff | [#14](https://github.com/b3slavko/ppaass/issues/14) | Evidence-based Phase 0 closure, unresolved-risk register and handoff to the validation gate | W0.1–W0.4 and contract owner review (#29) | **Prepared for project-owner approval** — see [exit review and Phase 0.5 plan](phase-0.5-plan.md). |
+| W0.6 | Prepare and execute the mandatory pre-implementation validation gate | New Phase 0.5 execution Issue to be created only after plan approval | Exactly 3 moderated sessions; anonymized customer-service scenario and PDF corpus; thin prototype; M01–M12 measures; Go/Iterate/Stop evidence | W0.1; W0.3; W0.4; explicit project-owner approval and applicable data/security prerequisites | **Preparation complete; execution not authorized.** The detailed plan is submitted for approval in the Phase 0 exit review. |
 
 ### Proposed PR sequence
 
@@ -116,7 +118,7 @@ W0.1 is **Complete as a desk-based product/UX baseline**, not as empirical user 
 2. **PR B — Architecture and C4 decomposition:** ADR dispositions are complete in [Issue #16](https://github.com/b3slavko/ppaass/issues/16), and the eight L3 views plus 56-component catalogue are merged in [PR #27](https://github.com/b3slavko/ppaass/pull/27). The Level 4 design documentation for all 56 L3 components and the L2→L3→L4→ADR→Domain→Issue traceability matrix were merged in [PR #28](https://github.com/b3slavko/ppaass/pull/28), linked to [Issue #26](https://github.com/b3slavko/ppaass/issues/26). This workstream is complete. Preserve accepted ADRs; any material new decision requires explicit project-owner approval.
 3. **PR C — Constraints and governance:** document data classification, evidence handling, retention, access/human-approval expectations, untrusted-input controls, hybrid operating constraints and their implications for analyst-facing evidence and approval interactions. Link to Issue #17.
 4. **PR D — Evaluation baseline:** add MVP/pilot measurement definitions and the evaluation protocol, including task completion, comprehension, evidence use and trust/approval clarity where measurable. Link to Issue #18.
-5. **PR E — Contract owner review and Phase 0 closure:** review the integrated B0–B9 contract set, record explicit acceptance or requested revisions for all 56 Draft records, and close Issue #29 only after the acceptance criteria are satisfied. Then consolidate Phase 0 evidence, assess every exit criterion, archive this plan under `docs/phase-plans/`, and prepare the detailed Phase 0.5 active plan. Link contract review to Issue #29 and phase closure to Issue #14.
+5. **PR E — Contract owner review and Phase 0 closure:** completed through the accepted B0–B9 documentation set and closed Issue #29. The W0.5 exit disposition is recorded in this plan's completion record; the separate [Phase 0.5 Plan](phase-0.5-plan.md) contains the validation proposal and remains pending project-owner approval.
 
 PRs may be combined only if doing so improves review without mixing unrelated decisions. No PR may mark a decision accepted without its explicit approval record.
 
@@ -158,6 +160,8 @@ A decision can be marked **Deferred** only when its impact on Phase 1 is bounded
 - Phase 0 closure evidence and a Phase 1 handoff.
 
 ## 8. Acceptance criteria and exit gate
+
+**Status note (2026-12-20):** The evidence disposition for each criterion is recorded in the Phase 0 completion record above. This section is retained as the original exit checklist. Phase 0 is complete only as a design baseline; Phase 0.5 execution remains subject to explicit project-owner approval.
 
 Phase 0 is complete only when all criteria below are evidenced:
 
@@ -240,8 +244,8 @@ Where legal, privacy, security, procurement, accessibility or enterprise IT expe
 | 2026-12-19 | ADR-0001 through ADR-0005 explicitly accepted by the project owner; ADR index aligned. | [ADR index](architecture/decisions/README.md); Issue #16 |
 | 2026-12-19 | C4 Level 3 complete for all 8 in-scope application containers (56 components); L4 coverage and full traceability for all 56 components merged in PR #28. | [PR #27](https://github.com/b3slavko/ppaass/pull/27); [PR #28](https://github.com/b3slavko/ppaass/pull/28); [Issue #26](https://github.com/b3slavko/ppaass/issues/26) |
 | 2026-12-19 | Project owner approved the Phase 0 plan; Phase 0 execution is authorized. This approval does not approve individual ADRs or authorize Phase 1 implementation. | Project-owner approval in project conversation |
-| 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria; implementation was pending at the time of this planning update. | `docs/ACTIVE_PHASE.md`; Issue #15 |
-| 2026-12-19 | Expanded Phase 0 architecture work to require complete C4 Level 3 decomposition for all in-scope application containers and Level 4 design documentation for every identified component, with a coverage/traceability matrix. No diagrams or component specifications have been created by this plan update. | `docs/ACTIVE_PHASE.md`; Issue #16 |
+| 2026-12-19 | Added low-fidelity standalone HTML UI wireframes to Phase 0 scope and exit criteria; implementation was pending at the time of this planning update. | `docs/phase-plans/phase-0-plan.md`; Issue #15 |
+| 2026-12-19 | Expanded Phase 0 architecture work to require complete C4 Level 3 decomposition for all in-scope application containers and Level 4 design documentation for every identified component, with a coverage/traceability matrix. No diagrams or component specifications have been created by this plan update. | `docs/phase-plans/phase-0-plan.md`; Issue #16 |
 | 2026-12-19 | Started W0.1 with a clearly labeled desk-based persona/scenario/MVP hypothesis and a static, navigable HTML wireframe. No analyst interviews or usability sessions are claimed. | [PR #24](https://github.com/b3slavko/ppaass/pull/24); [UX discovery draft](ux/README.md); [HTML wireframe](ux/wireframes/mvp-analyst-journey.html); Issue #15 |
 | 2026-12-19 | Project owner approved the single-analyst conversational workspace, four artifact views and MVP direction; accepted the desk-based research limitation and froze further wireframe iteration in Phase 0. Representative-user validation and ergonomic refinement were originally deferred to development/pilot. | Project-owner decisions in project conversation; [PR #24](https://github.com/b3slavko/ppaass/pull/24); Issue #15 |
 | 2026-12-20 | Incorporated analyst feedback by adding a mandatory pre-implementation validation gate (Phase 0.5). The approved conversation-first direction remains the baseline, but the prototype will test it against a restrained structured alternative. No Phase 1 implementation is authorized until the prototype is evaluated and a Go decision is recorded. | Analyst feedback received 2026-12-20; updated [Project Roadmap](ROADMAP.md) and this plan |
@@ -258,3 +262,27 @@ Update this log and the workstream status table during each substantial Phase 0 
 - Keep Issues actionable and avoid duplicating this plan's full narrative in each Issue.
 - Do not begin Phase 0.5 research/prototype execution until its detailed active-phase plan is approved.
 - Do not begin Phase 1 implementation until Phase 0 is formally closed, Phase 0.5 has produced an explicit Go decision, and the Phase 1 plan is approved.
+
+
+## Phase 0 completion record (2026-12-20)
+
+**Disposition:** Phase 0 is complete only as a product, architecture and governance design baseline. The project-owner exit review is recorded in [PR #57](https://github.com/b3slavko/ppaass/pull/57); the PR remains subject to review and merge. The Phase 0.5 validation gate is mandatory before Phase 1 implementation.
+
+| Workstream | Outcome | Evidence / limitation |
+|---|---|---|
+| W0.1 Product and UX | Complete as an owner-approved desk-based baseline | [PR #24](https://github.com/b3slavko/ppaass/pull/24); no empirical analyst validation. |
+| W0.2 Architecture and contracts | Complete as design artifacts | ADR-0001–0005; C4 L3/L4 and traceability in [PR #27](https://github.com/b3slavko/ppaass/pull/27) and [PR #28](https://github.com/b3slavko/ppaass/pull/28); 56 contracts B0–B9 accepted as documentation, not implementation. |
+| W0.3 Data, evidence and security | Complete as design baseline | [PR #51–#54](https://github.com/b3slavko/ppaass); owner/specialist approvals, retention periods, legal basis and provider data-class approvals remain outstanding. |
+| W0.4 Evaluation design | Complete as evaluation design | [PR #56](https://github.com/b3slavko/ppaass/pull/56); M01–M12 and three-session template; no empirical results or approved numerical thresholds. |
+| W0.5 Exit review and handoff | Prepared for owner approval | [PR #57](https://github.com/b3slavko/ppaass/pull/57); Issue #14 remains the tracking record. |
+
+### Phase 0 exit limitations and mandatory gates
+
+- Persona, journey and UX ergonomics remain desk-based hypotheses; no representative-user sessions have been conducted.
+- C4 and component contracts are documentation baselines; no implementation or diagram-rendering evidence is implied.
+- No browser, accessibility, integration, penetration, load, restore or production-readiness tests are claimed.
+- Named accountable owners, specialist approvals, data classification decisions, retention periods, legal basis and external AI provider/data-class approvals remain unresolved.
+- The 80% traceability threshold remains unapproved.
+- Phase 1 implementation Issues #5–#10 remain blocked until Phase 0.5 receives a Go decision and a separate Phase 1 plan is approved.
+
+The detailed Phase 0.5 work, including the approved prototype component register (42 Core / 4 Light / 10 Out), is maintained separately in [Phase 0.5 Plan](phase-0.5-plan.md).
