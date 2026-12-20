@@ -64,7 +64,7 @@ This tree reflects the documentation files currently tracked in the repository. 
 - Label assumptions and proposed capabilities; do not present them as implemented facts.
 - Keep indexes and relative links synchronized with files actually present in the repository.
 
-## Current baseline
+## Engineering process\n\nThe [PPAASS Prototype Engineering Standard](development/engineering-standard.md) proposes pragmatic TDD, risk-based test coverage, mandatory CI checks for pull requests, and artifact-first Continuous Delivery. It remains pending explicit project-owner approval; it is not yet mandatory agent guidance.\n\n## Current baseline
 
 - The [Project Roadmap](ROADMAP.md) defines proposed delivery phases and exit criteria. It is a planning baseline, not a dated commitment or a statement of implemented functionality.
 - The [Phase Plans register](phase-plans/README.md) indexes canonical phase plans. The [Phase 0 Plan](phase-plans/phase-0-plan.md) is retained as the completed design-baseline execution record; the [Phase 0.5 Plan](phase-plans/phase-0.5-plan.md) is a separate proposed prototype-and-validation plan pending explicit approval.
