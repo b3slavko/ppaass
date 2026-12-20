@@ -216,15 +216,15 @@ export interface components {
             /** Operation Id */
             operation_id: string;
         };
-        /** IngestCorpusDocumentRequest */
-        IngestCorpusDocumentRequest: {
-            /** Filename */
-            filename: string;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IngestCorpusDocumentRequest */
+        IngestCorpusDocumentRequest: {
+            /** Filename */
+            filename: string;
         };
         /** ProcessFactUpdateRequest */
         ProcessFactUpdateRequest: {
