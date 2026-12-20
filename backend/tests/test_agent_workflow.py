@@ -339,3 +339,17 @@ def test_ai_runs_outside_transaction(session, context):
     assert record.snapshot["ai_provenance"]["context_state_version"] == 1
     fact = record.snapshot["confirmed_facts"][0]
     service.update_process_fact(record.id, context, 3, "edit", fact["fact_id"], "Revised")
+
+
+def test_artifact_command_migrates_and_replays(session, context):
+    service = AgentWorkflowService(session)
+    record = service.start(context, "artifact-migration")
+    data = {"kind": "AS_IS", "data": {"label": "Receive request", "order": 1}}
+    result = service.artifact_command(record.id, context, 1, "create", "create", data)
+    assert result.state_version == 2
+    assert result.snapshot["schema_version"] == 2
+    assert len(result.snapshot["as_is"]) == 1
+    replay = service.artifact_command(record.id, context, 1, "create", "create", data)
+    assert replay.state_version == 2
+    with pytest.raises(WorkflowConflict):
+        service.artifact_command(record.id, context, 1, "stale", "create", data)
