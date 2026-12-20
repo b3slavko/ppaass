@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "generate:api": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
+    "verify:api": "npm run generate:api && git diff --exit-code -- ../backend/openapi.json src/api/schema.d.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "4.3.4",
@@ -17,6 +19,7 @@
   },
   "devDependencies": {
     "@types/react": "18.3.18",
-    "@types/react-dom": "18.3.5"
+    "@types/react-dom": "18.3.5",
+    "openapi-typescript": "7.6.1"
   }
 }
