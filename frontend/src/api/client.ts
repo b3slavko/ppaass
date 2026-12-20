@@ -20,7 +20,7 @@ export interface WorkflowRecord {
     quality_gate?: { allowed: boolean; reason: string; blocking_rule_ids: string[]; blocking_finding_ids: string[] };
     next_action?: { action: string; rationale: string; requires_analyst: boolean };
     ai_provenance?: { provider?: string; model?: string; prompt_version?: string; schema_version?: string; trusted?: boolean };
-    evidence_refs?: Array<{ source_id: string; source_version: string; location?: string; document_name?: string }>;
+    evidence_refs?: Array<{ source_id: string; source_version: string; location?: string; document_name?: string; checksum_sha256?: string; page_number?: number }>;
   };
 }
 export class ApiError extends Error {
@@ -55,7 +55,7 @@ export function getAnalysis(context: LocalAnalystContext, workflowId: string) {
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}`, context);
 }
 export function respondToCheckpoint(context: LocalAnalystContext, workflowId: string,
-  body: components["schemas"]["CheckpointResponseRequest"]) {
+  body: components["schemas"]["CheckpointResponseRequest"] & { evidence_pages?: Array<{ document_id: string; version_id: string; page_number: number }> }) {
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/responses`,
     context, { method: "POST", body: JSON.stringify(body) });
 }
