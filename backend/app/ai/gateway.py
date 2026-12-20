@@ -42,26 +42,58 @@ class AIResult:
     usage: dict[str, int | float | None]
 
 
+@dataclass(frozen=True)
+class ModelCapabilities:
+    temperature: bool
+    reasoning_effort: bool
+    version: str = "configured-v1"
+
+
+class ProviderCapabilityRegistry:
+    """Explicit capability profiles; unknown capability is never assumed supported."""
+
+    def resolve(self, provider: str, model: str) -> ModelCapabilities:
+        if provider == "openai" and model.startswith("gpt-4.1"):
+            return ModelCapabilities(temperature=True, reasoning_effort=False)
+        if provider == "fake":
+            return ModelCapabilities(temperature=True, reasoning_effort=True)
+        raise AIError("AI_CAPABILITY_UNKNOWN", "No configured capability profile for provider/model.")
+
+    def validate(self, task: TaskModel) -> ModelCapabilities:
+        profile = self.resolve(task.provider, task.model)
+        if task.temperature is not None and not profile.temperature:
+            raise AIError("AI_CAPABILITY_UNSUPPORTED", "Selected model does not support temperature.")
+        if task.reasoning_effort is not None and not profile.reasoning_effort:
+            raise AIError("AI_CAPABILITY_UNSUPPORTED", "Selected model does not support reasoning effort.")
+        return profile
+
+
 class OpenAICompatibleAdapter:
     """Only this adapter performs provider network I/O; no SDK types escape."""
 
-    def complete(self, task: TaskModel, system: str, user: str, timeout: float = 45) -> AIResult:
+    def complete(
+        self, task: TaskModel, system: str, user: str, timeout: float = 45
+    ) -> AIResult:
         if not task.api_key:
             raise AIError("AI_NOT_CONFIGURED", "Live AI mode requires an API key.")
         payload: dict[str, Any] = {
             "model": task.model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
             "response_format": {"type": "json_object"},
         }
         if task.temperature is not None:
             payload["temperature"] = task.temperature
-        if task.reasoning_effort:
-            payload["reasoning_effort"] = task.reasoning_effort
         body = json.dumps(payload).encode()
         request = Request(
             task.base_url.rstrip("/") + "/chat/completions",
             data=body,
-            headers={"Authorization": f"Bearer {task.api_key}", "Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {task.api_key}",
+                "Content-Type": "application/json",
+            },
             method="POST",
         )
         started = time.monotonic()
@@ -71,14 +103,26 @@ class OpenAICompatibleAdapter:
                 request_id = response.headers.get("x-request-id")
         except HTTPError as exc:
             if exc.code == 401:
-                raise AIError("AI_AUTHENTICATION_FAILED", "AI provider authentication failed.") from exc
+                raise AIError(
+                    "AI_AUTHENTICATION_FAILED", "AI provider authentication failed."
+                ) from exc
             if exc.code == 429:
-                raise AIError("AI_RATE_LIMITED", "AI provider rate limited the request.") from exc
-            raise AIError("AI_PROVIDER_FAILURE", f"AI provider returned HTTP {exc.code}.") from exc
+                raise AIError(
+                    "AI_RATE_LIMITED", "AI provider rate limited the request."
+                ) from exc
+            raise AIError(
+                "AI_PROVIDER_FAILURE", f"AI provider returned HTTP {exc.code}."
+            ) from exc
         except (TimeoutError, URLError, OSError) as exc:
-            raise AIError("AI_UNKNOWN_OUTCOME", "AI request failed or timed out; provider outcome may be unknown.") from exc
+            raise AIError(
+                "AI_UNKNOWN_OUTCOME",
+                "AI request failed or timed out; provider outcome may be unknown.",
+            ) from exc
         if len(raw) > 2_000_000:
-            raise AIError("AI_RESPONSE_TOO_LARGE", "AI provider response exceeded the prototype response limit.")
+            raise AIError(
+                "AI_RESPONSE_TOO_LARGE",
+                "AI provider response exceeded the prototype response limit.",
+            )
         try:
             envelope = json.loads(raw)
             message = envelope["choices"][0]["message"]
@@ -90,20 +134,53 @@ class OpenAICompatibleAdapter:
         except AIError:
             raise
         except (ValueError, KeyError, TypeError, IndexError) as exc:
-            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "AI provider returned an invalid response envelope.") from exc
+            raise AIError(
+                "AI_INVALID_PROVIDER_OUTPUT",
+                "AI provider returned an invalid response envelope.",
+            ) from exc
         usage_raw = envelope.get("usage") or {}
         usage = {
             "prompt_tokens": usage_raw.get("prompt_tokens"),
             "completion_tokens": usage_raw.get("completion_tokens"),
             "total_tokens": usage_raw.get("total_tokens"),
         }
-        logger.info("ai_invocation provider=%s model=%s duration_ms=%s outcome=success", task.provider, task.model, int((time.monotonic()-started)*1000))
-        return AIResult(content, task.provider, task.model, "quality-review-v1", "quality-findings-v1", request_id, int((time.monotonic()-started)*1000), usage)
+        duration = int((time.monotonic() - started) * 1000)
+        logger.info(
+            "ai_invocation provider=%s model=%s duration_ms=%s outcome=success",
+            task.provider,
+            task.model,
+            duration,
+        )
+        return AIResult(
+            content,
+            task.provider,
+            task.model,
+            "quality-review-v1",
+            "quality-findings-v1",
+            request_id,
+            duration,
+            usage,
+        )
 
 
 class AIGateway:
-    def __init__(self, adapter: OpenAICompatibleAdapter | None = None):
+    def __init__(
+        self,
+        adapter: OpenAICompatibleAdapter | None = None,
+        capabilities: ProviderCapabilityRegistry | None = None,
+    ):
         self.adapter = adapter or OpenAICompatibleAdapter()
+        self.capabilities = capabilities or ProviderCapabilityRegistry()
 
     def invoke(self, task: TaskModel, system: str, user: str) -> AIResult:
-        return self.adapter.complete(task, system, user)
+        self.capabilities.validate(task)
+        try:
+            return self.adapter.complete(task, system, user)
+        except AIError as exc:
+            logger.warning(
+                "ai_invocation provider=%s model=%s outcome=%s",
+                task.provider,
+                task.model,
+                exc.code,
+            )
+            raise

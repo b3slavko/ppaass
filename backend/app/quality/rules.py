@@ -13,14 +13,20 @@ RULES = (
 
 
 class RuleSetRegistry:
-    def resolve(self, rule_set_id: str = RULE_SET_ID, version: str = RULE_SET_VERSION) -> tuple[Rule, ...]:
+    def resolve(
+        self,
+        rule_set_id: str = RULE_SET_ID,
+        version: str = RULE_SET_VERSION,
+    ) -> tuple[Rule, ...]:
         if (rule_set_id, version) != (RULE_SET_ID, RULE_SET_VERSION):
             raise ValueError("Unknown immutable rule-set version.")
         return RULES
 
 
 class DeterministicRuleEvaluator:
-    def evaluate(self, facts: dict, rules: tuple[Rule, ...] = RULES) -> tuple[RuleOutcome, ...]:
+    def evaluate(
+        self, facts: dict, rules: tuple[Rule, ...] = RULES
+    ) -> tuple[RuleOutcome, ...]:
         outcomes = []
         for rule in rules:
             value = facts.get(rule.required_fact)
@@ -30,10 +36,14 @@ class DeterministicRuleEvaluator:
             elif value is False:
                 status = "FAIL"
                 rationale = f"Validated process facts explicitly fail '{rule.required_fact}'."
-            elif isinstance(value, str) and value.strip().lower() in {"unknown", "not known", "unsupported"}:
+            elif isinstance(value, str) and value.strip().lower() in {
+                "unknown", "not known", "unsupported",
+            }:
                 status = "INSUFFICIENT_EVIDENCE"
                 rationale = f"The '{rule.required_fact}' fact is explicitly unknown."
-            elif isinstance(value, str) and value.strip().lower() in {"not applicable", "n/a"}:
+            elif isinstance(value, str) and value.strip().lower() in {
+                "not applicable", "n/a",
+            }:
                 status = "NOT_APPLICABLE"
                 rationale = "The analyst marked this fact not applicable."
             else:

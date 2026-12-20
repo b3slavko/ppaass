@@ -11,9 +11,9 @@ from app.agent.next_best_action import NextBestActionSelector
 from app.agent.policy import TransitionPolicy
 from app.agent.ports import (
     AgentTaskPort,
-    QualityEngineAssessmentAdapter,
     FakeAgentTaskAdapter,
     QualityAssessmentPort,
+    QualityEngineAssessmentAdapter,
 )
 from app.agent.quality import QualityGateCoordinator
 from app.agent.repository import WorkflowRepository

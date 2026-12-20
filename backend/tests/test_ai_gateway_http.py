@@ -24,8 +24,11 @@ class FakeResponse:
 
 def task():
     return TaskModel(
-        "QUALITY_REVIEW", "openai", "test-model",
-        "https://api.openai.com/v1", "test-secret",
+        "QUALITY_REVIEW",
+        "openai",
+        "test-model",
+        "https://api.openai.com/v1",
+        "test-secret",
     )
 
 
@@ -65,6 +68,9 @@ def test_provider_timeout_is_unknown_outcome(urlopen):
 def test_live_adapter_requires_key():
     with pytest.raises(AIError):
         OpenAICompatibleAdapter().complete(
-            TaskModel("T", "openai", "m", "https://api.openai.com/v1", None),
-            "s", "u",
+            TaskModel(
+                "T", "openai", "m", "https://api.openai.com/v1", None
+            ),
+            "s",
+            "u",
         )
