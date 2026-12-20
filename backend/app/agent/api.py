@@ -29,6 +29,14 @@ class StartAnalysisRequest(BaseModel):
     analysis_id: str = Field(min_length=1, max_length=36)
 
 
+class EvidencePageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+    page_number: int = Field(ge=1, strict=True)
+
+
 class CheckpointResponseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -37,6 +45,7 @@ class CheckpointResponseRequest(BaseModel):
     checkpoint_id: str = Field(min_length=1, max_length=64)
     response: str = Field(min_length=1, max_length=4000)
     decision: str
+    evidence_pages: list[EvidencePageRequest] = Field(default_factory=list, max_length=19)
 
 
 class ProcessFactUpdateRequest(BaseModel):
@@ -120,6 +129,7 @@ def respond(
         body.checkpoint_id,
         body.response,
         body.decision,
+        [page.model_dump() for page in body.evidence_pages],
     )
     return serialize(record)
 
