@@ -49,6 +49,15 @@ B3 is delivered as ten Draft contract records in [Agent Runtime L4](../c4/level-
 
 B3 establishes these provider/consumer seams: Runtime↔Quality assessment request/result and gate projection; Runtime/Quality↔AI Gateway typed task invocation and candidate result; Runtime↔Project Memory query/proposal with analyst confirmation authority retained by Memory; Quality↔Document Service/Memory evidence resolution with exact source versions; Runtime↔AUTH execution-time authorization and tool policy. Cross-module calls remain logical application ports inside the modular-monolith boundary, not a mandate for REST endpoints or separate deployments. B3 depends on B0/B1 semantics and B2's authenticated Web/API boundary. Open assessment partial-result vocabulary, audit-outage policy and implementation-specific retry/cancellation remain explicit.
 
+
+### 2.5 B4 — AI Gateway internals and provider boundary
+
+B4 defines six Draft records in [AI Gateway L4](../c4/level-4/ai-gateway.md#contract-records--b4-ai-gateway), tracked by [Issue #41](https://github.com/b3slavko/ppaass/issues/41) and delivered by [PR #42](https://github.com/b3slavko/ppaass/pull/42). Scope: AI-01..AI-06 — AI-01/02/03/05 are I/D2; AI-04 and AI-06 are E/D1.
+
+The contracts align the B3 consumer seams (AGT-07 and QLT-02) with one provider-neutral task invocation/result model. AI-01 owns explicit per-task model configuration; AI-02 owns versioned capability facts and rejects unsupported/unknown parameters; AI-03 assembles a pinned invocation; AI-04 is the only provider API adapter; AI-05 validates structure against the exact schema version without asserting domain truth; AI-06 resolves secrets server-side and emits safe observational telemetry. ADR-0005 is preserved: reasoning/temperature are sent only when supported, usage/cost telemetry never enforces quotas or budgets, and no provider-specific business contract is exposed.
+
+Open implementation choices (secret manager, capability discovery governance, protocol subset, telemetry retention/outage behavior, retries/timeouts and schema/config storage) remain unresolved and are coordinated with Issue #17 where relevant. B4 depends on B0–B3.
+
 ## 3. Contract coverage register
 
 The following register is the execution checklist. Every canonical component ID appears exactly once. Depth is the initial planning recommendation and may be changed only with a documented rationale during contract definition.
@@ -163,7 +172,7 @@ Batches are ordered to resolve shared semantics and boundary dependencies before
 | B1 | Identity, authorization and API boundary: AUTH-01..05; API-01..06 | Authenticated context, policy/resource-scope contracts, API transport and application facade | B0; Issue #17 policy inputs where relevant |
 | B2 | Web/API consumer boundary: WEB-07; then WEB-01..06 | Client/server contract, UI view-model/interaction records and provenance/status display semantics | B0–B1 |
 | B3 | Cross-module runtime orchestration: AGT-01, AGT-07..10, AGT-12; QLT-01, QLT-02, QLT-04, QLT-07 | Agent↔Quality, Agent↔AI, Agent↔Memory and Agent↔Authorization contract set | B0–B2 |
-| B4 | AI Gateway internals and provider boundary: AI-01..06 | Task config/capability/invocation/result contracts and provider/secret/telemetry boundary | B0; B3 consumer needs |
+| B4 | AI Gateway internals and provider boundary: AI-01..06 | Task config/capability/invocation/result contracts and provider/secret/telemetry boundary — delivered in [Issue #41](https://github.com/b3slavko/ppaass/issues/41) / [PR #42](https://github.com/b3slavko/ppaass/pull/42) | B0–B3 |
 | B5 | Quality Engine internals: QLT-03, QLT-05, QLT-06 | Finding schema normalization, versioned deterministic rule input/output and registry contracts | B0, B3 |
 | B6 | Document Service: DOC-01..07 | Identity/version/storage-port/adapter/sync/ingestion contracts | B0–B1; ADR-0004; evidence policy input |
 | B7 | Agent Runtime internal collaborators: AGT-02..06, AGT-11, AGT-13 | State, transition, recovery, context, NBA, checkpoint and event records | B3–B6 |
