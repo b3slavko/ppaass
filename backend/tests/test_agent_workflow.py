@@ -288,3 +288,13 @@ def test_pdf_page_provenance_survives_workflow_reload(session, context, monkeypa
     assert ref["page_number"] == 2
     assert ref["checksum_sha256"] == "a" * 64
     assert ref["trust"] == "UNTRUSTED_EVIDENCE"
+
+
+def test_offline_quality_review_produces_unverified_candidates(session, context):
+    service = AgentWorkflowService(session)
+    record = reach_quality_review(service, context, "analysis-quality-fake")
+    facts = service.quality_assessor.assess(record.snapshot)
+    assert facts.candidate_findings
+    assert facts.assessment["provider"] == "fake"
+    assert facts.assessment["findings"][0]["verification_status"] == "UNVERIFIED_CANDIDATE"
+    assert not service.quality_gate.project(facts).allowed
