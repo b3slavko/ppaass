@@ -44,3 +44,9 @@ class SqlAlchemyDocumentRepository:
                 .order_by(DocumentVersionRecord.version_number)
             )
         )
+
+    def list_documents(self, project_id: str) -> list[DocumentRecord]:
+        return list(self.session.scalars(
+            select(DocumentRecord).where(DocumentRecord.project_id == project_id)
+            .order_by(DocumentRecord.filename, DocumentRecord.id)
+        ))
