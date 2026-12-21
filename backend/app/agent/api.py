@@ -251,7 +251,8 @@ def edit_artifact(
     session: Annotated[Session, Depends(get_session)],
 ):
     return apply_artifact_command(session, context, workflow_id, body, "edit", {
-        "kind": kind, "id": item_id, "revision": body.expected_revision, "data": body.data.model_dump(exclude_unset=True),
+        "kind": kind, "id": item_id, "revision": body.expected_revision,
+        "data": body.data.model_dump(exclude_unset=True),
     })
 
 
