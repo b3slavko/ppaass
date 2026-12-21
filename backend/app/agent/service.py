@@ -484,8 +484,9 @@ class AgentWorkflowService:
 
         record = self.get(workflow_id, context)
         payload = {"command": command, "expected_version": expected_version, "data": data}
-        if self.repository.replay(record.id, operation_id, payload):
-            return record
+        replayed = self.repository.replay_record(record, operation_id, payload)
+        if replayed is not None:
+            return replayed
         if record.state_version != expected_version:
             raise WorkflowConflict()
         if record.status == "COMPLETED":
@@ -500,6 +501,8 @@ class AgentWorkflowService:
                           data["decision"], data.get("reason"))
         elif command == "scope":
             domain.put_scope(data["field"], data["text"], data["revision"])
+        elif command == "to_be_disposition":
+            domain.disposition(data["decision"], data.get("reason"))
         else:
             raise WorkflowPolicyError("Unknown artifact command.")
         record.snapshot = domain.snapshot
