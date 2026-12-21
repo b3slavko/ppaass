@@ -54,3 +54,33 @@ def test_scope_projection_requires_confirmation_and_no_na_bypass():
     domain.put_scope("outcome", "N/A", 0)
     domain.decide("SCOPE", "outcome", 1, "CONFIRM")
     assert confirmed_scope_facts(domain.snapshot) == {"trigger": "Request received"}
+
+
+def test_assessment_history_preserves_confirmed_blocker():
+    domain = ArtifactSnapshot({}, "analyst")
+    domain.snapshot["quality_assessment"] = {
+        "findings": [{"finding_id": "f", "severity": "BLOCKER", "disposition": "CONFIRM"}]
+    }
+    domain.put_scope("trigger", "Request", 0)
+    assert "quality_assessment" not in domain.snapshot
+    historical = domain.snapshot["quality_assessments"][-1]
+    assert historical["stale"] is True
+    assert historical["findings"][0]["disposition"] == "CONFIRM"
+
+
+def test_to_be_disposition_and_question_reference():
+    domain = ArtifactSnapshot({}, "analyst")
+    with pytest.raises(WorkflowPolicyError):
+        domain.disposition("DEFER")
+    domain.disposition("DEFER", "Outside current scope")
+    assert domain.snapshot["to_be_disposition"]["status"] == "DEFERRED"
+    domain.disposition("RESUME")
+    assert domain.snapshot["to_be_disposition"]["status"] == "DRAFT"
+    item = domain.create("AS_IS", {"label": "Receive", "order": 1})
+    data = {"question": "Who?", "reason": "Role unknown", "artifact_ref": {
+        "kind": "AS_IS", "id": item["id"], "revision": 1,
+    }}
+    assert domain.create("OPEN_QUESTION", data)["artifact_ref"]["id"] == item["id"]
+    data["artifact_ref"]["revision"] = 2
+    with pytest.raises(WorkflowConflict):
+        domain.create("OPEN_QUESTION", data)
