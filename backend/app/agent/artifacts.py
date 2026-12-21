@@ -132,6 +132,7 @@ class ArtifactSnapshot:
         for assessment in self.snapshot["quality_assessments"]:
             assessment["stale"] = True
         self.snapshot.pop("quality_gate", None)
+        self.snapshot.pop("quality_assessment", None)
 
     def create(self, kind, data):
         collection = self.collection(kind)
@@ -165,6 +166,12 @@ class ArtifactSnapshot:
         self._invalidate_dependents(kind, item_id)
         item.update(values, revision=revision + 1, status="DRAFT",
                     provenance=self._provenance())
+        item.pop("decision_reason", None)
+        if kind == "OPEN_QUESTION":
+            item["status"] = "OPEN"
+            item.pop("answer_or_reason", None)
+        if kind == "BUSINESS_FINDING":
+            item["support_status"] = "LINKED" if item["source_refs"] else "UNSUPPORTED"
         self._stale()
         return item
 
@@ -186,7 +193,8 @@ class ArtifactSnapshot:
             if kind == "TO_BE" and not (
                 any(self._active("RECOMMENDATION", ref)["status"] == "CONFIRMED"
                     for ref in item["recommendation_ids"])
-                or item["as_is_ids"]
+                or any(self._active("AS_IS", ref)["status"] == "CONFIRMED"
+                       for ref in item["as_is_ids"])
             ):
                 raise WorkflowPolicyError("Link confirmed recommendation or AS-IS.")
             item["status"] = "CONFIRMED"
@@ -194,7 +202,10 @@ class ArtifactSnapshot:
         elif decision in {"REJECT", "DEFER"} and reason and reason.strip():
             if decision == "REJECT" and self._dependents(kind, item_id):
                 raise WorkflowPolicyError("Revise dependent artifacts before rejection.")
+            self._invalidate_dependents(kind, item_id)
             item["status"] = {"REJECT": "REJECTED", "DEFER": "DEFERRED"}[decision]
+            item["provenance"].pop("confirmed_by", None)
+            item["provenance"].pop("confirmed_at", None)
             item["decision_reason"] = reason
         else:
             raise WorkflowPolicyError("Invalid artifact decision or missing reason.")
