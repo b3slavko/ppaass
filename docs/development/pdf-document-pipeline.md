@@ -44,3 +44,10 @@ Apply schema changes with `uv run alembic -c alembic.ini upgrade head` after con
 ## Deliberate exclusions
 
 SharePoint (`DOC-05`), S3-compatible storage (`DOC-06`), OCR, participant uploads, arbitrary file ingestion, malware scanning, background jobs and production retention/deletion workflows are not implemented by this work package.
+
+## Source selection and review (82.3.4, #82)
+
+- **D01 B.** The project catalogue and each new finding link require the stored filename to be in the current approved manifest. Withdrawal hides the document and prevents new links, including requests using previously copied IDs. It preserves prior links, history, scoped page reads and exact operation replays. Withdrawal is distinct from deleting stored content.
+- **D02 B.** A new revision of a linked activity or invalidation through the dependency graph requires renewed source review. Preserve the links and archive prior review metadata. Return confirmed dependent findings to draft and keep deferrals deferred. Reviewed sources become linked until the analyst explicitly reviews them again.
+- A decision may include up to 20 distinct reviewed link IDs. Partial review remains LINKED. REVIEWED describes relevance only. Omitting the list preserves the previous decision fingerprint.
+- For manual verification on synthetic data, link and review a page, revise the related activity, reload and verify that the source remains linked without current review metadata. Withdraw the filename in a disposable corpus, then verify the catalogue, a new link attempt (404), and the previous revision. Restore the disposable manifest after the check.

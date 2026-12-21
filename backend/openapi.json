@@ -977,6 +977,50 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WorkflowResponse": {
+        "properties": {
+          "analysis_id": {
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "snapshot": {
+            "additionalProperties": true,
+            "title": "Snapshot",
+            "type": "object"
+          },
+          "state_version": {
+            "title": "State Version",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "workflow_id": {
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow_id",
+          "analysis_id",
+          "project_id",
+          "status",
+          "step",
+          "state_version",
+          "snapshot"
+        ],
+        "title": "WorkflowResponse",
+        "type": "object"
       }
     }
   },
@@ -1516,7 +1560,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -1641,7 +1687,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -1775,7 +1823,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowResponse"
+                }
               }
             },
             "description": "Successful Response"

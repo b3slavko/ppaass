@@ -18,7 +18,13 @@ from app.agent.ports import (
 from app.agent.quality import MandatoryRuleOutcome, QualityGateCoordinator, QualityGateFacts
 from app.agent.repository import WorkflowRepository
 from app.auth.context import RequestContext
-from app.documents.errors import DocumentPipelineError
+from app.common.errors import ApplicationError
+from app.documents.errors import (
+    DocumentNotFound,
+    DocumentPipelineError,
+    IntegrityFailure,
+    StorageFailure,
+)
 from app.documents.service import PdfDocumentService
 
 
@@ -508,10 +514,24 @@ class AgentWorkflowService:
         elif command == "link_source":
             try:
                 resolved = PdfDocumentService.from_config(self.repository.session).resolve_page(
-                    context.project_id, data["document_id"], data["version_id"], data["page_number"]
+                    context.project_id, data["document_id"], data["version_id"],
+                    data["page_number"],
+                    require_approved=True,
                 )
+            except DocumentNotFound as exc:
+                raise ApplicationError(
+                    "NOT_FOUND", "Source unavailable. Check the document, version and page.", 404
+                ) from exc
+            except IntegrityFailure as exc:
+                raise ApplicationError(
+                    exc.code, "Source integrity check failed. Contact the administrator.", 422
+                ) from exc
+            except StorageFailure as exc:
+                raise ApplicationError(
+                    exc.code, "Source storage unavailable. Try again later.", 503
+                ) from exc
             except DocumentPipelineError as exc:
-                raise WorkflowPolicyError("Source page cannot be resolved within this project.") from exc
+                raise WorkflowPolicyError("Cannot read this source. Check the PDF.") from exc
             ref = resolved.reference
             domain.change_source(data["kind"], data["id"], data["revision"], source={
                 "document_id": ref.document_id, "version_id": ref.version_id,

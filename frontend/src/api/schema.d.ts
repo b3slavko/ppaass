@@ -623,6 +623,25 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WorkflowResponse */
+        WorkflowResponse: {
+            /** Analysis Id */
+            analysis_id: string;
+            /** Project Id */
+            project_id: string;
+            /** Snapshot */
+            snapshot: {
+                [key: string]: unknown;
+            };
+            /** State Version */
+            state_version: number;
+            /** Status */
+            status: string;
+            /** Step */
+            step: string;
+            /** Workflow Id */
+            workflow_id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -817,7 +836,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WorkflowResponse"];
                 };
             };
             /** @description Validation Error */
@@ -859,7 +878,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WorkflowResponse"];
                 };
             };
             /** @description Validation Error */
@@ -902,7 +921,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WorkflowResponse"];
                 };
             };
             /** @description Validation Error */

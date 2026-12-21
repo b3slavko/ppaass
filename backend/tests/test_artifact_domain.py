@@ -109,3 +109,37 @@ def test_source_link_review_and_removal_preserve_history():
     assert removed["status"] == "DRAFT"
     assert removed["support_status"] == "UNSUPPORTED"
     assert domain.snapshot["artifact_history"][-1]["source_refs"][0]["link_id"] == link_id
+
+
+@pytest.mark.parametrize("deferred", [False, True])
+def test_changed_activity_requires_new_source_review(deferred):
+    d = ArtifactSnapshot({}, "analyst")
+    a = d.create("AS_IS", {"label": "Manual", "order": 1})
+    kind = "BUSINESS_FINDING"
+    f = d.create(kind, {"problem": "Delay", "activity_ids": [a["id"]]})
+    d.change_source(kind, f["id"], 1, source={"document_id": "doc"})
+    d.decide(kind, f["id"], 2, "CONFIRM")
+    d.review_sources(kind, f["id"], 2, [f["source_refs"][0]["link_id"]])
+    if deferred:
+        d.decide(kind, f["id"], 2, "DEFER", "Check process")
+    d.edit("AS_IS", a["id"], 1, {"label": "Automatic", "order": 1})
+    status = "DEFERRED" if deferred else "DRAFT"
+    assert (f["revision"], f["status"], f["support_status"]) == (3, status, "LINKED")
+    assert "reviewed_by" not in f["source_refs"][0]
+    assert d.snapshot["artifact_history"][-1]["source_refs"][0]["reviewed_by"] == "analyst"
+
+
+def test_twenty_link_limit_and_partial_review():
+    d = ArtifactSnapshot({}, "analyst")
+    kind = "BUSINESS_FINDING"
+    f = d.create(kind, {"problem": "Delay"})
+    for n in range(1, 21):
+        d.change_source(kind, f["id"], n, source={"page_number": n})
+    with pytest.raises(WorkflowPolicyError):
+        d.change_source(kind, f["id"], 21, source={"page_number": 21})
+    d.decide(kind, f["id"], 21, "CONFIRM")
+    ids = [link["link_id"] for link in f["source_refs"]]
+    d.review_sources(kind, f["id"], 21, ids[:-1])
+    assert f["support_status"] == "LINKED"
+    d.review_sources(kind, f["id"], 21, ids[-1:])
+    assert f["support_status"] == "REVIEWED"

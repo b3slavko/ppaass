@@ -158,13 +158,15 @@ class PdfDocumentService:
         )
 
     def resolve_page(
-        self, project_id: str, document_id: str, version_id: str, page_number: int
+        self, project_id: str, document_id: str, version_id: str, page_number: int,
+        *, require_approved: bool = False,
     ) -> ResolvedEvidence:
         document = self.repository.get_document(document_id)
         version = self.repository.get_version(version_id)
         if (
             document is None
             or document.project_id != project_id
+            or (require_approved and document.filename not in self.approved_filenames)
             or version is None
             or version.document_id != document_id
             or page_number < 1

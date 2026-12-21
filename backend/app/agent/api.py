@@ -190,6 +190,16 @@ def dispose_finding(
     ))
 
 
+class WorkflowResponse(BaseModel):
+    workflow_id: str
+    analysis_id: str
+    project_id: str
+    status: str
+    step: str
+    state_version: int
+    snapshot: dict[str, object]
+
+
 class ArtifactCommandRequest(CompleteAnalysisRequest):
     expected_version: int = Field(ge=1, strict=True)
 
@@ -257,7 +267,7 @@ def edit_artifact(
     })
 
 
-@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/decision")
+@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/decision", response_model=WorkflowResponse)
 def decide_artifact(
     workflow_id: str, kind: str, item_id: str, body: ArtifactDecisionRequest,
     context: Annotated[RequestContext, Depends(get_context)],
@@ -266,7 +276,8 @@ def decide_artifact(
     return apply_artifact_command(session, context, workflow_id, body, "decide", {
         "kind": kind, "id": item_id, "revision": body.expected_revision,
         "decision": body.decision, "reason": body.reason,
-        "reviewed_link_ids": body.reviewed_link_ids,
+        # Preserve fingerprints of decisions recorded before source review was introduced.
+        **({"reviewed_link_ids": body.reviewed_link_ids} if body.reviewed_link_ids else {}),
     })
 
 
@@ -298,7 +309,7 @@ class SourceUnlinkRequest(ArtifactCommandRequest):
     reason: str = Field(min_length=1, max_length=4000)
 
 
-@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/sources")
+@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/sources", response_model=WorkflowResponse)
 def link_source(
     workflow_id: str, kind: str, item_id: str, body: SourceLinkRequest,
     context: Annotated[RequestContext, Depends(get_context)],
@@ -311,7 +322,10 @@ def link_source(
     })
 
 
-@router.delete("/{workflow_id}/artifacts/{kind}/{item_id}/sources/{link_id}")
+@router.delete(
+    "/{workflow_id}/artifacts/{kind}/{item_id}/sources/{link_id}",
+    response_model=WorkflowResponse,
+)
 def unlink_source(
     workflow_id: str, kind: str, item_id: str, link_id: str, body: SourceUnlinkRequest,
     context: Annotated[RequestContext, Depends(get_context)],

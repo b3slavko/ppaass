@@ -1,5 +1,5 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.documents.models import DocumentRecord, DocumentVersionRecord
 
@@ -48,5 +48,6 @@ class SqlAlchemyDocumentRepository:
     def list_documents(self, project_id: str) -> list[DocumentRecord]:
         return list(self.session.scalars(
             select(DocumentRecord).where(DocumentRecord.project_id == project_id)
+            .options(selectinload(DocumentRecord.versions))
             .order_by(DocumentRecord.filename, DocumentRecord.id)
         ))

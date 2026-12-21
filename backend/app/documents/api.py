@@ -143,6 +143,10 @@ def list_documents(
     context: Annotated[RequestContext, Depends(get_context)],
     session: Annotated[Session, Depends(get_session)],
 ):
+    try:
+        approved = PdfDocumentService.from_config(session).approved_filenames
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
     repository = SqlAlchemyDocumentRepository(session)
     return [CatalogueDocument(
         document_id=document.id, filename=document.filename,
@@ -150,5 +154,6 @@ def list_documents(
             version_id=version.id, version_number=version.version_number,
             checksum_sha256=version.checksum_sha256, page_count=version.page_count,
             extraction_status=version.extraction_status,
-        ) for version in repository.list_versions(document.id)],
-    ) for document in repository.list_documents(context.project_id)]
+        ) for version in sorted(document.versions, key=lambda v: v.version_number)],
+    ) for document in repository.list_documents(context.project_id)
+        if document.filename in approved]
