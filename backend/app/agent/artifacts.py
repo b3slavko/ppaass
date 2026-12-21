@@ -263,6 +263,54 @@ class ArtifactSnapshot:
                     other.update(status="DRAFT", revision=other["revision"] + 1,
                                  provenance=self._provenance())
 
+    def change_source(self, kind, item_id, revision, source=None, link_id=None, reason=None):
+        if kind != "BUSINESS_FINDING":
+            raise WorkflowPolicyError("Sources are supported only for business findings.")
+        item = self._revision(kind, item_id, revision)
+        self._active(kind, item_id)
+        links = deepcopy(item["source_refs"])
+        if source is not None:
+            if len(links) >= 20:
+                raise WorkflowPolicyError("Source link limit reached.")
+            if any(all(link.get(k) == v for k, v in source.items()) for link in links):
+                raise WorkflowPolicyError("Source already linked.")
+            links.append({**source, "link_id": str(uuid4()), "provenance": self._provenance()})
+        else:
+            if not reason or not reason.strip() or len(reason) > 4000:
+                raise WorkflowPolicyError("Source removal requires a reason.")
+            if not any(link["link_id"] == link_id for link in links):
+                raise WorkflowPolicyError("Unknown source link.")
+            links = [link for link in links if link["link_id"] != link_id]
+        self._archive(kind, item)
+        self._invalidate_dependents(kind, item_id)
+        for link in links:
+            link.pop("reviewed_by", None)
+            link.pop("reviewed_at", None)
+        item.update(source_refs=links, revision=revision + 1, status="DRAFT",
+                    provenance=self._provenance(),
+                    support_status="LINKED" if links else "UNSUPPORTED")
+        item.pop("decision_reason", None)
+        if source is None:
+            item["source_removal_reason"] = reason
+        self._stale()
+        return item
+
+    def review_sources(self, kind, item_id, revision, reviewed_ids):
+        item = self._revision(kind, item_id, revision)
+        if kind != "BUSINESS_FINDING":
+            raise WorkflowPolicyError("Only business finding sources can be reviewed.")
+        links = item["source_refs"]
+        if not set(reviewed_ids) <= {link["link_id"] for link in links}:
+            raise WorkflowPolicyError("Unknown reviewed source link.")
+        for link in links:
+            if link["link_id"] in reviewed_ids:
+                link.update(reviewed_by=self.analyst, reviewed_at=now())
+        item["support_status"] = (
+            "REVIEWED" if links and all(link.get("reviewed_by") for link in links)
+            else "LINKED" if links else "UNSUPPORTED"
+        )
+        self._stale()
+
     def disposition(self, decision, reason=None):
         if decision == "DEFER" and reason and reason.strip() and len(reason) <= 4000:
             self.snapshot["to_be_disposition"] = {"status": "DEFERRED", "reason": reason}
