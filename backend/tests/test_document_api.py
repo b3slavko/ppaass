@@ -410,3 +410,35 @@ def test_live_failure_does_not_fallback(document_api, monkeypatch):
     response = submit_checkpoint(url, initial, "scope", "Synthetic scope")
     assert response.status_code == 504
     assert client.get(url, headers=HEADERS).json() == initial
+
+
+def test_catalogue_and_source_link_integrity(document_api):
+    documents = "/api/v1/projects/project-local/documents"
+    pdf = client.post(documents + "/ingest", headers=HEADERS,
+                      json={"filename": "approved.pdf"}).json()
+    catalogue = client.get(documents, headers=HEADERS)
+    assert catalogue.status_code == 200
+    assert catalogue.json()[0]["filename"] == "approved.pdf"
+    assert catalogue.json()[0]["versions"][0]["version_id"] == pdf["version_id"]
+    denied = client.get(documents.replace("project-local", "other"), headers=HEADERS)
+    assert denied.status_code == 403
+    url, _ = start_workflow()
+    created = client.post(url + "/artifacts", headers=HEADERS, json={
+        "expected_version": 1, "operation_id": "finding", "kind": "BUSINESS_FINDING",
+        "data": {"problem": "Delay"},
+    })
+    assert created.status_code == 200
+    record = created.json()
+    finding = record["snapshot"]["business_findings"][0]
+    endpoint = url + "/artifacts/BUSINESS_FINDING/" + finding["id"] + "/sources"
+    payload = {"expected_version": 2, "expected_revision": 1, "operation_id": "link",
+               "document_id": pdf["document_id"], "version_id": pdf["version_id"],
+               "page_number": 1}
+    invalid = client.post(endpoint, headers=HEADERS, json={**payload, "page_number": 999})
+    assert invalid.status_code in {404, 422}
+    assert client.get(url, headers=HEADERS).json() == record
+    linked = client.post(endpoint, headers=HEADERS, json=payload)
+    assert linked.status_code == 200
+    link = linked.json()["snapshot"]["business_findings"][0]["source_refs"][0]
+    assert link["checksum_sha256"] == pdf["checksum_sha256"]
+    assert client.post(endpoint, headers=HEADERS, json=payload).json() == linked.json()
