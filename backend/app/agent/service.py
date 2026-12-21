@@ -18,6 +18,7 @@ from app.agent.ports import (
 from app.agent.quality import MandatoryRuleOutcome, QualityGateCoordinator, QualityGateFacts
 from app.agent.repository import WorkflowRepository
 from app.auth.context import RequestContext
+from app.documents.errors import DocumentPipelineError
 from app.documents.service import PdfDocumentService
 
 
@@ -505,9 +506,12 @@ class AgentWorkflowService:
                 domain.review_sources(data["kind"], data["id"], data["revision"],
                                       data["reviewed_link_ids"])
         elif command == "link_source":
-            resolved = PdfDocumentService.from_config(self.repository.session).resolve_page(
-                context.project_id, data["document_id"], data["version_id"], data["page_number"]
-            )
+            try:
+                resolved = PdfDocumentService.from_config(self.repository.session).resolve_page(
+                    context.project_id, data["document_id"], data["version_id"], data["page_number"]
+                )
+            except DocumentPipelineError as exc:
+                raise WorkflowPolicyError("Source page cannot be resolved within this project.") from exc
             ref = resolved.reference
             domain.change_source(data["kind"], data["id"], data["revision"], source={
                 "document_id": ref.document_id, "version_id": ref.version_id,
