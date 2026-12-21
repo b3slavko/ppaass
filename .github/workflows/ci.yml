@@ -36,7 +36,7 @@ jobs:
         run: npm ci
       - name: Audit locked Node dependencies
         run: npm audit --audit-level=low
-      - run: npm run generate:api && cat src/api/schema.d.ts && git diff --exit-code -- src/api/schema.d.ts
+      - run: npm run verify:api
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
