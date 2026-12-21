@@ -174,6 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/to-be/disposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** To Be Disposition */
+        post: operations["to_be_disposition_api_v1_projects__project_id__analyses__workflow_id__to_be_disposition_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/context": {
         parameters: {
             query?: never;
@@ -263,12 +280,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Activity */
+        Activity: {
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Role */
+            role?: string | null;
+            /** Transitions */
+            transitions?: components["schemas"]["Transition"][];
+            /** Unknowns */
+            unknowns?: string[];
+        };
         /** ArtifactCreateRequest */
         ArtifactCreateRequest: {
             /** Data */
-            data: {
-                [key: string]: unknown;
-            };
+            data: components["schemas"]["Activity"] | components["schemas"]["Finding"] | components["schemas"]["Recommendation"] | components["schemas"]["ToBe"] | components["schemas"]["OpenQuestion"];
             /** Expected Version */
             expected_version: number;
             /**
@@ -307,6 +335,15 @@ export interface components {
             expected_version: number;
             /** Operation Id */
             operation_id: string;
+        };
+        /** ArtifactRef */
+        ArtifactRef: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Revision */
+            revision: number;
         };
         /** AssessmentRequest */
         AssessmentRequest: {
@@ -357,6 +394,17 @@ export interface components {
             /** Version Id */
             version_id: string;
         };
+        /** Finding */
+        Finding: {
+            /** Activity Ids */
+            activity_ids?: string[];
+            /** Cause Hypothesis */
+            cause_hypothesis?: string | null;
+            /** Impact */
+            impact?: string | null;
+            /** Problem */
+            problem: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -366,6 +414,14 @@ export interface components {
         IngestCorpusDocumentRequest: {
             /** Filename */
             filename: string;
+        };
+        /** OpenQuestion */
+        OpenQuestion: {
+            artifact_ref?: components["schemas"]["ArtifactRef"] | null;
+            /** Question */
+            question: string;
+            /** Reason */
+            reason: string;
         };
         /** ProcessFactUpdateRequest */
         ProcessFactUpdateRequest: {
@@ -382,6 +438,17 @@ export interface components {
             analyst_id: string;
             /** Project Id */
             project_id: string;
+        };
+        /** Recommendation */
+        Recommendation: {
+            /** Change */
+            change: string;
+            /** Expected Benefit */
+            expected_benefit?: string | null;
+            /** Finding Ids */
+            finding_ids?: string[];
+            /** Tradeoff */
+            tradeoff?: string | null;
         };
         /** ScopeRequest */
         ScopeRequest: {
@@ -403,6 +470,46 @@ export interface components {
         StartAnalysisRequest: {
             /** Analysis Id */
             analysis_id: string;
+        };
+        /** ToBe */
+        ToBe: {
+            /** As Is Ids */
+            as_is_ids?: string[];
+            /** Change Rationale */
+            change_rationale: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Recommendation Ids */
+            recommendation_ids?: string[];
+            /** Role */
+            role?: string | null;
+            /** Transitions */
+            transitions?: components["schemas"]["Transition"][];
+            /** Unknowns */
+            unknowns?: string[];
+        };
+        /** ToBeDispositionRequest */
+        ToBeDispositionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "DEFER" | "RESUME";
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** Transition */
+        Transition: {
+            /** Condition */
+            condition?: string | null;
+            /** Target Id */
+            target_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -805,6 +912,46 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScopeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    to_be_disposition_api_v1_projects__project_id__analyses__workflow_id__to_be_disposition_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToBeDispositionRequest"];
             };
         };
         responses: {
