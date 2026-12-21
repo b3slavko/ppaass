@@ -19,6 +19,7 @@ jobs:
       - name: Export and verify OpenAPI document
         run: |
           PYTHONPATH=backend uv run --locked python scripts/export_openapi.py
+          cat backend/openapi.json
           git diff --exit-code -- backend/openapi.json
   frontend:
     runs-on: ubuntu-latest
