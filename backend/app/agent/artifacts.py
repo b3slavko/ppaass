@@ -45,7 +45,14 @@ class ToBe(Activity):
     change_rationale: str = Field(min_length=1, max_length=4000)
 
 
+class ArtifactRef(Data):
+    kind: str = Field(min_length=1, max_length=32)
+    id: str = Field(min_length=1, max_length=36)
+    revision: int = Field(ge=1)
+
+
 class OpenQuestion(Data):
+    artifact_ref: ArtifactRef | None = None
     question: str = Field(min_length=1, max_length=4000)
     reason: str = Field(min_length=1, max_length=4000)
 
@@ -117,6 +124,10 @@ class ArtifactSnapshot:
             self._active(kind, transition["target_id"])
             if not transition["condition"] and not values["unknowns"]:
                 raise WorkflowPolicyError("Record unknown transition conditions.")
+        ref = values.get("artifact_ref")
+        if ref:
+            self._revision(ref["kind"], ref["id"], ref["revision"])
+            self._active(ref["kind"], ref["id"])
         return values
 
     def _active(self, kind, item_id):
@@ -132,7 +143,11 @@ class ArtifactSnapshot:
         for assessment in self.snapshot["quality_assessments"]:
             assessment["stale"] = True
         self.snapshot.pop("quality_gate", None)
-        self.snapshot.pop("quality_assessment", None)
+        current = self.snapshot.pop("quality_assessment", None)
+        if current is not None:
+            historical = {**deepcopy(current), "stale": True}
+            if historical not in self.snapshot["quality_assessments"]:
+                self.snapshot["quality_assessments"].append(historical)
 
     def create(self, kind, data):
         collection = self.collection(kind)
@@ -247,6 +262,15 @@ class ArtifactSnapshot:
                     self._archive(other_kind, other)
                     other.update(status="DRAFT", revision=other["revision"] + 1,
                                  provenance=self._provenance())
+
+    def disposition(self, decision, reason=None):
+        if decision == "DEFER" and reason and reason.strip() and len(reason) <= 4000:
+            self.snapshot["to_be_disposition"] = {"status": "DEFERRED", "reason": reason}
+        elif decision == "RESUME":
+            self.snapshot["to_be_disposition"] = {"status": "DRAFT"}
+        else:
+            raise WorkflowPolicyError("Invalid TO-BE disposition or missing reason.")
+        self._stale()
 
     def put_scope(self, field, text, revision):
         if field not in {"purpose", "trigger", "outcome", "boundary", "roles"}:
