@@ -73,6 +73,10 @@ test('coach trial keeps decisions and exports the context after reload', async (
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByText('Pobierz ślad JSON').click();
+  const dialog = page.getByRole('dialog');
+  await page.route('**/conversation', route=>route.fulfill({status:503,json:{}}), {times:1});
+  await dialog.getByText('Pobierz plik').click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByText('Pobierz plik').click();
   const fs = await import('node:fs/promises');
@@ -80,6 +84,13 @@ test('coach trial keeps decisions and exports the context after reload', async (
   expect(data.turns).toHaveLength(2);
   expect(data.turns[1].context[0].content).toContain('Poproś o raport');
   expect(data.turns[0].mode).toBe('mock');
+  await expect(dialog.getByRole('status')).toContainText((await download).suggestedFilename());
+  await dialog.getByText('Pokaż JSON do skopiowania').click();
+  expect(JSON.parse(await dialog.getByLabel('Ślad JSON').inputValue())).toEqual(data);
+  await dialog.getByText('Zamknij').click();
+  await page.getByText('Pobierz ślad JSON').click();
+  await expect(dialog.getByRole('status')).toBeEmpty();
+  await dialog.getByText('Anuluj').click();
   await page.getByRole('button',{name:'Nowa próba'}).click();
   await expect(page.getByText('Proces testowy A')).toBeVisible();
 });

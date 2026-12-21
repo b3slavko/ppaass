@@ -37,3 +37,6 @@
 .trial-history{padding:8px}
 .trial button{font-size:13px;padding:7px}
 }
+.trial dialog [role=status]{overflow-wrap:anywhere}
+.trial dialog summary{cursor:pointer;margin-bottom:12px}
+.trial dialog textarea{width:100%;height:150px;font:13px monospace}

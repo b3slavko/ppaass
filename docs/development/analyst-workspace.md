@@ -57,3 +57,7 @@ Open `/coach` from the process view in a local test environment. Use a fresh bro
 The browser stores only the current workflow ID for this view. The authorized GET conversation endpoint exports the current saved state. Model failures record a code and attempted context without the raw provider body. Check state before retrying an uncertain outcome. Transport failures before persistence, stale requests, validation errors and unsent drafts are not committed turns. The export excludes the system prompt text, provider headers and secrets from configuration. Analyst-entered text is not anonymized automatically.
 
 The legacy process view remains separate. These trials exercise the conversation and feedback loop only. Artifact proposals, contextual quality and completion remain open under 82.3.5.
+
+### DR-MOCK-01 export retest
+
+The owner confirmed steps 1–5. Step 6 remains open because the dialog closed without feedback. Repeat only the export in the same browser. Match the filename in the dialog to a completed download in browser history and verify the JSON opens. The dialog confirms handoff to the browser only. If downloads are blocked, the expandable text provides a manual copy of the same JSON.

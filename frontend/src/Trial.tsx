@@ -66,18 +66,27 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       setDraft(""); setNotes({});
     });
   }
+  const [file, setFile] = useState<{name:string, json:string} | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
+  function closeExport() {
+    setFile(null);
+    setExportFailed(false);
+    setExporting(false);
+  }
   async function download() {
     if (!record) return;
     setBusy(true);
     try {
+      setExportFailed(false);
       const trace = await api.trace(record);
+      const json = JSON.stringify(trace, null, 2);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(trace, null, 2)], {type:"application/json"}));
+      a.href = URL.createObjectURL(new Blob([json], {type:"application/json"}));
       a.download = "PAC-" + trace.workflow_id + "-v" + trace.state_version + ".json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      setExporting(false);
-    } catch {setError("Nie udało się pobrać śladu. Spróbuj ponownie.");}
+      setFile({name:a.download, json});
+    } catch {setExportFailed(true);}
     finally {setBusy(false);}
   }
   const locked = busy || blocked;
@@ -153,11 +162,20 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         </form>}
       </div>
     </div>
-    {exporting && <dialog ref={d=>{if(d&&!d.open)d.showModal();}} onCancel={()=>setExporting(false)}>
+    {exporting && <dialog ref={d=>{if(d&&!d.open)d.showModal();}} onCancel={e=>busy ? e.preventDefault() : closeExport()}>
       <h2>Eksport śladu próby</h2>
       <p>Plik zawiera pełną treść rozmowy, kontekst, oceny i metadane. Przechowuj go w miejscu przeznaczonym dla materiałów z badań.</p>
-      <button onClick={()=>setExporting(false)}>Anuluj</button>
-      <button className="send" disabled={busy} onClick={()=>void download()}>Pobierz plik</button>
+      <div role="status">
+        {busy ? "Przygotowuję plik…" : file && !exportFailed &&
+          <p>Przekazano plik do pobrania przeglądarce. Sprawdź listę pobrań (Ctrl+J) i poszukaj pliku <strong>{file.name}</strong>.</p>}
+      </div>
+      {exportFailed && <p role="alert">Nie udało się pobrać śladu. Spróbuj ponownie.</p>}
+      {file && <details>
+        <summary>Pokaż JSON do skopiowania</summary>
+        <textarea readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
+      </details>}
+      <button disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</button>
+      <button className="send" disabled={busy} onClick={()=>void download()}>{file ? "Pobierz ponownie" : "Pobierz plik"}</button>
     </dialog>}
   </main>;
 }
