@@ -69,30 +69,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const [file, setFile] = useState<{name:string, json:string, url:string} | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
   const [notice, setNotice] = useState("");
-  const picker = (window as Window & {
-    showSaveFilePicker?: (options:{suggestedName:string}) => Promise<FileSystemFileHandle>
-  }).showSaveFilePicker;
   useEffect(() => {
     if (file) return () => URL.revokeObjectURL(file.url);
   }, [file]);
 
-  async function saveAs() {
-    if (!picker || !file) return;
-    setBusy(true);
-    setNotice("Wybierz miejsce zapisu…");
-    try {
-      const handle = await picker.call(window, {suggestedName:file.name});
-      const stream = await handle.createWritable();
-      setNotice("Zapisuję plik…");
-      await stream.write(file.json);
-      await stream.close();
-      setNotice("Zapisano plik " + handle.name);
-    } catch (error) {
-      setNotice(error instanceof DOMException && error.name === "AbortError"
-        ? "Anulowano zapis."
-        : "Nie udało się zapisać pliku. Użyj linku pobierania lub skopiuj JSON.");
-    } finally {setBusy(false);}
-  }
   function closeExport() {
     setNotice("");
     setFile(null);
@@ -194,9 +174,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       </div>
       {exportFailed && <p role="alert">Nie udało się przygotować śladu. Spróbuj ponownie.</p>}
       {file && <>
-        {picker && <button className="send" disabled={busy} onClick={()=>void saveAs()}>Zapisz jako…</button>}
         <p><a href={file.url} download={file.name}
-          onClick={()=>setNotice("Sprawdź pobrania (Ctrl+J). Aplikacja nie może potwierdzić zapisu przez link.")}>Pobierz plik</a></p>
+          onClick={()=>setNotice("Sprawdź folder pobierania w środowisku, w którym działa przeglądarka. Aplikacja nie może potwierdzić zapisu.")}>Pobierz plik</a></p>
         <details>
           <summary>Pokaż JSON do skopiowania</summary>
           <p>W razie blokady pobierania zaznacz całość (Ctrl+A), skopiuj (Ctrl+C) i zapisz w edytorze tekstu jako plik .json.</p>

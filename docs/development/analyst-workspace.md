@@ -60,4 +60,4 @@ The legacy process view remains separate. These trials exercise the conversation
 
 ### DR-MOCK-01 export retest
 
-The owner confirmed steps 1–5. Step 6 remains open. On retest the preview displayed JSON but download history was empty. Prepare the JSON and choose Save As when available. Confirm that the selected file opens with the expected contents. Only a completed writable stream triggers a save confirmation. The direct download link cannot confirm persistence. Check browser downloads for that path. Manual copying remains available if both paths are blocked.
+DR-MOCK-01 closed with owner acceptance. Steps 1–5 passed. Step 6 passed with a managed-browser limitation. A valid two-turn JSON export (state version 4) was found in the cloud download folder despite empty download history. Managed Chromium denied the native save picker (NotAllowedError). The prototype retains standard download, preview and manual copy. Recheck download location and file contents in the target browser during the synthetic live trial.
