@@ -186,6 +186,9 @@ class ArtifactSnapshot:
             item["status"] = "OPEN"
             item.pop("answer_or_reason", None)
         if kind == "BUSINESS_FINDING":
+            for link in item["source_refs"]:
+                link.pop("reviewed_by", None)
+                link.pop("reviewed_at", None)
             item["support_status"] = "LINKED" if item["source_refs"] else "UNSUPPORTED"
         self._stale()
         return item
