@@ -105,6 +105,8 @@ class AgentWorkflowService:
         evidence_pages: list[dict] | None = None,
     ) -> WorkflowRecord:
         record = self.get(workflow_id, context)
+        if record.snapshot.get("schema_version", 1) != 1:
+            raise WorkflowConflict("Use versioned artifact commands for this analysis.")
         if not operation_id or len(operation_id) > 128:
             raise WorkflowPolicyError("A valid operation ID is required.")
         if not response.strip() or len(response) > 4000:
@@ -314,6 +316,8 @@ class AgentWorkflowService:
         self, workflow_id, context, expected_version, operation_id, finding_id, decision
     ):
         record = self.get(workflow_id, context)
+        if record.snapshot.get("schema_version", 1) != 1:
+            raise WorkflowConflict("Use versioned artifact commands for this analysis.")
         payload = {
             "command": "dispose_finding", "expected_version": expected_version,
             "finding_id": finding_id, "decision": decision,
@@ -365,6 +369,8 @@ class AgentWorkflowService:
         operation_id: str,
     ) -> WorkflowRecord:
         record = self.get(workflow_id, context)
+        if record.snapshot.get("schema_version", 1) != 1:
+            raise WorkflowConflict("Use versioned artifact commands for this analysis.")
         payload = {"command": "complete", "expected_version": expected_version}
         if self.repository.replay(record.id, operation_id, payload):
             return record
@@ -420,6 +426,8 @@ class AgentWorkflowService:
         text: str,
     ) -> WorkflowRecord:
         record = self.get(workflow_id, context)
+        if record.snapshot.get("schema_version", 1) != 1:
+            raise WorkflowConflict("Use versioned artifact commands for this analysis.")
         if not text.strip() or len(text) > 4000:
             raise WorkflowPolicyError("Process fact must contain 1–4000 characters.")
         payload = {
@@ -469,4 +477,36 @@ class AgentWorkflowService:
         }
         return self.repository.save(
             record, expected_version, operation_id, payload, outcome
+        )
+
+    def artifact_command(self, workflow_id, context, expected_version, operation_id, command, data):
+        from app.agent.artifacts import ArtifactSnapshot
+
+        record = self.get(workflow_id, context)
+        payload = {"command": command, "expected_version": expected_version, "data": data}
+        replayed = self.repository.replay_record(record, operation_id, payload)
+        if replayed is not None:
+            return replayed
+        if record.state_version != expected_version:
+            raise WorkflowConflict()
+        if record.status == "COMPLETED":
+            raise WorkflowPolicyError("Completed analyses are read-only.")
+        domain = ArtifactSnapshot(record.snapshot, context.analyst_id)
+        if command == "create":
+            domain.create(data["kind"], data["data"])
+        elif command == "edit":
+            domain.edit(data["kind"], data["id"], data["revision"], data["data"])
+        elif command == "decide":
+            domain.decide(data["kind"], data["id"], data["revision"],
+                          data["decision"], data.get("reason"))
+        elif command == "scope":
+            domain.put_scope(data["field"], data["text"], data["revision"])
+        elif command == "to_be_disposition":
+            domain.disposition(data["decision"], data.get("reason"))
+        else:
+            raise WorkflowPolicyError("Unknown artifact command.")
+        record.snapshot = domain.snapshot
+        return self.repository.save(
+            record, expected_version, operation_id, payload,
+            {"status": record.status, "next_version": expected_version + 1},
         )

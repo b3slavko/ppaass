@@ -2,6 +2,7 @@ import json
 from dataclasses import asdict, dataclass
 from typing import Protocol
 
+from app.agent.artifacts import confirmed_scope_facts
 from app.agent.context import TaskContext
 from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
 from app.ai.configuration import live_task
@@ -115,7 +116,8 @@ class QualityEngineAssessmentAdapter:
         else:
             raise AIError("AI_NOT_CONFIGURED", "Unknown AI mode.")
         assessment = QualityAnalysisService(gateway, task).assess(
-            {}, context_text or "No structured process facts.",
+            confirmed_scope_facts(workflow_snapshot),
+            context_text or "No structured process facts.",
             {(ref["source_id"], ref["source_version"])
              for ref in workflow_snapshot.get("evidence_refs", [])},
         )

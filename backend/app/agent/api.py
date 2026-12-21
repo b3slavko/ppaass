@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header
@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation, ToBe
 from app.agent.service import AgentWorkflowService
 from app.auth.context import (
     LocalProjectMembershipResolver,
@@ -187,3 +188,97 @@ def dispose_finding(
         workflow_id, context, body.expected_version, body.operation_id,
         finding_id, decision,
     ))
+
+
+class ArtifactCommandRequest(CompleteAnalysisRequest):
+    expected_version: int = Field(ge=1, strict=True)
+
+
+class ScopeRequest(ArtifactCommandRequest):
+    field: Literal["purpose", "trigger", "outcome", "boundary", "roles"]
+    text: str = Field(min_length=1, max_length=4000)
+    expected_revision: int = Field(ge=0, strict=True)
+
+
+class ArtifactCreateRequest(ArtifactCommandRequest):
+    kind: Literal["AS_IS", "BUSINESS_FINDING", "RECOMMENDATION", "TO_BE", "OPEN_QUESTION"]
+    data: Activity | Finding | Recommendation | ToBe | OpenQuestion
+
+
+class ArtifactEditRequest(ArtifactCommandRequest):
+    expected_revision: int = Field(ge=1, strict=True)
+    data: dict
+
+
+class ArtifactDecisionRequest(ArtifactCommandRequest):
+    expected_revision: int = Field(ge=1, strict=True)
+    decision: Literal["CONFIRM", "REJECT", "DEFER"]
+    reason: str | None = Field(default=None, max_length=4000)
+
+
+def apply_artifact_command(session, context, workflow_id, body, command, data):
+    return serialize(AgentWorkflowService(session).artifact_command(
+        workflow_id, context, body.expected_version, body.operation_id, command, data
+    ))
+
+
+@router.put("/{workflow_id}/scope")
+def put_scope(
+    workflow_id: str, body: ScopeRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "scope", {
+        "field": body.field, "text": body.text, "revision": body.expected_revision,
+    })
+
+
+@router.post("/{workflow_id}/artifacts")
+def create_artifact(
+    workflow_id: str, body: ArtifactCreateRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "create", {
+        "kind": body.kind, "data": body.data.model_dump(exclude_unset=True),
+    })
+
+
+@router.patch("/{workflow_id}/artifacts/{kind}/{item_id}")
+def edit_artifact(
+    workflow_id: str, kind: str, item_id: str, body: ArtifactEditRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "edit", {
+        "kind": kind, "id": item_id, "revision": body.expected_revision,
+        "data": body.data.model_dump(exclude_unset=True),
+    })
+
+
+@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/decision")
+def decide_artifact(
+    workflow_id: str, kind: str, item_id: str, body: ArtifactDecisionRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "decide", {
+        "kind": kind, "id": item_id, "revision": body.expected_revision,
+        "decision": body.decision, "reason": body.reason,
+    })
+
+
+class ToBeDispositionRequest(ArtifactCommandRequest):
+    decision: Literal["DEFER", "RESUME"]
+    reason: str | None = Field(default=None, max_length=4000)
+
+
+@router.post("/{workflow_id}/to-be/disposition")
+def to_be_disposition(
+    workflow_id: str, body: ToBeDispositionRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "to_be_disposition", {
+        "decision": body.decision, "reason": body.reason,
+    })

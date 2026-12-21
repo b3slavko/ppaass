@@ -1,0 +1,86 @@
+import pytest
+from app.agent.artifacts import ArtifactSnapshot, confirmed_scope_facts
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+
+
+def test_migration_preserves_legacy_without_confirming_scope():
+    legacy = {"confirmed_facts": [{"text": "Legacy prose"}], "quality_assessment": {"id": "old"}}
+    domain = ArtifactSnapshot(legacy, "analyst")
+    assert domain.snapshot["schema_version"] == 2
+    assert domain.snapshot["confirmed_facts"] == legacy["confirmed_facts"]
+    assert domain.snapshot["scope"] == {}
+    assert domain.snapshot["quality_assessments"][0]["stale"] is True
+    assert "schema_version" not in legacy
+
+
+def test_revision_history_and_stale_revision():
+    domain = ArtifactSnapshot({}, "analyst")
+    item = domain.create("AS_IS", {"label": "Receive request", "order": 1})
+    domain.decide("AS_IS", item["id"], 1, "CONFIRM")
+    updated = domain.edit("AS_IS", item["id"], 1, {"label": "Review request", "order": 1})
+    assert updated["revision"] == 2
+    assert updated["status"] == "DRAFT"
+    assert domain.snapshot["artifact_history"][-1]["status"] == "CONFIRMED"
+    with pytest.raises(WorkflowConflict):
+        domain.edit("AS_IS", item["id"], 1, {"label": "Stale", "order": 1})
+
+
+def test_recommendation_requires_confirmed_finding():
+    domain = ArtifactSnapshot({}, "analyst")
+    finding = domain.create("BUSINESS_FINDING", {"problem": "Delay"})
+    recommendation = domain.create(
+        "RECOMMENDATION", {"change": "Simplify", "finding_ids": [finding["id"]]}
+    )
+    with pytest.raises(WorkflowPolicyError):
+        domain.decide("RECOMMENDATION", recommendation["id"], 1, "CONFIRM")
+    domain.decide("BUSINESS_FINDING", finding["id"], 1, "CONFIRM")
+    domain.decide("RECOMMENDATION", recommendation["id"], 1, "CONFIRM")
+    assert recommendation["status"] == "CONFIRMED"
+
+
+def test_unknown_link_and_unknown_schema_rejected():
+    domain = ArtifactSnapshot({}, "analyst")
+    with pytest.raises(WorkflowPolicyError):
+        domain.create("RECOMMENDATION", {"change": "Simplify", "finding_ids": ["unknown"]})
+    with pytest.raises(WorkflowConflict):
+        ArtifactSnapshot({"schema_version": 99}, "analyst")
+
+
+def test_scope_projection_requires_confirmation_and_no_na_bypass():
+    domain = ArtifactSnapshot({}, "analyst")
+    domain.put_scope("trigger", "Request received", 0)
+    assert confirmed_scope_facts(domain.snapshot) == {}
+    domain.decide("SCOPE", "trigger", 1, "CONFIRM")
+    domain.put_scope("outcome", "N/A", 0)
+    domain.decide("SCOPE", "outcome", 1, "CONFIRM")
+    assert confirmed_scope_facts(domain.snapshot) == {"trigger": "Request received"}
+
+
+def test_assessment_history_preserves_confirmed_blocker():
+    domain = ArtifactSnapshot({}, "analyst")
+    domain.snapshot["quality_assessment"] = {
+        "findings": [{"finding_id": "f", "severity": "BLOCKER", "disposition": "CONFIRM"}]
+    }
+    domain.put_scope("trigger", "Request", 0)
+    assert "quality_assessment" not in domain.snapshot
+    historical = domain.snapshot["quality_assessments"][-1]
+    assert historical["stale"] is True
+    assert historical["findings"][0]["disposition"] == "CONFIRM"
+
+
+def test_to_be_disposition_and_question_reference():
+    domain = ArtifactSnapshot({}, "analyst")
+    with pytest.raises(WorkflowPolicyError):
+        domain.disposition("DEFER")
+    domain.disposition("DEFER", "Outside current scope")
+    assert domain.snapshot["to_be_disposition"]["status"] == "DEFERRED"
+    domain.disposition("RESUME")
+    assert domain.snapshot["to_be_disposition"]["status"] == "DRAFT"
+    item = domain.create("AS_IS", {"label": "Receive", "order": 1})
+    data = {"question": "Who?", "reason": "Role unknown", "artifact_ref": {
+        "kind": "AS_IS", "id": item["id"], "revision": 1,
+    }}
+    assert domain.create("OPEN_QUESTION", data)["artifact_ref"]["id"] == item["id"]
+    data["artifact_ref"]["revision"] = 2
+    with pytest.raises(WorkflowConflict):
+        domain.create("OPEN_QUESTION", data)

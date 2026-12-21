@@ -233,3 +233,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
 - 82.3.5: workspace, coaching and contextual quality integration.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
+
+### PR #87 audit follow-up
+
+Owner accepted variant A: A01–A05 in 82.3.3; A06 (v2 completion and current quality gate) explicitly deferred to 82.3.5. PR #87 remains pending verification and approval.

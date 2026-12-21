@@ -38,6 +38,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Artifact */
+        post: operations["create_artifact_api_v1_projects__project_id__analyses__workflow_id__artifacts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/artifacts/{kind}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Artifact */
+        patch: operations["edit_artifact_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/artifacts/{kind}/{item_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Artifact */
+        post: operations["decide_artifact_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/complete": {
         parameters: {
             query?: never;
@@ -100,6 +151,40 @@ export interface paths {
         put?: never;
         /** Respond */
         post: operations["respond_api_v1_projects__project_id__analyses__workflow_id__responses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Scope */
+        put: operations["put_scope_api_v1_projects__project_id__analyses__workflow_id__scope_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/to-be/disposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** To Be Disposition */
+        post: operations["to_be_disposition_api_v1_projects__project_id__analyses__workflow_id__to_be_disposition_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -195,6 +280,71 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Activity */
+        Activity: {
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Role */
+            role?: string | null;
+            /** Transitions */
+            transitions?: components["schemas"]["Transition"][];
+            /** Unknowns */
+            unknowns?: string[];
+        };
+        /** ArtifactCreateRequest */
+        ArtifactCreateRequest: {
+            /** Data */
+            data: components["schemas"]["Activity"] | components["schemas"]["Finding"] | components["schemas"]["Recommendation"] | components["schemas"]["ToBe"] | components["schemas"]["OpenQuestion"];
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "AS_IS" | "BUSINESS_FINDING" | "RECOMMENDATION" | "TO_BE" | "OPEN_QUESTION";
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** ArtifactDecisionRequest */
+        ArtifactDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "CONFIRM" | "REJECT" | "DEFER";
+            /** Expected Revision */
+            expected_revision: number;
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ArtifactEditRequest */
+        ArtifactEditRequest: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Expected Revision */
+            expected_revision: number;
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+        };
+        /** ArtifactRef */
+        ArtifactRef: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Revision */
+            revision: number;
+        };
         /** AssessmentRequest */
         AssessmentRequest: {
             /** Context Text */
@@ -244,6 +394,17 @@ export interface components {
             /** Version Id */
             version_id: string;
         };
+        /** Finding */
+        Finding: {
+            /** Activity Ids */
+            activity_ids?: string[];
+            /** Cause Hypothesis */
+            cause_hypothesis?: string | null;
+            /** Impact */
+            impact?: string | null;
+            /** Problem */
+            problem: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -253,6 +414,14 @@ export interface components {
         IngestCorpusDocumentRequest: {
             /** Filename */
             filename: string;
+        };
+        /** OpenQuestion */
+        OpenQuestion: {
+            artifact_ref?: components["schemas"]["ArtifactRef"] | null;
+            /** Question */
+            question: string;
+            /** Reason */
+            reason: string;
         };
         /** ProcessFactUpdateRequest */
         ProcessFactUpdateRequest: {
@@ -270,10 +439,77 @@ export interface components {
             /** Project Id */
             project_id: string;
         };
+        /** Recommendation */
+        Recommendation: {
+            /** Change */
+            change: string;
+            /** Expected Benefit */
+            expected_benefit?: string | null;
+            /** Finding Ids */
+            finding_ids?: string[];
+            /** Tradeoff */
+            tradeoff?: string | null;
+        };
+        /** ScopeRequest */
+        ScopeRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "purpose" | "trigger" | "outcome" | "boundary" | "roles";
+            /** Operation Id */
+            operation_id: string;
+            /** Text */
+            text: string;
+        };
         /** StartAnalysisRequest */
         StartAnalysisRequest: {
             /** Analysis Id */
             analysis_id: string;
+        };
+        /** ToBe */
+        ToBe: {
+            /** As Is Ids */
+            as_is_ids?: string[];
+            /** Change Rationale */
+            change_rationale: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Recommendation Ids */
+            recommendation_ids?: string[];
+            /** Role */
+            role?: string | null;
+            /** Transitions */
+            transitions?: components["schemas"]["Transition"][];
+            /** Unknowns */
+            unknowns?: string[];
+        };
+        /** ToBeDispositionRequest */
+        ToBeDispositionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "DEFER" | "RESUME";
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** Transition */
+        Transition: {
+            /** Condition */
+            condition?: string | null;
+            /** Target Id */
+            target_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -351,6 +587,130 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_artifact_api_v1_projects__project_id__analyses__workflow_id__artifacts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_artifact_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                kind: string;
+                item_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactEditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_artifact_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                kind: string;
+                item_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactDecisionRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -512,6 +872,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CheckpointResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_scope_api_v1_projects__project_id__analyses__workflow_id__scope_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    to_be_disposition_api_v1_projects__project_id__analyses__workflow_id__to_be_disposition_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToBeDispositionRequest"];
             };
         };
         responses: {
