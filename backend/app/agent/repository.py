@@ -51,6 +51,15 @@ class WorkflowRepository:
             raise WorkflowConflict("Operation ID was reused with different input.")
         return True
 
+    def replay_record(self, record, operation_id, payload):
+        if not self.replay(record.id, operation_id, payload):
+            return None
+        previous = self.find_operation(record.id, operation_id)
+        values = previous.outcome.get("record")
+        if values is None:
+            raise WorkflowConflict("Historical operation has no recorded response.")
+        return WorkflowRecord(**values)
+
     def save(
         self,
         record: WorkflowRecord,
@@ -84,7 +93,11 @@ class WorkflowRepository:
                 workflow_id=record.id,
                 operation_id=operation_id,
                 request_fingerprint=self.fingerprint(payload),
-                outcome=outcome,
+                outcome={**outcome, "record": {
+                    "id": record.id, "analysis_id": record.analysis_id,
+                    "project_id": record.project_id, "analyst_id": record.analyst_id,
+                    **values,
+                }},
             )
         )
         self.session.commit()
