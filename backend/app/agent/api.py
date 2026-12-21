@@ -207,11 +207,12 @@ class ArtifactCreateRequest(ArtifactCommandRequest):
 
 class ArtifactEditRequest(ArtifactCommandRequest):
     expected_revision: int = Field(ge=1, strict=True)
-    data: dict
+    data: Activity | Finding | Recommendation | ToBe | OpenQuestion
 
 
 class ArtifactDecisionRequest(ArtifactCommandRequest):
     expected_revision: int = Field(ge=1, strict=True)
+    reviewed_link_ids: list[str] = Field(default_factory=list, max_length=20)
     decision: Literal["CONFIRM", "REJECT", "DEFER"]
     reason: str | None = Field(default=None, max_length=4000)
 
@@ -265,6 +266,7 @@ def decide_artifact(
     return apply_artifact_command(session, context, workflow_id, body, "decide", {
         "kind": kind, "id": item_id, "revision": body.expected_revision,
         "decision": body.decision, "reason": body.reason,
+        "reviewed_link_ids": body.reviewed_link_ids,
     })
 
 
@@ -281,4 +283,41 @@ def to_be_disposition(
 ):
     return apply_artifact_command(session, context, workflow_id, body, "to_be_disposition", {
         "decision": body.decision, "reason": body.reason,
+    })
+
+
+class SourceLinkRequest(ArtifactCommandRequest):
+    expected_revision: int = Field(ge=1, strict=True)
+    document_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+    page_number: int = Field(ge=1, strict=True)
+
+
+class SourceUnlinkRequest(ArtifactCommandRequest):
+    expected_revision: int = Field(ge=1, strict=True)
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/sources")
+def link_source(
+    workflow_id: str, kind: str, item_id: str, body: SourceLinkRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "link_source", {
+        "kind": kind, "id": item_id, "revision": body.expected_revision,
+        "document_id": body.document_id, "version_id": body.version_id,
+        "page_number": body.page_number,
+    })
+
+
+@router.delete("/{workflow_id}/artifacts/{kind}/{item_id}/sources/{link_id}")
+def unlink_source(
+    workflow_id: str, kind: str, item_id: str, link_id: str, body: SourceUnlinkRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "unlink_source", {
+        "kind": kind, "id": item_id, "revision": body.expected_revision,
+        "link_id": link_id, "reason": body.reason,
     })
