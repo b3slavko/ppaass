@@ -499,6 +499,23 @@ class AgentWorkflowService:
         elif command == "decide":
             domain.decide(data["kind"], data["id"], data["revision"],
                           data["decision"], data.get("reason"))
+            if data.get("reviewed_link_ids"):
+                if data["decision"] != "CONFIRM":
+                    raise WorkflowPolicyError("Source review requires confirmation.")
+                domain.review_sources(data["kind"], data["id"], data["revision"],
+                                      data["reviewed_link_ids"])
+        elif command == "link_source":
+            resolved = PdfDocumentService.from_config(self.repository.session).resolve_page(
+                context.project_id, data["document_id"], data["version_id"], data["page_number"]
+            )
+            ref = resolved.reference
+            domain.change_source(data["kind"], data["id"], data["revision"], source={
+                "document_id": ref.document_id, "version_id": ref.version_id,
+                "page_number": ref.page_number, "checksum_sha256": ref.checksum_sha256,
+            })
+        elif command == "unlink_source":
+            domain.change_source(data["kind"], data["id"], data["revision"],
+                                 link_id=data["link_id"], reason=data["reason"])
         elif command == "scope":
             domain.put_scope(data["field"], data["text"], data["revision"])
         elif command == "to_be_disposition":
