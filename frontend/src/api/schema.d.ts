@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/artifacts/{kind}/{item_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link Source */
+        post: operations["link_source_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/artifacts/{kind}/{item_id}/sources/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink Source */
+        delete: operations["unlink_source_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__sources__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/complete": {
         parameters: {
             query?: never;
@@ -200,6 +234,23 @@ export interface paths {
         };
         /** Get Project Context */
         get: operations["get_project_context_api_v1_projects__project_id__context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Documents */
+        get: operations["list_documents_api_v1_projects__project_id__documents_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -322,13 +373,13 @@ export interface components {
             operation_id: string;
             /** Reason */
             reason?: string | null;
+            /** Reviewed Link Ids */
+            reviewed_link_ids?: string[];
         };
         /** ArtifactEditRequest */
         ArtifactEditRequest: {
             /** Data */
-            data: {
-                [key: string]: unknown;
-            };
+            data: components["schemas"]["Activity"] | components["schemas"]["Finding"] | components["schemas"]["Recommendation"] | components["schemas"]["ToBe"] | components["schemas"]["OpenQuestion"];
             /** Expected Revision */
             expected_revision: number;
             /** Expected Version */
@@ -362,6 +413,28 @@ export interface components {
             facts?: {
                 [key: string]: unknown;
             };
+        };
+        /** CatalogueDocument */
+        CatalogueDocument: {
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string;
+            /** Versions */
+            versions: components["schemas"]["CatalogueVersion"][];
+        };
+        /** CatalogueVersion */
+        CatalogueVersion: {
+            /** Checksum Sha256 */
+            checksum_sha256: string;
+            /** Extraction Status */
+            extraction_status: string;
+            /** Page Count */
+            page_count: number;
+            /** Version Id */
+            version_id: string;
+            /** Version Number */
+            version_number: number;
         };
         /** CheckpointResponseRequest */
         CheckpointResponseRequest: {
@@ -466,6 +539,32 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SourceLinkRequest */
+        SourceLinkRequest: {
+            /** Document Id */
+            document_id: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Page Number */
+            page_number: number;
+            /** Version Id */
+            version_id: string;
+        };
+        /** SourceUnlinkRequest */
+        SourceUnlinkRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Reason */
+            reason: string;
+        };
         /** StartAnalysisRequest */
         StartAnalysisRequest: {
             /** Analysis Id */
@@ -523,6 +622,25 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WorkflowResponse */
+        WorkflowResponse: {
+            /** Analysis Id */
+            analysis_id: string;
+            /** Project Id */
+            project_id: string;
+            /** Snapshot */
+            snapshot: {
+                [key: string]: unknown;
+            };
+            /** State Version */
+            state_version: number;
+            /** Status */
+            status: string;
+            /** Step */
+            step: string;
+            /** Workflow Id */
+            workflow_id: string;
         };
     };
     responses: never;
@@ -718,7 +836,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_source_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__sources_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                kind: string;
+                item_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_source_api_v1_projects__project_id__analyses__workflow_id__artifacts__kind___item_id__sources__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                kind: string;
+                item_id: string;
+                link_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceUnlinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
                 };
             };
             /** @description Validation Error */
@@ -997,6 +1200,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectContextResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_documents_api_v1_projects__project_id__documents_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueDocument"][];
                 };
             };
             /** @description Validation Error */

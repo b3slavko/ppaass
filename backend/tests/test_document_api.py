@@ -410,3 +410,146 @@ def test_live_failure_does_not_fallback(document_api, monkeypatch):
     response = submit_checkpoint(url, initial, "scope", "Synthetic scope")
     assert response.status_code == 504
     assert client.get(url, headers=HEADERS).json() == initial
+
+
+def test_catalogue_and_source_link_integrity(document_api):
+    documents = "/api/v1/projects/project-local/documents"
+    pdf = client.post(documents + "/ingest", headers=HEADERS,
+                      json={"filename": "approved.pdf"}).json()
+    catalogue = client.get(documents, headers=HEADERS)
+    assert catalogue.status_code == 200
+    assert catalogue.json()[0]["filename"] == "approved.pdf"
+    assert catalogue.json()[0]["versions"][0]["version_id"] == pdf["version_id"]
+    denied = client.get(documents.replace("project-local", "other"), headers=HEADERS)
+    assert denied.status_code == 403
+    url, _ = start_workflow()
+    created = client.post(url + "/artifacts", headers=HEADERS, json={
+        "expected_version": 1, "operation_id": "finding", "kind": "BUSINESS_FINDING",
+        "data": {"problem": "Delay"},
+    })
+    assert created.status_code == 200
+    record = created.json()
+    finding = record["snapshot"]["business_findings"][0]
+    endpoint = url + "/artifacts/BUSINESS_FINDING/" + finding["id"] + "/sources"
+    payload = {"expected_version": 2, "expected_revision": 1, "operation_id": "link",
+               "document_id": pdf["document_id"], "version_id": pdf["version_id"],
+               "page_number": 1}
+    invalid = client.post(endpoint, headers=HEADERS, json={**payload, "page_number": 999})
+    assert invalid.status_code in {404, 422}
+    assert client.get(url, headers=HEADERS).json() == record
+    linked = client.post(endpoint, headers=HEADERS, json=payload)
+    assert linked.status_code == 200
+    link = linked.json()["snapshot"]["business_findings"][0]["source_refs"][0]
+    assert link["checksum_sha256"] == pdf["checksum_sha256"]
+    assert client.post(endpoint, headers=HEADERS, json=payload).json() == linked.json()
+    assert client.post(endpoint, headers=HEADERS, json={
+        **payload, "page_number": 2,
+    }).status_code == 409
+    decision = {"expected_version": 3, "expected_revision": 2, "operation_id": "review",
+                "decision": "CONFIRM", "reviewed_link_ids": [link["link_id"]]}
+    decision_url = endpoint.removesuffix("/sources") + "/decision"
+    for ids in [["bogus"], [link["link_id"]] * 2]:
+        assert client.post(decision_url, headers=HEADERS, json={
+            **decision, "reviewed_link_ids": ids,
+        }).status_code == 422
+    reviewed = client.post(decision_url, headers=HEADERS, json=decision)
+    assert reviewed.json()["snapshot"]["business_findings"][0]["support_status"] == "REVIEWED"
+    delete = {"operation_id": "remove", "expected_version": 4,
+              "expected_revision": 2, "reason": "Not relevant"}
+    target = endpoint + "/" + link["link_id"]
+    removed = client.request("DELETE", target, headers=HEADERS, json=delete)
+    assert removed.status_code == 200
+    assert client.request("DELETE", target, headers=HEADERS, json=delete).json() == removed.json()
+    snapshot = client.get(url, headers=HEADERS).json()["snapshot"]
+    assert snapshot["business_findings"][0]["support_status"] == "UNSUPPORTED"
+    assert snapshot["artifact_history"][-1]["support_status"] == "REVIEWED"
+
+
+def test_withdrawal_preserves_history_and_blocks_new_links(document_api, tmp_path):
+    docs = "/api/v1/projects/project-local/documents"
+    pdf = client.post(docs + "/ingest", headers=HEADERS, json={"filename": "approved.pdf"}).json()
+    url, _ = start_workflow()
+    kind = "BUSINESS_FINDING"
+    for i in range(2):
+        result = client.post(url + "/artifacts", headers=HEADERS, json={
+            "expected_version": i + 1, "operation_id": f"create{i}", "kind": kind,
+            "data": {"problem": f"Delay {i}"},
+        }).json()
+    first, second = [url + "/artifacts/" + kind + "/" + f["id"] + "/sources"
+                     for f in result["snapshot"]["business_findings"]]
+    body = {"operation_id": "link", "expected_version": 3, "expected_revision": 1,
+            "document_id": pdf["document_id"], "version_id": pdf["version_id"], "page_number": 1}
+    saved = client.post(first, headers=HEADERS, json=body)
+    assert saved.status_code == 200
+    (tmp_path / "corpus" / "manifest.json").write_text('{"files":[]}')
+    assert client.get(docs, headers=HEADERS).json() == []
+    assert client.post(first, headers=HEADERS, json=body).json() == saved.json()
+    denied = client.post(second, headers=HEADERS, json={
+        **body, "operation_id": "new", "expected_version": 4,
+    })
+    assert denied.status_code == 404
+    assert client.get(url, headers=HEADERS).json() == saved.json()
+
+
+def test_source_commands_return_typed_workflow():
+    for path, methods in app.openapi()["paths"].items():
+        if "/sources" in path or path.endswith("/{item_id}/decision"):
+            for op in methods.values():
+                schema = op["responses"]["200"]["content"]["application/json"]["schema"]
+                assert schema["$ref"].endswith("/WorkflowResponse")
+
+
+def test_legacy_decision_fingerprint(document_api):
+    from app.agent.repository import WorkflowRepository
+
+    url, record = start_workflow()
+    kind = "BUSINESS_FINDING"
+    created = client.post(url + "/artifacts", headers=HEADERS, json={
+        "expected_version": 1, "operation_id": "create", "kind": kind,
+        "data": {"problem": "Delay"},
+    }).json()
+    item = created["snapshot"]["business_findings"][0]["id"]
+    endpoint = f"{url}/artifacts/{kind}/{item}/decision"
+    body = {"operation_id": "confirm", "expected_version": 2, "expected_revision": 1,
+            "decision": "CONFIRM"}
+    confirmed = client.post(endpoint, headers=HEADERS, json=body)
+    assert confirmed.status_code == 200
+    legacy = {"command": "decide", "expected_version": 2, "data": {
+        "kind": kind, "id": item, "revision": 1, "decision": "CONFIRM", "reason": None,
+    }}
+    sessions = app.dependency_overrides[agent_session]()
+    with next(sessions) as session:
+        repo = WorkflowRepository(session)
+        op = repo.find_operation(record["workflow_id"], "confirm")
+        assert op.request_fingerprint == repo.fingerprint(legacy)
+    assert client.post(endpoint, headers=HEADERS, json={
+        **body, "reviewed_link_ids": [],
+    }).json() == confirmed.json()
+
+
+def test_link_scope_and_integrity(document_api, tmp_path):
+    from app.documents.service import PdfDocumentService
+
+    docs = "/api/v1/projects/project-local/documents"
+    sessions = app.dependency_overrides[get_session]()
+    with next(sessions) as session:
+        other = PdfDocumentService.from_config(session).ingest_corpus_file("other", "approved.pdf")
+    assert client.get(docs, headers=HEADERS).json() == []
+    pdf = client.post(docs + "/ingest", headers=HEADERS, json={"filename": "approved.pdf"}).json()
+    url, _ = start_workflow()
+    record = client.post(url + "/artifacts", headers=HEADERS, json={
+        "expected_version": 1, "operation_id": "create", "kind": "BUSINESS_FINDING",
+        "data": {"problem": "Delay"},
+    }).json()
+    item = record["snapshot"]["business_findings"][0]["id"]
+    endpoint = f"{url}/artifacts/BUSINESS_FINDING/{item}/sources"
+    body = {"expected_version": 2, "expected_revision": 1, "operation_id": "link",
+            "document_id": pdf["document_id"], "version_id": pdf["version_id"], "page_number": 1}
+    for change in [{"version_id": other.version_id}, {"version_id": "missing"},
+                   {"version_id": other.version_id, "document_id": other.document_id}]:
+        assert client.post(endpoint, headers=HEADERS, json={**body, **change}).status_code == 404
+    for path in (tmp_path / "storage").rglob("*"):
+        if path.is_file():
+            path.write_bytes(b"corrupt")
+    assert client.post(endpoint, headers=HEADERS, json=body).status_code == 422
+    assert client.get(url, headers=HEADERS).json() == record

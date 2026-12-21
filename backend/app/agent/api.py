@@ -190,6 +190,16 @@ def dispose_finding(
     ))
 
 
+class WorkflowResponse(BaseModel):
+    workflow_id: str
+    analysis_id: str
+    project_id: str
+    status: str
+    step: str
+    state_version: int
+    snapshot: dict[str, object]
+
+
 class ArtifactCommandRequest(CompleteAnalysisRequest):
     expected_version: int = Field(ge=1, strict=True)
 
@@ -207,11 +217,12 @@ class ArtifactCreateRequest(ArtifactCommandRequest):
 
 class ArtifactEditRequest(ArtifactCommandRequest):
     expected_revision: int = Field(ge=1, strict=True)
-    data: dict
+    data: Activity | Finding | Recommendation | ToBe | OpenQuestion
 
 
 class ArtifactDecisionRequest(ArtifactCommandRequest):
     expected_revision: int = Field(ge=1, strict=True)
+    reviewed_link_ids: list[str] = Field(default_factory=list, max_length=20)
     decision: Literal["CONFIRM", "REJECT", "DEFER"]
     reason: str | None = Field(default=None, max_length=4000)
 
@@ -256,7 +267,7 @@ def edit_artifact(
     })
 
 
-@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/decision")
+@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/decision", response_model=WorkflowResponse)
 def decide_artifact(
     workflow_id: str, kind: str, item_id: str, body: ArtifactDecisionRequest,
     context: Annotated[RequestContext, Depends(get_context)],
@@ -265,6 +276,8 @@ def decide_artifact(
     return apply_artifact_command(session, context, workflow_id, body, "decide", {
         "kind": kind, "id": item_id, "revision": body.expected_revision,
         "decision": body.decision, "reason": body.reason,
+        # Preserve fingerprints of decisions recorded before source review was introduced.
+        **({"reviewed_link_ids": body.reviewed_link_ids} if body.reviewed_link_ids else {}),
     })
 
 
@@ -281,4 +294,44 @@ def to_be_disposition(
 ):
     return apply_artifact_command(session, context, workflow_id, body, "to_be_disposition", {
         "decision": body.decision, "reason": body.reason,
+    })
+
+
+class SourceLinkRequest(ArtifactCommandRequest):
+    expected_revision: int = Field(ge=1, strict=True)
+    document_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+    page_number: int = Field(ge=1, strict=True)
+
+
+class SourceUnlinkRequest(ArtifactCommandRequest):
+    expected_revision: int = Field(ge=1, strict=True)
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/{workflow_id}/artifacts/{kind}/{item_id}/sources", response_model=WorkflowResponse)
+def link_source(
+    workflow_id: str, kind: str, item_id: str, body: SourceLinkRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "link_source", {
+        "kind": kind, "id": item_id, "revision": body.expected_revision,
+        "document_id": body.document_id, "version_id": body.version_id,
+        "page_number": body.page_number,
+    })
+
+
+@router.delete(
+    "/{workflow_id}/artifacts/{kind}/{item_id}/sources/{link_id}",
+    response_model=WorkflowResponse,
+)
+def unlink_source(
+    workflow_id: str, kind: str, item_id: str, link_id: str, body: SourceUnlinkRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return apply_artifact_command(session, context, workflow_id, body, "unlink_source", {
+        "kind": kind, "id": item_id, "revision": body.expected_revision,
+        "link_id": link_id, "reason": body.reason,
     })

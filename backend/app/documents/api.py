@@ -17,6 +17,7 @@ from app.documents.errors import (
     InvalidDocument,
     UnsupportedDocument,
 )
+from app.documents.repository import SqlAlchemyDocumentRepository
 from app.documents.service import PdfDocumentService
 
 router = APIRouter(
@@ -121,3 +122,38 @@ def resolve_document_page(
         "text": resolved.text,
         "trust": "UNTRUSTED_EVIDENCE",
     }
+
+
+class CatalogueVersion(BaseModel):
+    version_id: str
+    version_number: int
+    checksum_sha256: str
+    page_count: int
+    extraction_status: str
+
+
+class CatalogueDocument(BaseModel):
+    document_id: str
+    filename: str
+    versions: list[CatalogueVersion]
+
+
+@router.get("", response_model=list[CatalogueDocument])
+def list_documents(
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    try:
+        approved = PdfDocumentService.from_config(session).approved_filenames
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
+    repository = SqlAlchemyDocumentRepository(session)
+    return [CatalogueDocument(
+        document_id=document.id, filename=document.filename,
+        versions=[CatalogueVersion(
+            version_id=version.id, version_number=version.version_number,
+            checksum_sha256=version.checksum_sha256, page_count=version.page_count,
+            extraction_status=version.extraction_status,
+        ) for version in sorted(document.versions, key=lambda v: v.version_number)],
+    ) for document in repository.list_documents(context.project_id)
+        if document.filename in approved]
