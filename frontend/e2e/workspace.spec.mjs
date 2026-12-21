@@ -74,13 +74,26 @@ test('coach trial keeps decisions and exports the context after reload', async (
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByText('Pobierz ślad JSON').click();
   const dialog = page.getByRole('dialog');
+  await page.evaluate(() => {
+    window.showSaveFilePicker = async () => ({
+      name:'test.json',
+      createWritable:async () => ({
+        write:async text => {window.pendingText = text;},
+        close:async () => {window.savedText = window.pendingText;}
+      })
+    });
+  });
   await page.route('**/conversation', route=>route.fulfill({status:503,json:{}}), {times:1});
-  await dialog.getByText('Pobierz plik').click();
+  await dialog.getByText('Przygotuj JSON').click();
   await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByText('Przygotuj JSON').click();
+  await dialog.getByText('Zapisz jako…').click();
+  await expect(dialog.getByRole('status')).toContainText('Zapisano plik test.json');
   const download = page.waitForEvent('download');
   await page.getByText('Pobierz plik').click();
   const fs = await import('node:fs/promises');
   const data = JSON.parse(await fs.readFile(await (await download).path(), 'utf8'));
+  expect(JSON.parse(await page.evaluate(()=>window.savedText))).toEqual(data);
   expect(data.turns).toHaveLength(2);
   expect(data.turns[1].context[0].content).toContain('Poproś o raport');
   expect(data.turns[0].mode).toBe('mock');

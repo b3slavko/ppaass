@@ -66,26 +66,49 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       setDraft(""); setNotes({});
     });
   }
-  const [file, setFile] = useState<{name:string, json:string} | null>(null);
+  const [file, setFile] = useState<{name:string, json:string, url:string} | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
+  const [notice, setNotice] = useState("");
+  const picker = (window as Window & {
+    showSaveFilePicker?: (options:{suggestedName:string}) => Promise<FileSystemFileHandle>
+  }).showSaveFilePicker;
+  useEffect(() => {
+    if (file) return () => URL.revokeObjectURL(file.url);
+  }, [file]);
+
+  async function saveAs() {
+    if (!picker || !file) return;
+    setBusy(true);
+    setNotice("Wybierz miejsce zapisu…");
+    try {
+      const handle = await picker.call(window, {suggestedName:file.name});
+      const stream = await handle.createWritable();
+      setNotice("Zapisuję plik…");
+      await stream.write(file.json);
+      await stream.close();
+      setNotice("Zapisano plik " + handle.name);
+    } catch (error) {
+      setNotice(error instanceof DOMException && error.name === "AbortError"
+        ? "Anulowano zapis."
+        : "Nie udało się zapisać pliku. Użyj linku pobierania lub skopiuj JSON.");
+    } finally {setBusy(false);}
+  }
   function closeExport() {
+    setNotice("");
     setFile(null);
     setExportFailed(false);
     setExporting(false);
   }
-  async function download() {
+  async function prepareExport() {
     if (!record) return;
     setBusy(true);
     try {
       setExportFailed(false);
       const trace = await api.trace(record);
       const json = JSON.stringify(trace, null, 2);
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([json], {type:"application/json"}));
-      a.download = "PAC-" + trace.workflow_id + "-v" + trace.state_version + ".json";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      setFile({name:a.download, json});
+      const name = "PAC-" + trace.workflow_id + "-v" + trace.state_version + ".json";
+      const url = URL.createObjectURL(new Blob([json], {type:"application/json"}));
+      setFile({name, json, url});
     } catch {setExportFailed(true);}
     finally {setBusy(false);}
   }
@@ -166,16 +189,22 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       <h2>Eksport śladu próby</h2>
       <p>Plik zawiera pełną treść rozmowy, kontekst, oceny i metadane. Przechowuj go w miejscu przeznaczonym dla materiałów z badań.</p>
       <div role="status">
-        {busy ? "Przygotowuję plik…" : file && !exportFailed &&
-          <p>Przekazano plik do pobrania przeglądarce. Sprawdź listę pobrań (Ctrl+J) i poszukaj pliku <strong>{file.name}</strong>.</p>}
+        {file ? <><strong>{file.name}</strong><p>{notice || "JSON gotowy do zapisu."}</p></>
+          : busy && "Przygotowuję plik…"}
       </div>
-      {exportFailed && <p role="alert">Nie udało się pobrać śladu. Spróbuj ponownie.</p>}
-      {file && <details>
-        <summary>Pokaż JSON do skopiowania</summary>
-        <textarea readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
-      </details>}
+      {exportFailed && <p role="alert">Nie udało się przygotować śladu. Spróbuj ponownie.</p>}
+      {file && <>
+        {picker && <button className="send" disabled={busy} onClick={()=>void saveAs()}>Zapisz jako…</button>}
+        <p><a href={file.url} download={file.name}
+          onClick={()=>setNotice("Sprawdź pobrania (Ctrl+J). Aplikacja nie może potwierdzić zapisu przez link.")}>Pobierz plik</a></p>
+        <details>
+          <summary>Pokaż JSON do skopiowania</summary>
+          <p>W razie blokady pobierania zaznacz całość (Ctrl+A), skopiuj (Ctrl+C) i zapisz w edytorze tekstu jako plik .json.</p>
+          <textarea readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
+        </details>
+      </>}
       <button disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</button>
-      <button className="send" disabled={busy} onClick={()=>void download()}>{file ? "Pobierz ponownie" : "Pobierz plik"}</button>
+      {!file && <button className="send" disabled={busy} onClick={()=>void prepareExport()}>Przygotuj JSON</button>}
     </dialog>}
   </main>;
 }

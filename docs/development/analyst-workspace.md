@@ -60,4 +60,4 @@ The legacy process view remains separate. These trials exercise the conversation
 
 ### DR-MOCK-01 export retest
 
-The owner confirmed steps 1–5. Step 6 remains open because the dialog closed without feedback. Repeat only the export in the same browser. Match the filename in the dialog to a completed download in browser history and verify the JSON opens. The dialog confirms handoff to the browser only. If downloads are blocked, the expandable text provides a manual copy of the same JSON.
+The owner confirmed steps 1–5. Step 6 remains open. On retest the preview displayed JSON but download history was empty. Prepare the JSON and choose Save As when available. Confirm that the selected file opens with the expected contents. Only a completed writable stream triggers a save confirmation. The direct download link cannot confirm persistence. Check browser downloads for that path. Manual copying remains available if both paths are blocked.
