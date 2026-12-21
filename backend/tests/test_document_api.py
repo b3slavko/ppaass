@@ -553,3 +553,58 @@ def test_link_scope_and_integrity(document_api, tmp_path):
             path.write_bytes(b"corrupt")
     assert client.post(endpoint, headers=HEADERS, json=body).status_code == 422
     assert client.get(url, headers=HEADERS).json() == record
+
+
+def test_coach_trial_replay_review_and_export(document_api, caplog):
+    url, _ = start_workflow()
+    body = {"operation_id": "first", "expected_version": 1, "message": "Synthetic delay"}
+    endpoint = url + "/conversation"
+    first = client.post(endpoint, headers=HEADERS, json=body)
+    assert first.status_code == 200
+    assert client.post(endpoint, headers=HEADERS, json=body).json() == first.json()
+    conflict = client.post(endpoint, headers=HEADERS, json={**body, "message": "other"})
+    assert conflict.status_code == 409
+    turn = first.json()["snapshot"]["turns"][0]
+    review = {"operation_id": "decision", "expected_version": 2, "decision": "REVISE",
+              "note": "Check the report"}
+    assert client.post(endpoint + "/" + turn["id"] + "/review",
+                       headers=HEADERS, json=review).status_code == 200
+    follow = {**body, "message": "Co dalej?", "operation_id": "next", "expected_version": 3}
+    assert client.post(endpoint, headers=HEADERS, json=follow).status_code == 200
+    assert client.get(url, headers=HEADERS).json()["state_version"] == 4
+    export = client.get(endpoint, headers=HEADERS)
+    assert export.headers["cache-control"] == "no-store"
+    trace = export.json()
+    assert len(trace["turns"]) == 2
+    assert trace["turns"][0]["mode"] == "mock"
+    assert trace["turns"][0]["prompt_version"]
+    assert trace["turns"][0]["reviews"][0]["decision"] == "REVISE"
+    assert "Check the report" in trace["turns"][1]["context"][0]["content"]
+    assert "Synthetic delay" not in caplog.text
+    assert "api_key" not in export.text
+    denied = client.get(endpoint.replace("project-local", "other"), headers=HEADERS)
+    assert denied.status_code == 403
+
+
+def test_trial_unknown_outcome_logged_once_without_provider_body(document_api, monkeypatch):
+    from app.agent.ports import LiveAgentTaskAdapter
+
+    calls = []
+
+    def fail(self, task_context):
+        calls.append(task_context)
+        raise AIError("AI_UNKNOWN_OUTCOME", "private-provider-body")
+
+    monkeypatch.setattr(LiveAgentTaskAdapter, "suggest_next_questions", fail)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    url, _ = start_workflow()
+    body = {"operation_id": "once", "expected_version": 1, "message": "Test"}
+    for _ in range(2):
+        response = client.post(url + "/conversation", headers=HEADERS, json=body)
+        assert response.status_code == 504
+        assert "private-provider-body" not in response.text
+    assert len(calls) == 1
+    trace = client.get(url + "/conversation", headers=HEADERS)
+    assert "private-provider-body" not in trace.text
+    assert trace.json()["turns"][0]["error_code"] == "AI_UNKNOWN_OUTCOME"
+    assert trace.json()["turns"][0]["reply"] is None

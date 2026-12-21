@@ -1,0 +1,39 @@
+.trial{--ink:#152f42;--teal:#086956;background:white;color:var(--ink);height:100dvh;display:flex;flex-direction:column;font:16px/1.5 system-ui,sans-serif}
+.trial header,.trial-entry{display:flex;align-items:center;gap:14px}
+.trial header{padding:15px 3vw;border-bottom:1px solid #dfe7ea;flex-wrap:wrap}
+.trial header span{padding:6px 11px;background:var(--ink);color:#aff0d8;border-radius:10px;margin-right:8px}
+.trial header b{background:#ffefd2;color:#854806;font-size:12px;padding:3px 9px;border-radius:6px}
+.trial a{margin-left:auto;color:var(--teal)}
+.trial-body{display:grid;grid-template-columns:clamp(245px,23vw,340px) minmax(0,1fr);min-height:0;flex:1}
+.trial aside{background:#eff5f5;padding:34px 24px;overflow:auto;color:#40576a;font-size:14px}
+.trial h2{color:var(--ink);margin:8px 0;font-size:20px}
+.trial button,.trial input{background:#fff;font:inherit;color:var(--ink);border:1px solid #bccbd2;padding:8px 13px;border-radius:10px;margin:3px 5px 3px 0;font-size:14px;cursor:pointer}
+.trial input{width:100%;cursor:text}
+.trial button:hover:not(:disabled){background:#e2f5f0;color:var(--teal)}
+.trial button.send{background:var(--teal);color:white;border-color:var(--teal);padding:11px 20px}
+.trial button:disabled{opacity:.52;cursor:default}
+.trial-chat{min-height:0;min-width:0;display:flex;flex-direction:column;width:min(840px,95%);margin:auto;height:100%}
+.trial-history{overflow:auto;flex:1;padding:26px 12px;overflow-wrap:anywhere}
+.trial-history h1{font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-.03em}
+.trial small{font-size:12px;color:#496376;letter-spacing:.04em}
+.trial article{padding:12px 0}
+.trial article p{white-space:pre-wrap;margin:8px 0 16px}
+.trial .trial-user{background:#e7f3ef;width:fit-content;margin:6px 0 24px auto;max-width:90%;padding:14px 20px;border-radius:18px 18px 2px 18px}
+.trial details,.trial-result{font-size:14px;color:var(--teal)}
+.trial summary{cursor:pointer}
+.trial form{padding:12px 4px 18px;border-top:1px solid #e3e9ee}
+.trial-entry{border:1px solid #9db1bc;padding:10px;border-radius:15px;margin:10px 0}
+.trial textarea{flex:1;min-width:0;resize:vertical;max-height:24vh;border:none;background:white;font:inherit;color:inherit;padding:5px}
+.trial dialog{width:min(440px,94%);border:0;border-radius:14px;padding:25px;color:inherit}
+.trial dialog::backdrop{background:#102b4080}
+.trial [role=alert]{padding:12px;background:#fff2da;color:#803700}
+@media(max-width:740px){
+.trial{height:auto;min-height:100dvh}
+.trial-body{display:block}
+.trial header{font-size:14px}
+.trial aside{padding:14px}
+.trial aside p{margin:5px 0}
+.trial-chat{height:85dvh}
+.trial-history{padding:8px}
+.trial button{font-size:13px;padding:7px}
+}

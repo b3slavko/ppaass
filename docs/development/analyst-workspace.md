@@ -44,3 +44,16 @@ The launcher prefers a working Windows Docker CLI, otherwise uses Docker Compose
 ## Live AI (authorized synthetic dry-run only)
 
 The local launcher defaults to mock. To run live, start the backend manually using the documented environment and set PPAASS_AI_MODE=live, PPAASS_AI_DATA_CLASS=synthetic, PPAASS_AI_LIVE_AUTHORIZED=true only after explicit approval, and PPAASS_OPENAI_API_KEY in the local environment (never commit it). Optional PPAASS_AI_COACH_MODEL and PPAASS_AI_QUALITY_MODEL override PPAASS_AI_MODEL. The supported initial profile is gpt-4.1 family. No automatic fallback or retry. A provider failure leaves the workflow unchanged; reload before an explicit retry. CI uses mock transport only. Structured artifact proposals follow in 82.3.5; live coaching currently returns one question.
+
+## 82.3.5 • Conversation trial and manual export (#82)
+
+Open `/coach` from the process view in a local test environment. Use a fresh browser profile per analyst, one thread per trial and synthetic data only. The local project and analyst headers are prototype context, not production authentication. Do not expose this service publicly. No real participant sessions or LIVE dispatch are authorized by this change.
+
+1. Check the mode before starting. MOCK uses a deterministic Polish script and no provider. LIVE uses the existing configured coach adapter and authorization checks. It does not activate a new system prompt.
+2. Start a trial. Describe a synthetic task, review a suggestion and enter a reason. Ask a follow-up, reload and verify that the response and decision remain available. Ratings assess advice and never confirm business facts.
+3. Choose **Pobierz ślad JSON**, then **Pobierz plik**. Check workflow ID, version, timestamps, model, prompt and schema versions, outcomes, context, replies and review history. Order decisions by state_version. Compare the next turn's context to the earlier review. The context includes prior successful exchanges and their latest ratings at that point. The existing 12,000-character limit rejects oversized input without truncation. Export before starting a new trial.
+4. Store the export with restricted test materials only. It contains full text. Never commit it, paste credentials or use personal data. Starting another trial replaces the browser pointer only. Project snapshots and operation records retain prior content. Use a disposable database and dispose of the trial dataset and exports under the approved retention policy.
+
+The browser stores only the current workflow ID for this view. The authorized GET conversation endpoint exports the current saved state. Model failures record a code and attempted context without the raw provider body. Check state before retrying an uncertain outcome. Transport failures before persistence, stale requests, validation errors and unsent drafts are not committed turns. The export excludes the system prompt text, provider headers and secrets from configuration. Analyst-entered text is not anonymized automatically.
+
+The legacy process view remains separate. These trials exercise the conversation and feedback loop only. Artifact proposals, contextual quality and completion remain open under 82.3.5.

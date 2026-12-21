@@ -1,12 +1,13 @@
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation, ToBe
+from app.agent.conversation import apply_turn
 from app.agent.service import AgentWorkflowService
 from app.auth.context import (
     LocalProjectMembershipResolver,
@@ -335,3 +336,60 @@ def unlink_source(
         "kind": kind, "id": item_id, "revision": body.expected_revision,
         "link_id": link_id, "reason": body.reason,
     })
+
+
+class ConversationRequest(ArtifactCommandRequest):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class ReviewRequest(ArtifactCommandRequest):
+    decision: Literal["ACCEPT", "REVISE", "REJECT"]
+    note: str = Field(default="", max_length=1000)
+
+
+@router.post("/{workflow_id}/conversation", response_model=WorkflowResponse)
+def converse(
+    workflow_id: str, body: ConversationRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"message": body.message},
+    ))
+
+
+@router.post("/{workflow_id}/conversation/{turn_id}/review", response_model=WorkflowResponse)
+def review_turn(
+    workflow_id: str, turn_id: str, body: ReviewRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"decision": body.decision, "note": body.note}, turn_id,
+    ))
+
+
+class TrialExport(BaseModel):
+    format: Literal["ppaass-trial-v1"] = "ppaass-trial-v1"
+    workflow_id: str
+    state_version: int
+    turns: list[dict[str, object]]
+
+
+@router.get("/{workflow_id}/conversation")
+def export_trial(
+    workflow_id: str, response: Response,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TrialExport:
+    record = AgentWorkflowService(session).get(workflow_id, context)
+    response.headers["Cache-Control"] = "no-store"
+    return TrialExport(workflow_id=record.id, state_version=record.state_version,
+                       turns=record.snapshot.get("turns", []))
+
+
+@router.get("/trial/mode")
+def trial_mode(context: Annotated[RequestContext, Depends(get_context)]) -> dict[str, str]:
+    return {"mode": settings.ai_mode}

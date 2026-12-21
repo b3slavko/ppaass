@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 test('synthetic analyst journey, keyboard, error and reload', async ({ page, request }) => {
-  const response = await request.post('http://127.0.0.1:8000/api/v1/projects/project-local/documents/ingest', {
+  const response = await request.post('http://127.0.0.1:5173/api/v1/projects/project-local/documents/ingest', {
     headers: {'X-Analyst-ID': 'analyst-local', 'X-Project-ID': 'project-local'},
     data: {filename: 'approved.pdf'},
   });
   expect(response.ok()).toBeTruthy();
   const evidence = await response.json();
   await page.goto('http://127.0.0.1:5173');
-  await page.getByLabel('Analysis identifier').fill('browser-synthetic');
+  await page.getByLabel('Analysis identifier').fill("browser-" + Date.now());
   await page.getByRole('button', { name: 'Start analysis', exact: true }).focus();
   await page.keyboard.press('Enter');
   const reply = page.getByLabel('Describe the process');
@@ -54,4 +54,32 @@ test('synthetic analyst journey, keyboard, error and reload', async ({ page, req
   await expect(page.getByRole('button', { name: 'Run quality gate' })).toBeVisible();
   await page.getByRole('button', { name: /Process/ }).click();
   await expect(page.getByText('Revised synthetic scope', { exact: true })).toBeVisible();
+});
+
+test('coach trial keeps decisions and exports the context after reload', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Wiadomość').fill('Proces testowy A');
+  await page.getByText('Wyślij').click();
+  await page.getByText('Oceń odpowiedź').click();
+  await page.getByLabel('Uzasadnienie oceny').fill('Poproś o raport');
+  await page.getByText('Do poprawy', {exact:true}).click();
+  await expect(page.getByText(/Do poprawy · Poproś/)).toBeVisible();
+  await page.getByText('Co dalej?').click();
+  await page.getByText('Wyślij').click();
+  await expect(page.getByText(/Wersja 4/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Proces testowy A')).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByText('Pobierz ślad JSON').click();
+  const download = page.waitForEvent('download');
+  await page.getByText('Pobierz plik').click();
+  const fs = await import('node:fs/promises');
+  const data = JSON.parse(await fs.readFile(await (await download).path(), 'utf8'));
+  expect(data.turns).toHaveLength(2);
+  expect(data.turns[1].context[0].content).toContain('Poproś o raport');
+  expect(data.turns[0].mode).toBe('mock');
+  await page.getByRole('button',{name:'Nowa próba'}).click();
+  await expect(page.getByText('Proces testowy A')).toBeVisible();
 });

@@ -13,6 +13,7 @@ export interface WorkflowRecord {
   step: string;
   state_version: number;
   snapshot: {
+    turns?: TrialTurn[];
     checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
     messages?: Array<{ role: string; content: string; decision?: string; checkpoint_id?: string }>;
     candidate_suggestions?: string[];
@@ -81,4 +82,33 @@ export function updateProcessFact(context: LocalAnalystContext, workflowId: stri
 
 export function disposeFinding(context: LocalAnalystContext, workflowId: string, findingId: string, decision: "CONFIRM" | "DISMISS", body: components["schemas"]["CompleteAnalysisRequest"]) {
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/findings/${encodeURIComponent(findingId)}/${decision}`, context, {method: "POST", body: JSON.stringify(body)});
+}
+
+export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
+export type TrialTurn = {
+  id: string;
+  message: string;
+  reply: string | null;
+  error_code?: string | null;
+  finished_at: string;
+  mode: string;
+  model: string;
+  prompt_version: string;
+  reviews: {decision: ReviewChoice; note: string}[];
+};
+export function trialClient(context: LocalAnalystContext) {
+  const root = base(context.projectId);
+  const thread = (w: WorkflowRecord) => root + "/" + w.workflow_id + "/conversation";
+  const send = (w: WorkflowRecord, path: string, data: object) =>
+    request<WorkflowRecord>(thread(w) + path, context, {
+      method: "POST",
+      body: JSON.stringify({expected_version:w.state_version, operation_id:crypto.randomUUID(), ...data}),
+    });
+  return {
+    mode: () => request<{mode: string}>(root + "/trial/mode", context),
+    message: (w: WorkflowRecord, message: string) => send(w, "", {message}),
+    review: (w: WorkflowRecord, id: string, decision: ReviewChoice, note: string) =>
+      send(w, "/" + id + "/review", {decision, note}),
+    trace: (w: WorkflowRecord) => request<components["schemas"]["TrialExport"]>(thread(w), context),
+  };
 }

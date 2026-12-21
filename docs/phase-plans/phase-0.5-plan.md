@@ -230,7 +230,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
 - 82.3.2: live AI composition and mock-only automated verification — PR #86 owner accepted and merged (e0a8bf8c); CI 50689398480 passed. A05 structured proposals explicitly deferred to 82.3.5; authorized live run remains 82.4.
 - 82.3.3: versioned artifact domain and migration — PR #87 accepted and merged (ba261cbe); CI 50803905536 passed.
 - 82.3.4: scoped source catalogue and links — [PR #88](https://github.com/b3slavko/ppaass/pull/88) accepted by the owner and squash merged on 2026-12-21 (30e8f682). All four [CI jobs](https://github.com/b3slavko/ppaass/actions/runs/50873887535) passed at 1f57859. Owner selected [D01 B and D02 B](../development/pdf-document-pipeline.md). 82.3.4 complete. Prototype acceptance pending.
-- 82.3.5: workspace, coaching and contextual quality integration.
+- 82.3.5: workspace, coaching and contextual quality integration. [Conversation trial and JSON export](../development/analyst-workspace.md) in progress under #82. Synthetic data only. Owner selected project persistence and manual export of turns, context, prompt versions and decisions. No participant readiness decision yet.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 
