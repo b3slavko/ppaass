@@ -720,10 +720,10 @@ def test_trial_memory_edits_are_versioned_scoped_and_exported(document_api):
     assert [x["state_version"] for x in trace["memory_events"]] == [2, 3, 5, 7]
     assert len(trace["turns"]) == 3
     for turn, expected in zip(trace["turns"], ["Verify date", "13 weeks", None], strict=True):
-        memory = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v1"]
+        memory = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v2"]
         if expected:
             assert memory[0]["trust"] == "UNTRUSTED_EVIDENCE"
-            assert json.loads(memory[0]["content"])["deadline"]["text"] == expected
+            assert json.loads(memory[0]["content"])["ANALYSIS"]["deadline"]["text"] == expected
             assert "12 weeks" not in memory[0]["content"]
         else:
             assert not memory
@@ -736,7 +736,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
     calls = []
 
     def complete(self, task, system, user):
-        assert task.versions == ("pac-2.0-trial-v4", "trial-reply-v4")
+        assert task.versions == ("pac-2.0-trial-v5", "trial-reply-v5")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult('{"reply":"draft","proposals":[]}', "openai", task.model,
@@ -764,8 +764,8 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
     assert len(calls) == 4
     request = calls[-1]
     memory = json.loads(request["analyst_memory"]["content"])
-    assert memory["deadline"]["text"] == "12 weeks"
-    assert memory["risks"]["text"] == "Exclude risks"
+    assert memory["ANALYSIS"]["deadline"]["text"] == "12 weeks"
+    assert memory["ANALYSIS"]["risks"]["text"] == "Exclude risks"
     assert request["history"][0]["source_id"] == "trial-summary-v1"
     assert request["current"]["content"] == msg["message"]
     assert request["analyst_memory"]["trust"] == "UNTRUSTED_EVIDENCE"
@@ -776,7 +776,8 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
 
     def complete(self, task, system, user):
         calls.append(json.loads(user))
-        proposal = {"topic": "deadline", "text": "6 tygodni", "quote": "6 tygodni",
+        proposal = {"area": "ANALYSIS", "status": "DECISION",
+                "topic": "deadline", "text": "6 tygodni", "quote": "6 tygodni",
                     "conflict": True, "impact": "Zaktualizuj plan."}
         new = {**proposal, "topic": "Sposób kontaktu", "text": "Telefon",
                "quote": "telefon", "conflict": False}
@@ -811,7 +812,9 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
     assert post("/proposals/"+new["id"], 4, action="REJECT").is_success
     assert len(calls) == 1
     result = post("", 5, message="6 tygodni, kontakt telefon")
-    assert json.loads(calls[-1]["analyst_memory"]["content"])["deadline"]["text"] == "7 tygodni"
+    memory = json.loads(calls[-1]["analyst_memory"]["content"])
+    assert memory["ANALYSIS"]["deadline"]["text"] == "7 tygodni"
+    assert json.loads(calls[-1]["history"][-1]["content"])[-1]["rejected"][0]["action"] == "REJECT"
     pending = result.json()["snapshot"]["turns"][-1]["proposals"]
     assert post("/memory", 6, topic="deadline", text="8 tygodni", status="DECISION").is_success
     assert post("/proposals/"+pending[0]["id"], 7, action="APPROVE").status_code == 409
@@ -824,7 +827,8 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
 
 
 def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
-    item = {"topic": "deadline", "text": "6 tygodni", "quote": "skracamy do 6 tygodni",
+    item = {"area": "ANALYSIS", "status": "DECISION",
+                "topic": "deadline", "text": "6 tygodni", "quote": "skracamy do 6 tygodni",
             "conflict": True, "impact": "Check plan"}
     valid = dict(item, quote="z 12 do 6 tygodni")
     outputs = iter([json.dumps({"reply": "Draft", "proposals": [

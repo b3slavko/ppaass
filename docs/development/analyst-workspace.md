@@ -93,3 +93,13 @@ MOCK supports the deterministic fixture `Ustalam: Termin i harmonogram = 12 tygo
 The original attempts in turns 35 and 37 failed without a detailed reason. A simulated quote mismatch reproduced the old failure but cannot establish its historical cause. Reopen the same trial after upgrading. On the last failed turn choose **Wstaw do ponowienia**, verify the editable text and deliberately send once. After a new server error, use **Sprawdź stan** to reconcile the saved attempt before retrying. Never paste the error message as the analyst request. A manual resend in LIVE can incur a new charge.
 
 Check for pac-2.0-trial-v4 and trial-reply-v4 in the new turn. A valid reply with omitted cards displays a warning. Verify that only accepted proposals update the sidebar. Inspect warnings (INVALID_SOURCE_QUOTE, DUPLICATE_TOPIC, INVALID_PROPOSAL_SCHEMA), diagnostic (INVALID_JSON, INVALID_REPLY, REPLY_TOO_LONG, INVALID_ENVELOPE, INVALID_USAGE, INCOMPLETE_RESPONSE) and invocation. Older records lack these fields. No raw rejected body or API key should appear. Verify the deadline change, new response-time rule, rejection and schedule consistency in the original scenario.
+
+### DR-LIVE-06 • separate registers and business status
+
+Use synthetic data and a new trial for a clean comparison. In an existing trial review “Do klasyfikacji” first. Re-enter ambiguous old records in the correct register and withdraw the old copies. A mistaken proposal can be rejected and entered manually under the right area and topic.
+
+1. Record a six-week analysis deadline and Tuesday status meetings. Check “Organizacja analizy”.
+2. Send five separate process statements covering response time (two working days), email channel, complaint recipient, KPI pause and KPI restart. Check the source, area and status of each card before saving. Keep one as “Wymaga potwierdzenia”.
+3. Approve a change of recipient. Reject a change to five working days. Check the two-day entry survives.
+4. Save the same topic name in both areas manually. Edit and withdraw one. Verify the other survives reload.
+5. Ask PAC for a summary by area and status. Compare the sidebar with the latest trial-decisions-v2 segment and proposal resolutions in the manual JSON export. Check pac-2.0-trial-v5 and trial-reply-v5. Record omitted cards, synonyms creating duplicate topics, and any confusion of pending claims with decisions.

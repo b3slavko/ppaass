@@ -629,6 +629,8 @@ export interface components {
             expected_version: number;
             /** Operation Id */
             operation_id: string;
+            /** Status */
+            status?: ("OPEN" | "HYPOTHESIS" | "DECLARED" | "CONFIRMED" | "DECISION") | null;
             /** Text */
             text?: string | null;
         };
@@ -759,15 +761,18 @@ export interface components {
         };
         /** TrialMemoryRequest */
         TrialMemoryRequest: {
+            /**
+             * Area
+             * @default ANALYSIS
+             * @enum {string}
+             */
+            area: "ANALYSIS" | "PROCESS" | "LEGACY";
             /** Expected Version */
             expected_version: number;
             /** Operation Id */
             operation_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "DECISION" | "OPEN" | "WITHDRAWN";
+            /** Status */
+            status: ("OPEN" | "HYPOTHESIS" | "DECLARED" | "CONFIRMED" | "DECISION") | "WITHDRAWN";
             /** Text */
             text: string;
             /** Topic */

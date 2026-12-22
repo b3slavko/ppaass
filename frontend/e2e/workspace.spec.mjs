@@ -156,7 +156,7 @@ test('analyst controls current decisions across reloads without a coach turn', a
   await page.getByText('Wyślij').click();
   const {snapshot} = await (await response).json();
   expect(snapshot.memory_events).toHaveLength(2);
-  expect(JSON.parse(snapshot.turns[0].context[0].content).deadline.status).toBe('OPEN');
+  expect(JSON.parse(snapshot.turns[0].context[0].content).ANALYSIS.deadline.status).toBe('OPEN');
   await page.getByText('Edytuj · Termin i harmonogram').click();
   page.once('dialog', d=>d.accept());
   await page.getByText('Wycofaj wpis').click();
@@ -222,4 +222,27 @@ test('partial reply stays visible and retry only restores the editable draft', a
   await page.getByText('Wstaw do ponowienia').click();
   await expect(draft).toHaveValue('Zmieniony termin');
   expect(sends).toBe(2);
+});
+
+test('analysis and process keep independent deadlines and statuses', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = 6 tygodni');
+  await page.getByText('Wyślij').click();
+  await page.getByLabel('Status biznesowy').selectOption('DECLARED');
+  await page.getByText('Zatwierdź',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('Informacja deklarowana');
+  await page.getByText('Dodaj ustalenie').click();
+  await page.getByRole('combobox',{name:'Obszar'}).selectOption('PROCESS');
+  await page.getByLabel('Nazwa tematu').fill('deadline');
+  await page.getByLabel('Treść ustalenia').fill('2 dni robocze');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.locator('aside')).toContainText('2 dni robocze');
+  await page.reload();
+  const analysis=page.getByRole('heading',{name:'Organizacja analizy'}).locator('..');
+  const process=page.getByRole('heading',{name:'Analizowany proces'}).locator('..');
+  await expect(analysis).toContainText('6 tygodni');
+  await expect(analysis).not.toContainText('2 dni robocze');
+  await expect(process).toContainText('2 dni robocze');
+  await expect(process).toContainText('Wymaga potwierdzenia');
 });

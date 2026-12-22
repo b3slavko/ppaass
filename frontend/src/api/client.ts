@@ -85,10 +85,11 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/findings/${encodeURIComponent(findingId)}/${decision}`, context, {method: "POST", body: JSON.stringify(body)});
 }
 
-export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "topic" | "text" | "status">;
+export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
-export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "action" | "text">;
+export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "status" | "action" | "text">;
 export type Proposal = {
+  area?:MemoryEdit["area"]; status?:NonNullable<ProposalAction["status"]>;
   id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;

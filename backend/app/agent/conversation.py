@@ -23,7 +23,8 @@ def mock_reply(message, history):
         topic, _, text = message[8:].partition("=")
         topic, text = topic.strip(), text.strip()
         if (topic.isprintable() and 0 < len(topic) <= 80 and 0 < len(text) <= 500):
-            proposal = Proposal(topic=topic, text=text, quote=text, conflict=False,
+            proposal = Proposal(area="ANALYSIS", status="DECISION", topic=topic,
+                                text=text, quote=text, conflict=False,
                                 impact="Sprawdź zależne materiały przed zmianą.")
             return CandidateSuggestions(
                 ("Propozycja czeka na decyzję analityka.",), model="trial-script-v1",
@@ -106,6 +107,9 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             raise WorkflowPolicyError("Message cannot be blank.")
         history = [
             {"message": t["message"], "reply": t["reply"],
+             "rejected": [{"area": p.get("area"), "topic": p["topic"], "action": "REJECT"}
+                          for p in t.get("proposals", [])
+                          if (p.get("resolution") or {}).get("action") == "REJECT"],
              "review": t["reviews"][-1] if t["reviews"] else None}
             for t in turns if not t.get("error_code")
         ]
@@ -118,7 +122,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         ]
         if memory:
             segments.append({
-                "project_id": context.project_id, "source_id": "trial-decisions-v1",
+                "project_id": context.project_id, "source_id": "trial-decisions-v2",
                 "source_version": str(version), "content": memory,
             })
         segments.append({

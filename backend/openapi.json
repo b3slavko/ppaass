@@ -699,6 +699,24 @@
             "title": "Operation Id",
             "type": "string"
           },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "OPEN",
+                  "HYPOTHESIS",
+                  "DECLARED",
+                  "CONFIRMED",
+                  "DECISION"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
           "text": {
             "anyOf": [
               {
@@ -1093,6 +1111,16 @@
       "TrialMemoryRequest": {
         "additionalProperties": false,
         "properties": {
+          "area": {
+            "default": "ANALYSIS",
+            "enum": [
+              "ANALYSIS",
+              "PROCESS",
+              "LEGACY"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -1105,13 +1133,23 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "DECISION",
-              "OPEN",
-              "WITHDRAWN"
+            "anyOf": [
+              {
+                "enum": [
+                  "OPEN",
+                  "HYPOTHESIS",
+                  "DECLARED",
+                  "CONFIRMED",
+                  "DECISION"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "WITHDRAWN",
+                "type": "string"
+              }
             ],
-            "title": "Status",
-            "type": "string"
+            "title": "Status"
           },
           "text": {
             "maxLength": 500,

@@ -68,7 +68,7 @@ Proposed configuration: retain PPAASS_AI_MODE, PPAASS_AI_DATA_CLASS, PPAASS_AI_B
 | Task | Prompt/schema version | Output |
 |---|---|---|
 | COACH | coach-v1 / coach-output-v1 | object with question (string), proposals[] (kind, target ref optional, typed data, rationale), max 10 proposals |
-| COACH (conversation trial only) | pac-2.0-trial-v4 / trial-reply-v4 | Display-only Markdown reply (1–4000 trimmed characters) and 0–4 untrusted memory proposals. No model writes or formal artifact changes. |
+| COACH (conversation trial only) | pac-2.0-trial-v5 / trial-reply-v5 | Display-only Markdown reply (1–4000 trimmed characters) and 0–4 untrusted memory proposals. No model writes or formal artifact changes. |
 | QUALITY_REVIEW | quality-review-v1 / quality-findings-v1 | existing normalized findings plus optional artifact ref validated against context |
 
 Conversation history overflow (owner option B, #82): trial-summary-v1 is an optional untrusted extract of earlier successful turns, numbered from one among successful turns. It precedes optional trial-history and the full analyst segment. All are pinned to the workflow version. Preserve original turns, reviews and per-turn context in the manual export. The summary confers no decision authority.
@@ -117,6 +117,16 @@ POST `/{workflow_id}/conversation/proposals/{proposal_id}` takes expected_versio
 
 ### DR-LIVE-05 retest • owner option C
 
-Only the conversation task requests a closed strict JSON schema through OpenAI Chat Completions. Its local capability profile includes GPT-4.1, mini and nano aliases and 2025-04-14 snapshots. Unsupported models fail preflight. There is no downgrade, extra call or automatic retry. Legacy COACH and QUALITY_REVIEW keep JSON object mode. Provider acceptance still needs a synthetic live retest.
+Only the conversation task requests a closed strict JSON schema through OpenAI Chat Completions. Its local capability profile includes GPT-4.1, mini and nano aliases and 2025-04-14 snapshots. Unsupported models fail preflight. There is no downgrade, extra call or automatic retry. Legacy COACH and QUALITY_REVIEW keep JSON object mode. The synthetic v4 retest returned five replies with seven rejected quotes.
 
 Schema compliance does not establish evidence or authorization. Refusal, incomplete generation, invalid JSON and missing, blank or oversized reply fail the turn. With a valid reply, process at most the first four proposals, warning on excess or malformed collection. Reject invalid cards, quotes absent from the current message and subsequent duplicates of an already valid topic. Only valid cards reach analyst review. A partial reply does not authorize any decision. Preserve original v1 exports, adding turn warnings, diagnostic and the partial outcome. Store available request ID, model metadata, duration and validated token counts on post-response failure without retaining rejected provider content. Missing usage is unknown.
+
+### DR-LIVE-06 • separate registers (#82, owner option B)
+
+The v5 trial supersedes the earlier single-topic key and automatic DECISION status on approval. The pair of area and normalized topic identifies a current entry. ANALYSIS covers organizing the study. PROCESS covers the process under study. The same topic in different areas has independent versions, conflicts and withdrawals. Custom topics are case-insensitive within their area. Synonyms still require analyst review. The generic analyst_memory name is reserved.
+
+Each proposal includes area and suggested status. APPROVE accepts an optional status override. REJECT accepts neither edits nor a status and leaves memory unchanged. Recent history flags rejected topics. Only the analyst can record a status. OPEN needs confirmation, HYPOTHESIS denotes a hypothesis, DECLARED a reported claim, CONFIRMED a verified fact and DECISION an approved business decision. Saving a record supplies no sponsor approval. WITHDRAWN remains a manual operation.
+
+An empty quote requests the entire trimmed current message if it fits 500 characters. Otherwise the server requires a matching excerpt, permitting whitespace differences only and storing the exact source substring up to 500 characters. An invalid source still blocks the card.
+
+The trial-decisions-v2 segment groups current entries by area within the same 4000-character budget. Legacy standard keys appear in ANALYSIS. Other unscoped entries appear in LEGACY for manual classification and withdrawal. Legacy events and old context segments remain unchanged in the export. Manual requests without area default to ANALYSIS.

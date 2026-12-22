@@ -80,11 +80,19 @@ def history_segments(history: list[dict], budget: int) -> list[tuple[str, str]]:
     return segments
 
 
+def area_of(entry: dict) -> str:
+    if entry.get("area"):
+        return entry["area"]
+    standard = {"deadline", "scope", "metrics", "meetings", "team", "risks", "preference"}
+    return "ANALYSIS" if entry["topic"] in standard else "LEGACY"
+
+
 def decision_context(events: list[dict]) -> str:
-    """Only analyst-recorded, current entries compete with ordinary history."""
-    latest = {event["topic"]: event for event in events}
-    active = {
-        topic: {key: event[key] for key in ("status", "text", "state_version")}
-        for topic, event in latest.items() if event["status"] != "WITHDRAWN"
-    }
+    latest = {(area_of(e), e["topic"]): e for e in events}
+    active = {}
+    for (area, topic), event in latest.items():
+        if event["status"] != "WITHDRAWN":
+            active.setdefault(area, {})[topic] = {
+                key: event[key] for key in ("status", "text", "state_version")
+            }
     return encode(active) if active else ""
