@@ -87,12 +87,21 @@ def area_of(entry: dict) -> str:
     return "ANALYSIS" if entry["topic"] in standard else "LEGACY"
 
 
+def register(events: list[dict]) -> dict:
+    """The first event version identifies a topic within this workflow, including v5."""
+    latest = {}
+    for event in events:
+        key = (area_of(event), event["topic"].casefold())
+        entry_id = latest[key]["entry_id"] if key in latest else event["state_version"]
+        latest[key] = {**event, "area": key[0], "entry_id": entry_id}
+    return latest
+
+
 def decision_context(events: list[dict]) -> str:
-    latest = {(area_of(e), e["topic"]): e for e in events}
     active = {}
-    for (area, topic), event in latest.items():
+    for event in register(events).values():
         if event["status"] != "WITHDRAWN":
-            active.setdefault(area, {})[topic] = {
-                key: event[key] for key in ("status", "text", "state_version")
+            active.setdefault(event["area"], {})[event["topic"]] = {
+                key: event[key] for key in ("entry_id", "status", "text", "state_version")
             }
     return encode(active) if active else ""

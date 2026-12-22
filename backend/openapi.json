@@ -688,6 +688,21 @@
             "title": "Action",
             "type": "string"
           },
+          "area": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ANALYSIS",
+                  "PROCESS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -717,6 +732,30 @@
             ],
             "title": "Status"
           },
+          "target_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Version"
+          },
           "text": {
             "anyOf": [
               {
@@ -729,6 +768,20 @@
               }
             ],
             "title": "Text"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "required": [

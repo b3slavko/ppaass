@@ -87,8 +87,9 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
 
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
-export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "status" | "action" | "text">;
+export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic">;
 export type Proposal = {
+  target_id?:number; recommendation?:string;
   area?:MemoryEdit["area"]; status?:NonNullable<ProposalAction["status"]>;
   id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
   previous: Pick<MemoryEdit,"text"|"status"> | null;

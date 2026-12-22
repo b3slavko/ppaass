@@ -103,3 +103,13 @@ Use synthetic data and a new trial for a clean comparison. In an existing trial 
 3. Approve a change of recipient. Reject a change to five working days. Check the two-day entry survives.
 4. Save the same topic name in both areas manually. Edit and withdraw one. Verify the other survives reload.
 5. Ask PAC for a summary by area and status. Compare the sidebar with the latest trial-decisions-v2 segment and proposal resolutions in the manual JSON export. Check pac-2.0-trial-v5 and trial-reply-v5. Record omitted cards, synonyms creating duplicate topics, and any confusion of pending claims with decisions.
+
+### DR-LIVE-07 • proposal correction and linking
+
+Use a fresh synthetic trial. Check pac-2.0-trial-v6 and trial-reply-v6.
+
+1. Record a six-week analysis deadline. Confirm the card is in “Organizacja analizy”.
+2. Record a two-working-day complaint response limit. Verify “Analizowany proces”, the source message and a factual rule separate from suggested actions. Correct “Obszar zapisu” and “Nazwa ustalenia” if necessary. Save as a declaration.
+3. Change the same limit to five days using a synonym. Record whether PAC found the existing entry unaided. If needed, use “Powiązanie z ustaleniem” to select it. Check the old value before approval.
+4. Reject a third change. Reload and request a summary by area. Check one active response rule, unchanged analysis deadline and no new summary cards.
+5. Export JSON. Verify the two accepted events share entry_id, the rejection has no memory event and trial-decisions-v3 contains only current values. Retain the trace for review.

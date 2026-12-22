@@ -24,7 +24,8 @@ def mock_reply(message, history):
         topic, text = topic.strip(), text.strip()
         if (topic.isprintable() and 0 < len(topic) <= 80 and 0 < len(text) <= 500):
             proposal = Proposal(area="ANALYSIS", status="DECISION", topic=topic,
-                                text=text, quote=text, conflict=False,
+                                text=text, quote=message, conflict=False,
+                                target_id=0, recommendation="",
                                 impact="Sprawdź zależne materiały przed zmianą.")
             return CandidateSuggestions(
                 ("Propozycja czeka na decyzję analityka.",), model="trial-script-v1",
@@ -122,7 +123,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         ]
         if memory:
             segments.append({
-                "project_id": context.project_id, "source_id": "trial-decisions-v2",
+                "project_id": context.project_id, "source_id": "trial-decisions-v3",
                 "source_version": str(version), "content": memory,
             })
         segments.append({

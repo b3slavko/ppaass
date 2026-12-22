@@ -21,6 +21,7 @@ const failureHints: Record<string, string> = {
 
 const diagnosticHints: Record<string,string> = {
   INVALID_SOURCE_QUOTE: "Cytatu nie znaleziono w Twojej wiadomości.",
+  INVALID_TARGET: "PAC wskazał niedostępny wpis lub niewłaściwy obszar.",
   DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
   INVALID_PROPOSAL_SCHEMA: "Format lub liczba propozycji są nieprawidłowe.",
   INVALID_JSON: "Nie udało się odczytać JSON odpowiedzi.",

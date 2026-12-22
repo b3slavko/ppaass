@@ -1,12 +1,11 @@
 """Non-authoritative suggestions scoped to a single analyst trial."""
-import re
 from typing import Annotated, Literal, get_args
 from uuid import uuid4
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
-from app.agent.trial_memory import area_of, decision_context
+from app.agent.trial_memory import area_of, decision_context, register
 
 
 def normalize_topic(value: str) -> str:
@@ -36,7 +35,9 @@ class Proposal(BaseModel):
     status: BusinessStatus
     topic: Topic
     text: str = Field(min_length=1, max_length=500)
-    quote: str = Field(min_length=1, max_length=500)
+    quote: str = Field(min_length=1, max_length=4000)
+    target_id: int = Field(ge=0)
+    recommendation: str = Field(max_length=500)
     conflict: bool
     impact: str = Field(min_length=1, max_length=500)
 
@@ -54,13 +55,17 @@ TRIAL_SCHEMA = closed_object({
         "area": {"type": "string", "enum": list(get_args(Area))},
         "status": {"type": "string", "enum": list(get_args(BusinessStatus))},
         "topic": {"type": "string"}, "text": {"type": "string"},
-        "quote": {"type": "string"}, "conflict": {"type": "boolean"},
+        "target_id": {"type": "integer"}, "recommendation": {"type": "string"},
+        "conflict": {"type": "boolean"},
         "impact": {"type": "string"},
     })},
 })
 
 
-def validate_cards(raw, message: str) -> tuple[tuple[Proposal, ...], tuple[str, ...]]:
+def validate_cards(raw, message: str, memory=None):
+    targets = {value["entry_id"]: (area, topic)
+               for area, entries in (memory or {}).items() if area != "LEGACY"
+               for topic, value in entries.items()}
     if not isinstance(raw, list):
         return (), ("INVALID_PROPOSAL_SCHEMA",)
     cards, warnings = [], []
@@ -68,30 +73,26 @@ def validate_cards(raw, message: str) -> tuple[tuple[Proposal, ...], tuple[str, 
     if len(raw) > 4:
         warnings.append("INVALID_PROPOSAL_SCHEMA")
     for entry in raw[:4]:
-        if isinstance(entry, dict) and entry.get("quote") == "":
-            if not 0 < len(message.strip()) <= 500:
-                warnings.append("INVALID_SOURCE_QUOTE")
-                continue
-            entry = dict(entry, quote=message.strip())
         try:
-            item = Proposal.model_validate(entry)
-        except ValueError:
+            # Evidence comes only from the analyst turn. The model cannot supply it.
+            item = Proposal(quote=message, **entry)
+        except (TypeError, ValueError):
             warnings.append("INVALID_PROPOSAL_SCHEMA")
             continue
-        if any("\x00" in field for field in (item.text, item.impact, item.quote)):
+        fields = (item.text, item.impact, item.quote, item.recommendation, item.topic)
+        if any("\x00" in field for field in fields):
             warnings.append("INVALID_PROPOSAL_SCHEMA")
             continue
+        if item.target_id:
+            target = targets.get(item.target_id)
+            if not target or target[0] != item.area:
+                warnings.append("INVALID_TARGET")
+                continue
+            item.topic = target[1]
         key = (item.area, item.topic.casefold())
         if key[1] == "analyst_memory":
             warnings.append("INVALID_PROPOSAL_SCHEMA")
             continue
-        if item.quote not in message:
-            pattern = r"\s+".join(map(re.escape, item.quote.split()))
-            match = re.search(pattern, message)
-            if not match or len(match[0]) > 500:
-                warnings.append("INVALID_SOURCE_QUOTE")
-                continue
-            item.quote = match[0]
         if key in topics:
             warnings.append("DUPLICATE_TOPIC")
         else:
@@ -101,8 +102,7 @@ def validate_cards(raw, message: str) -> tuple[tuple[Proposal, ...], tuple[str, 
 
 
 def latest(events, topic, area):
-    return next((e for e in reversed(events) if area_of(e) == area
-                 and e["topic"].casefold() == topic.casefold()), None)
+    return register(events).get((area, topic.casefold()))
 
 
 def prepare(events, proposals):
@@ -116,6 +116,7 @@ def prepare(events, proposals):
             **item.model_dump(), "id": str(uuid4()),
             "topic": prior["topic"] if prior else item.topic,
             "conflict": item.conflict or bool(active),
+            "target_id": prior["entry_id"] if active else 0,
             "base_version": prior["state_version"] if prior else 0,
             "previous": {"text": prior["text"], "status": prior["status"]} if active else None,
             "resolution": None,
@@ -134,9 +135,38 @@ def save_entry(events, data, stamp):
         raise WorkflowPolicyError("Choose a specific topic and register.")
     prior = latest(events, data["topic"], area)
     topic = prior["topic"] if prior else data["topic"]
-    events.append({**data, **stamp, "area": area, "text": text, "topic": topic})
-    if len(decision_context(events)) > 4000:
+    event = {**data, **stamp, "area": area, "text": text, "topic": topic,
+             "entry_id": prior["entry_id"] if prior else stamp["state_version"]}
+    if len(decision_context([*events, event])) > 4000:
         raise WorkflowPolicyError("Trial memory exceeds 4000 characters.")
+    events.append(event)
+
+
+def destination(events, card, data):
+    area, topic = area_of(card), card["topic"]
+    prior = latest(events, topic, area)
+    if (prior["state_version"] if prior else 0) != card["base_version"]:
+        raise WorkflowConflict("Proposal superseded by a newer decision.")
+    target = data.get("target_id")
+    if target is None:
+        if any(data.get(k) is not None for k in ("topic", "area", "target_version")):
+            raise WorkflowPolicyError("Choose a destination.")
+        return area, topic
+    if target == 0:
+        if not data.get("area") or not data.get("topic") or data.get("target_version") != 0:
+            raise WorkflowPolicyError("Specify a new topic and area.")
+        existing = latest(events, data["topic"], data["area"])
+        if existing and existing["status"] != "WITHDRAWN":
+            raise WorkflowConflict("Select the existing entry to update it.")
+        return data["area"], data["topic"]
+    if data.get("area") or data.get("topic"):
+        raise WorkflowPolicyError("An existing target determines the topic and area.")
+    for event in register(events).values():
+        if (event["entry_id"] == target and event["area"] != "LEGACY"
+                and event["status"] != "WITHDRAWN"
+                and event["state_version"] == data.get("target_version")):
+            return event["area"], event["topic"]
+    raise WorkflowConflict("Target missing or superseded.")
 
 
 def resolve(turns, events, data, stamp):
@@ -147,13 +177,13 @@ def resolve(turns, events, data, stamp):
     if card["resolution"]:
         raise WorkflowConflict("Proposal already resolved.")
     if data["action"] == "APPROVE":
-        prior = latest(events, card["topic"], area_of(card))
-        if (prior["state_version"] if prior else 0) != card["base_version"]:
-            raise WorkflowConflict("Proposal superseded by a newer decision.")
+        area, topic = destination(events, card, data)
         text = card["text"] if data["text"] is None else data["text"]
-        save_entry(events, {"topic": card["topic"], "text": text, "area": area_of(card),
+        save_entry(events, {"topic": topic, "text": text, "area": area,
                             "status": data.get("status") or card.get("status", "OPEN"),
                             "proposal_id": card["id"]}, stamp)
-    elif data["text"] is not None or data.get("status") is not None:
+    elif any(data.get(k) is not None for k in (
+        "text", "status", "area", "topic", "target_id", "target_version"
+    )):
         raise WorkflowPolicyError("Cannot edit a rejected proposal.")
     card["resolution"] = {**stamp, "action": data["action"]}

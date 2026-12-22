@@ -56,3 +56,5 @@
 .trial-proposal>div{color:#75500b;font-size:14px}
 .trial article .trial-proposal p{margin:8px 0;font-size:15px}
 .trial-proposal textarea{display:block;width:100%;box-sizing:border-box;font:inherit;border:1px solid #9db1bc;padding:8px;border-radius:8px}
+.trial-proposal :is(select,input){display:block;box-sizing:border-box;width:100%;min-width:0;font:inherit;color:inherit;background:white;border:1px solid #9db1bc;padding:8px;margin:4px 0 10px;border-radius:8px}
+.trial-proposal details p{white-space:pre-wrap}

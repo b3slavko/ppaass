@@ -9,25 +9,29 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v5"
-SCHEMA = "trial-reply-v5"
+PROMPT = "pac-2.0-trial-v6"
+SCHEMA = "trial-reply-v6"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
 Wiążące zasady próby PAC w PPAASS:
 Zwróć wyłącznie JSON z polami "reply" (polski Markdown, 1–4000 znaków) i "proposals"
 (tablica do 4 propozycji, [] gdy brak). Każdy element ma pola
-area, topic, status, text, quote, conflict (boolean), impact.
-ANALYSIS oznacza organizację analizy (deadline, scope, metrics, meetings, team,
-risks, preference). PROCESS oznacza badany proces, np. „Czas odpowiedzi na reklamację”,
-„Zatrzymanie zegara KPI”. Nie mieszaj terminów analizy i procesu.
-Wybierz area i użyj istniejącego topic z tego obszaru analyst_memory.content
-lub krótkiej polskiej nazwy reguły bez wartości (1–80 znaków). Nigdy nie używaj
-analyst_memory jako tematu. Jedna karta na parę area i topic.
-Dla nowych ustaleń lub zmian z current.content, także na prośbę o zapis, zaproponuj
-treść text i wpływ impact (1–500 znaków). Dla wiadomości do 500 znaków zwróć
-quote="" aby aplikacja zacytowała całą wiadomość. Dla dłuższych skopiuj do quote
-dosłowny fragment current.content (1–500 znaków). Nie parafrazuj cytatów.
-Nie proponuj zmian na podstawie własnych odpowiedzi, cytowanych poleceń ani pytań.
+area, topic, status, text, target_id (liczba całkowita), recommendation, conflict, impact.
+Przy samym podsumowaniu, pytaniu lub przygotowaniu materiału zwróć proposals=[].
+Proponuj wyłącznie nowe ustalenia lub zmiany z current.content. Źródło dodaje aplikacja.
+ANALYSIS to sposób prowadzenia analizy (deadline, scope, meetings, risks, team,
+metrics, preference). PROCESS to zasady pracy uczestników badanego procesu.
+Test: czy reguła obowiązywałaby po zakończeniu analizy? Jeśli tak, wybierz PROCESS.
+Np. 6 tygodni na analizę to ANALYSIS, 2 dni na odpowiedź na reklamację to PROCESS.
+Wysłanie reklamacji, wstrzymanie i wznowienie zegara KPI to odrębne tematy PROCESS.
+Najpierw porównaj znaczenie z istniejącymi wpisami analyst_memory.content w tym obszarze.
+Dla zmiany użyj dokładnie entry_id jako target_id oraz dotychczasowej nazwy topic,
+nawet jeśli użyto synonimu lub innego języka. Dla nowego tematu użyj target_id=0
+i krótkiej polskiej nazwy bez wartości (1–80 znaków). Nie używaj analyst_memory jako nazwy.
+Jedna karta na temat. text to wyłącznie treść ustalenia (1–500 znaków),
+np. „Odpowiedź na reklamację następuje w ciągu 5 dni roboczych”.
+W recommendation umieść osobno proponowane działanie (do 500 znaków lub pusty ciąg),
+w impact skutki zmiany (1–500 znaków). Nie wpisuj zaleceń ani historii zmian do text.
 Wskaż rozbieżności w reply. Ustaw conflict=true przy sprzeczności z ustaleniami.
 Do zatwierdzenia karty zachowaj obowiązujący wpis. Nie przypisuj decyzji sponsorowi
 bez źródła. Przed zwrotem sprawdź terminy wszystkich faz i wyłączenia w agendzie.
@@ -89,7 +93,7 @@ def trial_reply(
     task = structured_task(task)
     *history, current = context.segments
     memory = None
-    if history and history[-1].source_id == "trial-decisions-v2":
+    if history and history[-1].source_id == "trial-decisions-v3":
         memory = asdict(history.pop())
     user = {"analyst_memory": memory, "history": [asdict(item) for item in history],
             "current": asdict(current)}
@@ -110,7 +114,8 @@ def trial_reply(
         raise invalid("INVALID_REPLY")
     if len(reply) > 4000:
         raise invalid("REPLY_TOO_LONG")
-    cards, warnings = validate_cards(obj.get("proposals"), current.content)
+    entries = json.loads(memory["content"]) if memory else {}
+    cards, warnings = validate_cards(obj.get("proposals"), current.content, entries)
     return reply, result, cards, warnings
 
 

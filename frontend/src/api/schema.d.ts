@@ -625,14 +625,22 @@ export interface components {
              * @enum {string}
              */
             action: "APPROVE" | "REJECT";
+            /** Area */
+            area?: ("ANALYSIS" | "PROCESS") | null;
             /** Expected Version */
             expected_version: number;
             /** Operation Id */
             operation_id: string;
             /** Status */
             status?: ("OPEN" | "HYPOTHESIS" | "DECLARED" | "CONFIRMED" | "DECISION") | null;
+            /** Target Id */
+            target_id?: number | null;
+            /** Target Version */
+            target_version?: number | null;
             /** Text */
             text?: string | null;
+            /** Topic */
+            topic?: string | null;
         };
         /** ReviewRequest */
         ReviewRequest: {

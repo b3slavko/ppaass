@@ -68,7 +68,7 @@ Proposed configuration: retain PPAASS_AI_MODE, PPAASS_AI_DATA_CLASS, PPAASS_AI_B
 | Task | Prompt/schema version | Output |
 |---|---|---|
 | COACH | coach-v1 / coach-output-v1 | object with question (string), proposals[] (kind, target ref optional, typed data, rationale), max 10 proposals |
-| COACH (conversation trial only) | pac-2.0-trial-v5 / trial-reply-v5 | Display-only Markdown reply (1–4000 trimmed characters) and 0–4 untrusted memory proposals. No model writes or formal artifact changes. |
+| COACH (conversation trial only) | pac-2.0-trial-v6 / trial-reply-v6 | Display-only Markdown reply (1–4000 trimmed characters) and 0–4 untrusted memory proposals. No model writes or formal artifact changes. |
 | QUALITY_REVIEW | quality-review-v1 / quality-findings-v1 | existing normalized findings plus optional artifact ref validated against context |
 
 Conversation history overflow (owner option B, #82): trial-summary-v1 is an optional untrusted extract of earlier successful turns, numbered from one among successful turns. It precedes optional trial-history and the full analyst segment. All are pinned to the workflow version. Preserve original turns, reviews and per-turn context in the manual export. The summary confers no decision authority.
@@ -130,3 +130,11 @@ Each proposal includes area and suggested status. APPROVE accepts an optional st
 An empty quote requests the entire trimmed current message if it fits 500 characters. Otherwise the server requires a matching excerpt, permitting whitespace differences only and storing the exact source substring up to 500 characters. An invalid source still blocks the card.
 
 The trial-decisions-v2 segment groups current entries by area within the same 4000-character budget. Legacy standard keys appear in ANALYSIS. Other unscoped entries appear in LEGACY for manual classification and withdrawal. Legacy events and old context segments remain unchanged in the export. Manual requests without area default to ANALYSIS.
+
+### DR-LIVE-07 • reviewed links between proposals and entries (#82, option B)
+
+Version 6 replaces provider quotes with the current analyst message (trimmed, up to 4000 characters). The message identifies provenance only. The strict proposal schema removes quote and adds target_id and recommendation. Recommendation is advisory and stays on the card separately from text and impact. Summary-only requests should yield no cards. The coordinator still makes one request per turn.
+
+The trial-decisions-v3 projection adds a workflow-local entry_id equal to the first event version for the normalized area and topic, including older events. It persists across edits and reactivation. The 4000-character memory budget still applies. The provider may suggest a current entry ID in the same area, or zero for a new topic. The backend resolves a valid ID to its stored name, detects exact topic collisions and discards invalid references with INVALID_TARGET. An analyst must approve every change.
+
+On APPROVE the analyst can select an existing active entry by target_id and target_version, or send both as zero with area and topic for a new record. Existing links use the target's area and name. The API checks the proposal base version and destination version, rejects silent overwrites, and retains the original card alongside the linked event. Omitting destination fields preserves the previous approval flow. REJECT takes no edits. There is no bulk reclassification or automatic merging of historic duplicates.

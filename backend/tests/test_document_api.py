@@ -720,7 +720,7 @@ def test_trial_memory_edits_are_versioned_scoped_and_exported(document_api):
     assert [x["state_version"] for x in trace["memory_events"]] == [2, 3, 5, 7]
     assert len(trace["turns"]) == 3
     for turn, expected in zip(trace["turns"], ["Verify date", "13 weeks", None], strict=True):
-        memory = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v2"]
+        memory = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v3"]
         if expected:
             assert memory[0]["trust"] == "UNTRUSTED_EVIDENCE"
             assert json.loads(memory[0]["content"])["ANALYSIS"]["deadline"]["text"] == expected
@@ -736,7 +736,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
     calls = []
 
     def complete(self, task, system, user):
-        assert task.versions == ("pac-2.0-trial-v5", "trial-reply-v5")
+        assert task.versions == ("pac-2.0-trial-v6", "trial-reply-v6")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult('{"reply":"draft","proposals":[]}', "openai", task.model,
@@ -777,10 +777,10 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
     def complete(self, task, system, user):
         calls.append(json.loads(user))
         proposal = {"area": "ANALYSIS", "status": "DECISION",
-                "topic": "deadline", "text": "6 tygodni", "quote": "6 tygodni",
+                "topic": "deadline", "text": "6 tygodni", "target_id": 0, "recommendation": "",
                     "conflict": True, "impact": "Zaktualizuj plan."}
         new = {**proposal, "topic": "Sposób kontaktu", "text": "Telefon",
-               "quote": "telefon", "conflict": False}
+               "conflict": False}
         body = {"reply": "Do decyzji.", "proposals": [proposal, new]}
         return AIResult(json.dumps(body), "openai", task.model,
                         *task.versions, "id", 1, {})
@@ -828,9 +828,10 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
 
 def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     item = {"area": "ANALYSIS", "status": "DECISION",
-                "topic": "deadline", "text": "6 tygodni", "quote": "skracamy do 6 tygodni",
+                "topic": "deadline", "text": "6 tygodni", "target_id": 999,
+                "recommendation": "",
             "conflict": True, "impact": "Check plan"}
-    valid = dict(item, quote="z 12 do 6 tygodni")
+    valid = dict(item, target_id=0)
     outputs = iter([json.dumps({"reply": "Draft", "proposals": [
         item, valid, {"private": "do-not-export"}, dict(valid, topic="Deadline")
     ]}), "do-not-export", json.dumps({"reply": "Again", "proposals": [valid]})])
@@ -858,9 +859,9 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
-    assert partial["warnings"] == ["INVALID_SOURCE_QUOTE", "INVALID_PROPOSAL_SCHEMA",
+    assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
                                     "DUPLICATE_TOPIC"]
-    assert len(partial["proposals"]) == 1 and partial["proposals"][0]["quote"] == valid["quote"]
+    assert len(partial["proposals"]) == 1 and partial["proposals"][0]["quote"] == partial["message"]
     assert failed["reply"] is None and failed["diagnostic"] == "INVALID_JSON"
     assert failed["invocation"]["usage"]["total_tokens"] == 23
     assert failed["invocation"]["request_id"] == "req-test"

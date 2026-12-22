@@ -108,6 +108,18 @@ export function TrialDecisions({events, disabled, save}: Props) {
   </section>;
 }
 
+function activeEntries(events:Props["events"]) {
+  const entries = new Map<string,Props["events"][number] & {entry_id:number}>();
+  for (const event of events) {
+    const area = areaOf(event);
+    if (area==="LEGACY") continue;
+    const key = area+"/"+event.topic.toLowerCase();
+    const entry_id = entries.get(key)?.entry_id ?? event.state_version;
+    entries.set(key,{...event,area,entry_id});
+  }
+  return [...entries.values()].filter(e=>e.status!=="WITHDRAWN");
+}
+
 export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> & {
   card:Proposal;
   resolve:(action:ProposalAction)=>void;
@@ -119,6 +131,24 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
     e.state_version>card.base_version);
   const applied = events.find(e=>e.state_version===card.resolution?.state_version);
   const title = topics.get(card.topic) ?? card.topic;
+  const entries = activeEntries(events);
+  const original = entries.find(e=>e.area===area && e.topic===card.topic);
+  const [group,setGroup] = useState<Area>(area);
+  const [target,setTarget] = useState(card.target_id ?? original?.entry_id ?? 0);
+  const [topic,setTopic] = useState(title);
+  const choices = entries.filter(e=>e.area===group);
+  const selected = choices.find(e=>e.entry_id===target);
+  const name = topic.trim().replace(/\s+/g," ").toLowerCase();
+  const duplicate = !target && choices.some(e=>[e.topic,topics.get(e.topic)]
+    .some(label=>label?.toLowerCase()===name));
+  const invalid = target ? !selected : duplicate || !name || name==="analyst_memory";
+  function approve() {
+    if (invalid || group==="LEGACY") return;
+    const destination = selected
+      ? {target_id:selected.entry_id,target_version:selected.state_version}
+      : {target_id:0,target_version:0,area:group,topic};
+    resolve({action:"APPROVE",status,text:draft,...destination});
+  }
   return <section className="trial-proposal" aria-label={"Propozycja · "+title}>
     <div>{areas[area]}</div>
     <strong>{title}</strong>
@@ -126,19 +156,38 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
       card.previous ? "Proponowana zmiana" : "Nowe ustalenie"}</div>
     {card.previous && <p><b>{card.previous.status==="OPEN" ? "Do wyjaśnienia" : "Poprzedni wpis"}</b> · {card.previous.text}</p>}
     <p><b>Propozycja PAC</b> · {card.text}</p>
-    <p><b>Źródło</b> · „{card.quote}”</p>
+    <details><summary>Źródło · wiadomość analityka</summary><p>{card.quote}</p></details>
+    {card.recommendation && <p><b>Proponowane działanie</b> · {card.recommendation}</p>}
     <p><b>Możliwy wpływ</b> · {card.impact}</p>
+    {applied && <p>Zapisano w „{areas[areaOf(applied)]}” · {topics.get(applied.topic) ?? applied.topic}</p>}
     {card.resolution ? <p className="trial-result">{applied ?
       "Zatwierdzono w wersji "+applied.state_version+" · "+(applied.status==="WITHDRAWN" ? "" : statuses[applied.status])+" · "+applied.text : "Odrzucono"}</p> : <>
       {area==="LEGACY" ? <p>Dodaj wpis ręcznie we właściwym obszarze.</p> : stale ? <p>Wpis zmienił się później. Ta propozycja jest nieaktualna.</p> :
         <>
+          <label>Obszar zapisu<select disabled={disabled} value={group} onChange={e=>{
+            setGroup(e.target.value as Area); setTarget(0);
+          }}>
+            <option value="ANALYSIS">{areas.ANALYSIS}</option>
+            <option value="PROCESS">{areas.PROCESS}</option>
+          </select></label>
+          <label>Powiązanie z ustaleniem<select disabled={disabled} value={target}
+            onChange={e=>setTarget(Number(e.target.value))}>
+            <option value={0}>Nowe ustalenie</option>
+            {choices.map(e=><option key={e.entry_id} value={e.entry_id}>
+              Aktualizuj · {topics.get(e.topic) ?? e.topic}
+            </option>)}
+          </select></label>
+          {selected ? <p><b>Aktualizujesz wpis</b> · {selected.text}</p> :
+            <label>Nazwa ustalenia<input disabled={disabled} value={topic} maxLength={80}
+              onChange={e=>setTopic(e.target.value)}/></label>}
+          {duplicate && <p>Wybierz istniejące ustalenie z listy albo zmień nazwę.</p>}
           <label>Status biznesowy<select disabled={disabled} value={status}
             onChange={e=>setStatus(e.target.value as Status)}>{statusOptions()}</select></label>
           <p>Zatwierdzasz zapis ze wskazanym statusem.</p>
           {draft !== undefined && <label>Treść decyzji<textarea rows={3} maxLength={500}
             disabled={disabled} value={draft} onChange={e=>setDraft(e.target.value)}/></label>}
-          <button className="send" disabled={disabled || (draft!==undefined && !draft.trim())}
-            onClick={()=>resolve({action:"APPROVE",status,text:draft})}>
+          <button className="send" disabled={disabled || invalid || (draft!==undefined && !draft.trim())}
+            onClick={approve}>
             {draft===undefined ? "Zatwierdź" : "Zatwierdź po edycji"}
           </button>
           <button disabled={disabled} onClick={()=>setDraft(draft===undefined ? card.text : undefined)}>

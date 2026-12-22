@@ -246,3 +246,26 @@ test('analysis and process keep independent deadlines and statuses', async ({pag
   await expect(process).toContainText('2 dni robocze');
   await expect(process).toContainText('Wymaga potwierdzenia');
 });
+
+test('correct area and update a single process rule under a different name', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  async function propose(message){
+    await page.getByLabel('Wiadomość').fill('Ustalam: '+message);
+    await page.getByText('Wyślij').click();
+    await page.getByLabel('Obszar zapisu').selectOption('PROCESS');
+  }
+  await propose('max_response_time = 2 dni');
+  await page.getByLabel('Nazwa ustalenia').fill('Czas odpowiedzi');
+  await page.getByText('Zatwierdź',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('2 dni');
+  await propose('Termin reakcji = 5 dni');
+  await page.getByLabel('Powiązanie z ustaleniem').selectOption({label:'Aktualizuj · Czas odpowiedzi'});
+  await expect(page.getByText('Aktualizujesz wpis · 2 dni')).toBeVisible();
+  await page.getByText('Zatwierdź',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('5 dni');
+  await page.reload();
+  await expect(page.locator('aside')).toContainText('Czas odpowiedzi');
+  await expect(page.locator('aside')).not.toContainText('2 dni');
+  await expect(page.locator('aside')).not.toContainText('Termin reakcji');
+});
