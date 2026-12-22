@@ -97,3 +97,28 @@ test('coach trial keeps decisions and exports the context after reload', async (
   await page.getByRole('button',{name:'Nowa próba'}).click();
   await expect(page.getByText('Proces testowy A')).toBeVisible();
 });
+
+test('incomplete LIVE configuration prevents starting a trial', async ({page}) => {
+  await page.route('**/trial/mode', route=>route.fulfill({json:{mode:'live',configuration:'missing_key'}}));
+  await page.goto('http://127.0.0.1:5173/coach');
+  await expect(page.getByRole('alert')).toContainText('PPAASS_OPENAI_API_KEY');
+  await expect(page.getByText('Rozpocznij próbę')).toBeDisabled();
+});
+
+test('coach renders Markdown without active content', async ({page}) => {
+  await page.route('**/conversation', async route=>{
+    const response = await route.fetch();
+    const json = await response.json();
+    json.snapshot.turns[0].reply = '## Agenda\n\n- Cel\n\n|Rola|\n|---|\n|Sponsor|\n\n[x](https://example.org) ![img](https://example.org) <img src=x>';
+    await route.fulfill({response,json});
+  });
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Wiadomość').fill('Agenda');
+  await page.getByText('Wyślij').click();
+  const reply = page.locator('.trial-reply');
+  await expect(reply.getByRole('heading')).toHaveText('Agenda');
+  await expect(reply.getByRole('cell')).toHaveText('Sponsor');
+  await expect(reply.getByRole('listitem')).toHaveText('Cel');
+  await expect(reply.locator('a,img,script')).toHaveCount(0);
+});

@@ -105,7 +105,7 @@ export function trialClient(context: LocalAnalystContext) {
       body: JSON.stringify({expected_version:w.state_version, operation_id:crypto.randomUUID(), ...data}),
     });
   return {
-    mode: () => request<{mode: string}>(root + "/trial/mode", context),
+    mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
     message: (w: WorkflowRecord, message: string) => send(w, "", {message}),
     review: (w: WorkflowRecord, id: string, decision: ReviewChoice, note: string) =>
       send(w, "/" + id + "/review", {decision, note}),

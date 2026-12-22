@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation, ToBe
 from app.agent.conversation import apply_turn
 from app.agent.service import AgentWorkflowService
+from app.agent.trial_coach import readiness
 from app.auth.context import (
     LocalProjectMembershipResolver,
     RequestContext,
@@ -392,4 +393,4 @@ def export_trial(
 
 @router.get("/trial/mode")
 def trial_mode(context: Annotated[RequestContext, Depends(get_context)]) -> dict[str, str]:
-    return {"mode": settings.ai_mode}
+    return {"mode": settings.ai_mode, "configuration": readiness()}

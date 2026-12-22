@@ -8,7 +8,7 @@ def live_task(config: Settings, task_type: str) -> TaskModel:
         or not config.ai_live_authorized
         or config.ai_data_class not in {"synthetic", "test"}
         or config.ai_base_url.rstrip("/") != "https://api.openai.com/v1"
-        or not config.openai_api_key
+        or not (config.openai_api_key or "").strip()
     ):
         raise AIError("AI_NOT_CONFIGURED", "Live AI configuration or authorization is missing.")
     if task_type not in {"COACH", "QUALITY_REVIEW"}:

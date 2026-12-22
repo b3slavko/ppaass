@@ -1,3 +1,5 @@
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, getAnalysis, startAnalysis, trialClient,
@@ -8,8 +10,17 @@ import "./trial.css";
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
 const actions = ["Co dalej?", "Podsumuj stan", "Przygotuj e-mail", "Agenda spotkania"];
 
+const failureHints: Record<string, string> = {
+  AI_NOT_CONFIGURED: "Sprawdź konfigurację LIVE i uruchom backend ponownie.",
+  AI_AUTHENTICATION_FAILED: "Dostawca odrzucił uwierzytelnienie. Sprawdź klucz API na backendzie.",
+  AI_RATE_LIMITED: "Sprawdź limity i saldo projektu API przed kolejną próbą.",
+  AI_INVALID_PROVIDER_OUTPUT: "Odpowiedź nie spełnia wymagań formatu. Spróbuj poprosić o krótszą treść.",
+  AI_UNKNOWN_OUTCOME: "Nie wiadomo, czy dostawca przetworzył wiadomość. Ponowienie może naliczyć koszt.",
+};
+
 export function Trial({context}: {context: LocalAnalystContext}) {
   const api = useMemo(() => trialClient(context), [context]);
+  const [configuration, setConfiguration] = useState("");
   const [mode, setMode] = useState("");
   const [record, setRecord] = useState<WorkflowRecord>();
   const [draft, setDraft] = useState("");
@@ -29,7 +40,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     const id = localStorage.getItem(key);
     Promise.all([api.mode(), id ? getAnalysis(context, id) : undefined])
       .then(([config, saved]) => {
-        if (active) { setMode(config.mode); setRecord(saved); }
+        if (active) { setMode(config.mode); setConfiguration(config.configuration); setRecord(saved); }
       })
       .catch(() => { if (active) setError("Nie udało się odczytać próby. Odśwież stronę."); })
       .finally(() => { if (active) setBusy(false); });
@@ -57,7 +68,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           "Nie zapisano zmiany. Sprawdź treść i długość wiadomości.");
       } else {
         setBlocked(true);
-        setError("Nie potwierdzono zapisu. Sprawdź stan przed ponownym wysłaniem.");
+        const hint = e instanceof ApiError && e.code ? failureHints[e.code] : undefined;
+        setError((hint ?? "Nie potwierdzono zapisu.") + " Sprawdź stan przed ponownym wysłaniem.");
       }
     } finally {setBusy(false);}
   }
@@ -92,22 +104,26 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     } catch {setExportFailed(true);}
     finally {setBusy(false);}
   }
+  const unavailable = configuration !== "ready";
   const locked = busy || blocked;
+  const cannotSend = locked || unavailable;
+
   return <main className="trial">
     <header><strong><span>P</span> Process Analysis Coach</strong>
-      <b>{mode.toUpperCase()}</b>
+      <b>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</b>
       <a href="/">Widok procesu</a></header>
     <div className="trial-body">
       <aside>
         <small>SESJA TESTOWA</small>
         <h2>{record ? "Próba " + record.workflow_id.slice(0,8) : "Nowa próba"}</h2>
         <p>{mode === "mock" ? "Symulacja • Odpowiedzi scenariuszowe bez wywołań AI." :
+          mode === "live" && unavailable ? "Wysyłanie do modelu jest zablokowane." :
           mode === "live" ? "LIVE • Treść i historia trafią do modelu zewnętrznego." : "Sprawdzanie trybu…"}</p>
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
           <button disabled={busy || !turns.length} onClick={()=>setExporting(true)}>Pobierz ślad JSON</button>
-          <button disabled={busy} onClick={()=>{
+          <button disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</button>
         </>}
@@ -116,13 +132,19 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         <div className="trial-history" ref={thread} role="log" aria-label="Rozmowa">
           <h1>Jakie zadanie otrzymujesz?</h1>
           <p>Opisz potrzebę biznesową i dostępne materiały. Zaczniemy od ustalenia celu, planu i osób, z którymi warto go potwierdzić.</p>
-          {!record && <button className="send" disabled={busy || !mode} onClick={newTrial}>Rozpocznij próbę</button>}
+          {!record && <button className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</button>}
           {turns.map((t,index)=>{
             const latest = t.reviews.at(-1);
             return <article key={t.id}>
               <p className="trial-user">{t.message}</p>
               <small>COACH · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
-              <p>{t.reply ?? "Brak odpowiedzi · " + t.error_code}</p>
+              {t.reply ? <div className="trial-reply">
+                <Markdown remarkPlugins={[remarkGfm]} skipHtml unwrapDisallowed
+                  allowedElements={["p","ul","ol","li","strong","em","blockquote","pre","code","br","hr",
+                    "h1","h2","h3","h4","h5","h6","table","thead","tbody","tr","th","td"]}>
+                  {t.reply}
+                </Markdown>
+              </div> : <p>Brak odpowiedzi · {t.error_code}</p>}
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
               {!t.error_code && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
                 <input aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
@@ -139,6 +161,12 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             </article>;
           })}
         </div>
+        {mode && unavailable && <p role="alert">
+          {configuration === "missing_key" ? "Backend nie widzi klucza PPAASS_OPENAI_API_KEY." :
+            configuration?.startsWith("AI_CAPABILITY") ? "Sprawdź model i jego parametry." :
+            "Sprawdź tryb, zgodę na LIVE, klasę danych i adres API."}
+          {" "}Popraw konfigurację backendu, uruchom go ponownie i odśwież stronę.
+        </p>}
         {error && <div role="alert">{error} {blocked && record &&
           <button disabled={busy} onClick={()=>void update(async ()=>{
             const fresh = await getAnalysis(context,record.workflow_id);
@@ -149,9 +177,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         {record && <form onSubmit={e=>{
           e.preventDefault();
           if (mode === "live" && !turns.length && !confirm("Wysłać syntetyczną rozmowę do OpenAI w trybie LIVE?")) return;
-          if (!locked && draft.trim()) void update(()=>api.message(record,draft),()=>setDraft(""));
+          if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft),()=>setDraft(""));
         }}>
-          <div>{actions.map(text=><button type="button" key={text} disabled={locked || !!draft}
+          <div>{actions.map(text=><button type="button" key={text} disabled={cannotSend || !!draft}
             onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</button>)}</div>
           <div className="trial-entry">
             <textarea aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
@@ -159,7 +187,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){
                 e.preventDefault(); e.currentTarget.form?.requestSubmit();
               }}}/>
-            <button className="send" disabled={locked||!draft.trim()}>Wyślij</button>
+            <button className="send" disabled={cannotSend||!draft.trim()}>Wyślij</button>
           </div>
           <small role="status">{busy ? "Zapisywanie…" : "Wersja " + record.state_version + " · Shift + Enter dodaje wiersz"}</small>
         </form>}

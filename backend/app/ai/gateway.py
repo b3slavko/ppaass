@@ -28,6 +28,7 @@ class TaskModel:
     temperature: float | None = None
     reasoning_effort: str | None = None
     config_version: str = "prototype-v1"
+    versions: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -167,12 +168,15 @@ class OpenAICompatibleAdapter:
             task.model,
             duration,
         )
+        prompt, schema = task.versions or (
+            ("coach-v1", "coach-output-v1") if task.task_type == "COACH"
+            else ("quality-review-v1", "quality-findings-v1")
+        )
         return AIResult(
             content,
             task.provider,
             envelope.get("model") if isinstance(envelope.get("model"), str) else task.model,
-            "coach-v1" if task.task_type == "COACH" else "quality-review-v1",
-            "coach-output-v1" if task.task_type == "COACH" else "quality-findings-v1",
+            prompt, schema,
             request_id,
             duration,
             usage,

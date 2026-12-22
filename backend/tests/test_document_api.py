@@ -608,3 +608,79 @@ def test_trial_unknown_outcome_logged_once_without_provider_body(document_api, m
     assert "private-provider-body" not in trace.text
     assert trace.json()["turns"][0]["error_code"] == "AI_UNKNOWN_OUTCOME"
     assert trace.json()["turns"][0]["reply"] is None
+
+
+def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
+    from app.agent.trial_coach import PROMPT, SCHEMA
+
+    calls = []
+
+    def complete(self, task, system, user):
+        assert "Production Version 2.0" in system
+        assert task.versions == (PROMPT, SCHEMA)
+        assert task.api_key not in system + user
+        calls.append(json.loads(user))
+        return AIResult(json.dumps({"reply": "## Agenda\n" + "a" * 1000}),
+                        "openai", task.model, *task.versions, "synthetic", 10, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", None)
+    mode = "/api/v1/projects/project-local/analyses/trial/mode"
+    assert client.get(mode, headers=HEADERS).json()["configuration"] == "missing_key"
+    monkeypatch.setattr(settings, "openai_api_key", "test-secret-synthetic")
+    assert client.get(mode, headers=HEADERS).json()["configuration"] == "ready"
+    assert not calls
+    url, _ = start_workflow()
+    endpoint = url + "/conversation"
+    version = 1
+    for i, message in enumerate(["Problem", "Kroki", "Kontrola", "Role?", "Co dalej?",
+                                 "Podsumuj", "Agenda"]):
+        response = client.post(endpoint, headers=HEADERS, json={
+            "operation_id": f"send-{i}", "message": message, "expected_version": version})
+        assert response.status_code == 200
+        assert calls[i]["current"]["content"] == message
+        assert calls[i]["current"]["trust"] == "UNTRUSTED_EVIDENCE"
+        version += 1
+        if i == 2:
+            turn = response.json()["snapshot"]["turns"][-1]
+            review = {"operation_id": "review", "expected_version": version,
+                      "decision": "REVISE", "note": "Avoid repetition"}
+            assert client.post(endpoint + "/" + turn["id"] + "/review",
+                               headers=HEADERS, json=review).status_code == 200
+            version += 1
+    assert len(calls) == 7
+    history = json.loads(calls[-1]["history"][0]["content"])
+    assert len(history) == 6 and history[2]["review"]["note"] == "Avoid repetition"
+    trace = client.get(endpoint, headers=HEADERS)
+    assert "test-secret-synthetic" not in trace.text and "Production Version" not in trace.text
+    for turn in trace.json()["turns"]:
+        assert (turn["prompt_version"], turn["schema_version"]) == (PROMPT, SCHEMA)
+        assert turn["reply"].startswith("## Agenda")
+    for i in range(2):
+        response = client.post(endpoint, headers=HEADERS, json={
+            "operation_id": f"long-{i}", "message": "a" * 4000, "expected_version": version})
+        if response.status_code == 422:
+            break
+        assert response.status_code == 200
+        version += 1
+    assert response.status_code == 422 and len(calls) <= 8
+
+
+@pytest.mark.parametrize("output", ["{}", '{"question":"again"}', '{"reply":" "}',
+                                    '{"reply":"x","proposals":[1]}', "broken",
+                                    json.dumps({"reply": "a" * 4001})])
+def test_invalid_trial_reply_rejected(monkeypatch, output):
+    from app.agent.context import ContextSegment, TaskContext
+    from app.agent.trial_coach import trial_reply
+    from app.ai.gateway import TaskModel
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", lambda *args:
+                        AIResult(output, "openai", "fake", "p", "s", None, 1, {}))
+    context = TaskContext("p", "a", "TRIAL", (ContextSegment("analyst", "1", "m"),), "c")
+    task = TaskModel("COACH", "openai", "gpt-4.1-mini", "https://api.openai.com/v1", "fake")
+    with pytest.raises(AIError) as err:
+        trial_reply(context, task)
+    assert err.value.code == "AI_INVALID_PROVIDER_OUTPUT"

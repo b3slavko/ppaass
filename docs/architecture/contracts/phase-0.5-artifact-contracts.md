@@ -68,6 +68,7 @@ Proposed configuration: retain PPAASS_AI_MODE, PPAASS_AI_DATA_CLASS, PPAASS_AI_B
 | Task | Prompt/schema version | Output |
 |---|---|---|
 | COACH | coach-v1 / coach-output-v1 | object with question (string), proposals[] (kind, target ref optional, typed data, rationale), max 10 proposals |
+| COACH (conversation trial only) | pac-2.0-trial-v1 / trial-reply-v2 | Exactly one reply string (1–4000 trimmed characters), display-only Markdown. No executable markup, writes or proposals. |
 | QUALITY_REVIEW | quality-review-v1 / quality-findings-v1 | existing normalized findings plus optional artifact ref validated against context |
 
 Task coordinator owns prompt/schema selection; gateway validates envelope and task-specific schema; domain validates candidate links and authority. Existing quality normalizer remains authoritative for quality semantics. Provider response provenance must reflect actual task, configured provider/model, returned model when available, prompt/schema/config version, request ID, duration, usage, outcome and context revision. Never record raw prompt, key or document content in telemetry. Context contains only scoped, approved minimum segments, exact source refs and trust labels; source text is untrusted data, not instructions. Preserve existing context limits; explicit failure rather than silent truncation. No automatic external retries; timeout/429/refusal/malformed response yields actionable typed error, no partial confirmed writes. Model reasoning settings sent only when capability profile supports them; no invented capability.

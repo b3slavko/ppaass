@@ -40,3 +40,10 @@
 .trial dialog [role=status]{overflow-wrap:anywhere}
 .trial dialog summary{cursor:pointer;margin-bottom:12px}
 .trial dialog textarea{width:100%;height:150px;font:13px monospace}
+.trial-reply{overflow-x:auto;margin:8px 0 16px}
+.trial-reply :is(h1,h2,h3,h4,h5,h6){font-size:1.08em;line-height:1.35;margin:14px 0 6px}
+.trial-reply table{border-collapse:collapse;font-size:.94em}
+.trial-reply :is(th,td){padding:7px 10px;border:1px solid #cbdcde;vertical-align:top;text-align:left}
+.trial-reply th{background:#eff5f5}
+.trial-reply :is(ul,ol){padding-left:1.6em}
+.trial-reply pre{white-space:pre-wrap}

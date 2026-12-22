@@ -8,6 +8,7 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.ports import CandidateSuggestions
+from app.agent.trial_coach import PROMPT, SCHEMA
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -94,7 +95,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "project_id": context.project_id, "source_id": "analyst",
             "source_version": str(version), "content": message,
         })
-        task = service.context_builder.build(context, "COACH", segments)
+        task = service.context_builder.build(context, "TRIAL", segments)
         mode = settings.ai_mode
         if any(turn["mode"] != mode for turn in turns):
             raise WorkflowConflict("Start a new trial after changing AI mode.")
@@ -109,7 +110,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             failure = exc.code
             result = CandidateSuggestions(
                 (), provider="openai", model=settings.ai_coach_model or settings.ai_model,
-                prompt_version="coach-v1", schema_version="coach-output-v1",
+                prompt_version=PROMPT, schema_version=SCHEMA,
             )
         elapsed = round((monotonic() - clock) * 1000)
         record = service.get(workflow_id, context)
