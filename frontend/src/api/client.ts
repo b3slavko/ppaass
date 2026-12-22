@@ -95,6 +95,8 @@ export type Proposal = {
   resolution: {action:ProposalAction["action"]; state_version:number} | null;
 };
 export type TrialTurn = {
+  warnings?: string[];
+  diagnostic?: string | null;
   proposals?: Proposal[];
   context?: {source_id: string; content: string}[];
   id: string;

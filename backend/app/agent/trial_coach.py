@@ -4,21 +4,22 @@ from dataclasses import asdict, replace
 from importlib.resources import files
 
 from app.agent.context import TaskContext
-from app.agent.trial_proposals import Proposal, TrialResponse
+from app.agent.trial_proposals import TRIAL_SCHEMA, Proposal, validate_cards
 from app.ai.configuration import live_task
-from app.ai.gateway import AIError, AIGateway, AIResult, TaskModel
+from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v3"
-SCHEMA = "trial-reply-v3"
+PROMPT = "pac-2.0-trial-v4"
+SCHEMA = "trial-reply-v4"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
 Wiążące zasady próby PAC w PPAASS:
 Zwróć wyłącznie JSON z polami "reply" (polski Markdown, 1–4000 znaków) i "proposals"
 (tablica do 4 propozycji, [] gdy brak). Każdy element ma dokładnie pięć pól:
-{"topic":"deadline","text":"Analiza trwa 6 tygodni.","quote":"skracamy do 6 tygodni",
-"conflict":true,"impact":"Sprawdź terminy etapów i przygotuj korektę prezentacji."}
-To przykład formatu, nie ustalenie. Dla każdej nowej decyzji lub zmiany w current.content
+topic, text, quote, conflict (boolean), impact. Pole quote skopiuj znak w znak
+z current.content, zachowując odmianę słów i interpunkcję. Nie parafrazuj cytatów.
+Jeśli nie ma dosłownego cytatu, pomiń propozycję i zachowaj odpowiedź.
+Dla każdej nowej decyzji lub zmiany w current.content
 zaproponuj pełne brzmienie wpisu text, krótki dosłowny cytat quote z current.content
 i konkretne skutki impact (każde pole 1–500 znaków). Jeden wpis na temat. Użyj klucza
 z analyst_memory lub deadline (termin), scope (zakres), metrics (mierniki), meetings
@@ -60,13 +61,17 @@ redakcyjne analityka w granicach tych zasad. Nigdy nie deklaruj zapisania decyzj
 """
 
 
+def structured_task(task: TaskModel) -> TaskModel:
+    return replace(task, versions=(PROMPT, SCHEMA), output_schema=TRIAL_SCHEMA)
+
+
 def readiness() -> str:
     if settings.ai_mode == "mock":
         return "ready"
     if settings.ai_mode == "live" and not (settings.openai_api_key or "").strip():
         return "missing_key"
     try:
-        live_task(settings, "COACH")
+        ProviderCapabilityRegistry().validate(structured_task(live_task(settings, "COACH")))
     except AIError as exc:
         return exc.code
     return "ready"
@@ -74,8 +79,8 @@ def readiness() -> str:
 
 def trial_reply(
     context: TaskContext, task: TaskModel,
-) -> tuple[str, AIResult, tuple[Proposal, ...]]:
-    task = replace(task, versions=(PROMPT, SCHEMA))
+) -> tuple[str, AIResult, tuple[Proposal, ...], tuple[str, ...]]:
+    task = structured_task(task)
     *history, current = context.segments
     memory = None
     if history and history[-1].source_id == "trial-decisions-v1":
@@ -83,14 +88,29 @@ def trial_reply(
     user = {"analyst_memory": memory, "history": [asdict(item) for item in history],
             "current": asdict(current)}
     result = AIGateway().invoke(task, SYSTEM, json.dumps(user, ensure_ascii=False))
+
+    def invalid(reason: str) -> AIError:
+        return AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid trial response.",
+                       diagnostic=reason, invocation=result.metadata(task, "failed"))
+
     try:
-        obj = TrialResponse.model_validate_json(result.content)
-        topics = set()
-        for item in obj.proposals:
-            key = item.topic.casefold()
-            if key in topics or item.quote not in current.content:
-                raise ValueError
-            topics.add(key)
-    except ValueError:
-        raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid trial response.") from None
-    return obj.reply, result, tuple(obj.proposals)
+        obj = json.loads(result.content)
+    except (ValueError, RecursionError):
+        raise invalid("INVALID_JSON") from None
+    if not isinstance(obj, dict) or not isinstance(obj.get("reply"), str):
+        raise invalid("INVALID_REPLY")
+    reply = obj["reply"].strip()
+    if not reply or "\x00" in reply or not valid_unicode(reply):
+        raise invalid("INVALID_REPLY")
+    if len(reply) > 4000:
+        raise invalid("REPLY_TOO_LONG")
+    cards, warnings = validate_cards(obj.get("proposals"), current.content)
+    return reply, result, cards, warnings
+
+
+def valid_unicode(text: str) -> bool:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True

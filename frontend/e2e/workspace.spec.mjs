@@ -194,3 +194,32 @@ test('proposal cards require approval and preserve revisions and rejection', asy
   await page.getByText('Zapisz ustalenie').click();
   await expect(page.locator('aside')).toContainText('Telefon');
 });
+
+test('partial reply stays visible and retry only restores the editable draft', async ({page})=>{
+  let sends = 0;
+  await page.route('**/conversation', async route=>{
+    sends++;
+    const response = await route.fetch();
+    const json = await response.json();
+    const turn = json.snapshot.turns.at(-1);
+    if(sends===1) Object.assign(turn, {reply:'Gotowy projekt',warnings:['INVALID_SOURCE_QUOTE']});
+    else Object.assign(turn, {reply:null,error_code:'AI_INVALID_PROVIDER_OUTPUT',diagnostic:'INVALID_JSON'});
+    await route.fulfill({response,json});
+  });
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  const draft = page.getByLabel('Wiadomość');
+  await draft.fill('Termin 6 tygodni');
+  await page.getByRole('button',{name:'Wyślij',exact:true}).click();
+  await expect(page.getByText('Gotowy projekt')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Cytatu nie znaleziono');
+  await page.getByText('Wstaw do ponowienia').click();
+  await expect(draft).toHaveValue('Termin 6 tygodni');
+  expect(sends).toBe(1);
+  await draft.fill('Zmieniony termin');
+  await page.getByRole('button',{name:'Wyślij',exact:true}).click();
+  await expect(page.getByText(/Nie udało się odczytać JSON/)).toBeVisible();
+  await page.getByText('Wstaw do ponowienia').click();
+  await expect(draft).toHaveValue('Zmieniony termin');
+  expect(sends).toBe(2);
+});

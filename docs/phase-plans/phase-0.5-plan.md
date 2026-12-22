@@ -235,6 +235,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
   - DR-LIVE-02 owner reported no conversation concerns. The next request exceeded the context limit. Owner selected variant B for DR-LIVE-03 under #82 / PR #89. Keep full project history and export, summarize older exchanges locally and retain recent turns within the existing budget. Verify continuity before participant testing.
   - DR-LIVE-03 continued for 21 turns. Owner chose variant B for DR-LIVE-04 under #82 / PR #89. Prioritize a draft before refinement and add analyst-controlled trial memory with traceable revisions, conflict handling and no automatic approval of model output. Product versioning remains deferred.
   - DR-LIVE-04 found divergence between chat and registered decisions. Owner selected variant B for DR-LIVE-05 (#82 / PR #89). Propose new or revised entries for arbitrary topics in the same response, flag conflicts and describe impact. Only an explicit analyst action can apply a proposal. No automatic artifact modifications.
+  - DR-LIVE-05 failed twice on a deadline change. Owner chose variant C (#82 / PR #89). Require strict Structured Outputs on PAC trial requests, validate cards independently, maintain safe failure diagnostics and known usage, and allow explicit manual retry only. Retest pending.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 

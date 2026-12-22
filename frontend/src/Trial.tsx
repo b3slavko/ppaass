@@ -15,8 +15,20 @@ const failureHints: Record<string, string> = {
   AI_NOT_CONFIGURED: "Sprawdź konfigurację LIVE i uruchom backend ponownie.",
   AI_AUTHENTICATION_FAILED: "Dostawca odrzucił uwierzytelnienie. Sprawdź klucz API na backendzie.",
   AI_RATE_LIMITED: "Sprawdź limity i saldo projektu API przed kolejną próbą.",
-  AI_INVALID_PROVIDER_OUTPUT: "Odpowiedź nie spełnia wymagań formatu. Spróbuj poprosić o krótszą treść.",
+  AI_INVALID_PROVIDER_OUTPUT: "Nie udało się odczytać odpowiedzi PAC. Ustalenia pozostały bez zmian.",
   AI_UNKNOWN_OUTCOME: "Nie wiadomo, czy dostawca przetworzył wiadomość. Ponowienie może naliczyć koszt.",
+};
+
+const diagnosticHints: Record<string,string> = {
+  INVALID_SOURCE_QUOTE: "Cytatu nie znaleziono w Twojej wiadomości.",
+  DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
+  INVALID_PROPOSAL_SCHEMA: "Format lub liczba propozycji są nieprawidłowe.",
+  INVALID_JSON: "Nie udało się odczytać JSON odpowiedzi.",
+  INVALID_REPLY: "Brak poprawnej treści odpowiedzi.",
+  REPLY_TOO_LONG: "Odpowiedź przekroczyła 4000 znaków.",
+  INCOMPLETE_RESPONSE: "Odpowiedź została przerwana.",
+  INVALID_USAGE: "Błędne dane o wykorzystaniu tokenów.",
+  INVALID_ENVELOPE: "Nieprawidłowa struktura odpowiedzi dostawcy.",
 };
 
 export function Trial({context}: {context: LocalAnalystContext}) {
@@ -155,7 +167,18 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                     "h1","h2","h3","h4","h5","h6","table","thead","tbody","tr","th","td"]}>
                   {t.reply}
                 </Markdown>
-              </div> : <p>Brak odpowiedzi · {t.error_code}</p>}
+              </div> : <p>Brak odpowiedzi · {t.error_code} {t.diagnostic && (diagnosticHints[t.diagnostic] ?? t.diagnostic)}</p>}
+              {!!t.warnings?.length && <div role="alert">
+                Pominięto niepoprawne propozycje. {[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
+                {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
+              </div>}
+              {(t.error_code || !!t.warnings?.length) && <div>
+                <button disabled={cannotSend || !!draft} onClick={()=>{
+                  setDraft(t.message);
+                  input.current?.focus();
+                }}>Wstaw do ponowienia</button>
+                <small>Wiadomość możesz edytować. Dopiero „Wyślij” uruchamia kolejne zapytanie.</small>
+              </div>}
               {t.proposals?.map(card=><ProposalCard key={card.id} card={card}
                 events={record?.snapshot.memory_events ?? []} disabled={locked}
                 resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>)}

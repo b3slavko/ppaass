@@ -22,6 +22,7 @@ class CandidateSuggestions:
     schema_version: str = "candidate-suggestions-v1"
     invocation: dict | None = None
     proposals: tuple[Proposal, ...] = ()
+    warnings: tuple[str, ...] = ()
 
 
 class AgentTaskPort(Protocol):
@@ -49,8 +50,9 @@ class LiveAgentTaskAdapter:
     def suggest_next_questions(self, task_context: TaskContext) -> CandidateSuggestions:
         task = live_task(settings, "COACH")
         proposals = ()
+        warnings = ()
         if task_context.task_type == "TRIAL":
-            answer, result, proposals = trial_reply(task_context, task)
+            answer, result, proposals, warnings = trial_reply(task_context, task)
         else:
             result = AIGateway().invoke(
                 task,
@@ -74,11 +76,8 @@ class LiveAgentTaskAdapter:
         return CandidateSuggestions(
             (answer,), result.provider, result.model,
             result.prompt_version, result.schema_version,
-            {"request_id": result.request_id, "duration_ms": result.duration_ms,
-             "usage": result.usage, "outcome": "success",
-             "configured_model": task.model, "returned_model": result.model,
-             "config_version": task.config_version},
-            proposals,
+            result.metadata(task, "partial" if warnings else "success"),
+            proposals, warnings,
         )
 
 

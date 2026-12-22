@@ -13,9 +13,12 @@ logger = logging.getLogger(__name__)
 
 
 class AIError(RuntimeError):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, *, diagnostic: str | None = None,
+                 invocation: dict | None = None):
         super().__init__(message)
         self.code = code
+        self.diagnostic = diagnostic
+        self.invocation = invocation
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ class TaskModel:
     reasoning_effort: str | None = None
     config_version: str = "prototype-v1"
     versions: tuple[str, str] | None = None
+    output_schema: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -42,12 +46,18 @@ class AIResult:
     duration_ms: int
     usage: dict[str, int | float | None]
 
+    def metadata(self, task: TaskModel, outcome: str) -> dict:
+        return {"request_id": self.request_id, "duration_ms": self.duration_ms,
+                "usage": self.usage, "outcome": outcome, "configured_model": task.model,
+                "returned_model": self.model, "config_version": task.config_version}
+
 
 @dataclass(frozen=True)
 class ModelCapabilities:
     temperature: bool
     reasoning_effort: bool
     version: str = "configured-v1"
+    structured_outputs: bool = False
 
 
 class ProviderCapabilityRegistry:
@@ -55,7 +65,13 @@ class ProviderCapabilityRegistry:
 
     def resolve(self, provider: str, model: str) -> ModelCapabilities:
         if provider == "openai" and model.startswith("gpt-4.1"):
-            return ModelCapabilities(temperature=True, reasoning_effort=False)
+            return ModelCapabilities(
+                temperature=True, reasoning_effort=False,
+                structured_outputs=model in {
+                    f"gpt-4.1{size}{snapshot}" for size in ("", "-mini", "-nano")
+                    for snapshot in ("", "-2025-04-14")
+                },
+            )
         if provider == "fake":
             return ModelCapabilities(temperature=True, reasoning_effort=True)
         raise AIError(
@@ -65,6 +81,8 @@ class ProviderCapabilityRegistry:
 
     def validate(self, task: TaskModel) -> ModelCapabilities:
         profile = self.resolve(task.provider, task.model)
+        if task.output_schema is not None and not profile.structured_outputs:
+            raise AIError("AI_CAPABILITY_UNSUPPORTED", "Strict JSON schema profile unavailable.")
         if task.temperature is not None and not profile.temperature:
             raise AIError(
                 "AI_CAPABILITY_UNSUPPORTED",
@@ -94,6 +112,12 @@ class OpenAICompatibleAdapter:
             ],
             "response_format": {"type": "json_object"},
         }
+        if task.output_schema is not None:
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "pac_trial_reply", "strict": True,
+                                "schema": task.output_schema},
+            }
         if task.temperature is not None:
             payload["temperature"] = task.temperature
         body = json.dumps(payload).encode()
@@ -133,35 +157,47 @@ class OpenAICompatibleAdapter:
                 "AI_RESPONSE_TOO_LARGE",
                 "AI provider response exceeded the prototype response limit.",
             )
+        duration = int((time.monotonic() - started) * 1000)
+        metadata = {"request_id": request_id, "duration_ms": duration, "outcome": "failed",
+                    "configured_model": task.model, "config_version": task.config_version}
         try:
             envelope = json.loads(raw)
-            message = envelope["choices"][0]["message"]
-            if not isinstance(message, dict):
-                raise ValueError("invalid message")
-            content = message.get("content")
-            if message.get("refusal"):
-                raise AIError("AI_REFUSAL", "AI provider refused the request.")
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("missing content")
-        except AIError:
-            raise
-        except (ValueError, KeyError, TypeError, IndexError) as exc:
-            raise AIError(
-                "AI_INVALID_PROVIDER_OUTPUT",
-                "AI provider returned an invalid response envelope.",
-            ) from exc
-        usage_raw = envelope.get("usage") or {}
+            if not isinstance(envelope, dict):
+                raise ValueError
+        except (ValueError, RecursionError):
+            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid response envelope.",
+                          diagnostic="INVALID_ENVELOPE", invocation=metadata) from None
+        returned = envelope.get("model")
+        metadata["returned_model"] = returned if isinstance(returned, str) else task.model
+        usage_raw = envelope.get("usage")
+        if usage_raw is None:
+            usage_raw = {}
         if not isinstance(usage_raw, dict):
-            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid provider usage metadata.")
-        usage = {
-            "prompt_tokens": usage_raw.get("prompt_tokens"),
-            "completion_tokens": usage_raw.get("completion_tokens"),
-            "total_tokens": usage_raw.get("total_tokens"),
-        }
+            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid usage.",
+                          diagnostic="INVALID_USAGE", invocation=metadata)
+        keys = ("prompt_tokens", "completion_tokens", "total_tokens")
+        usage = {k: usage_raw.get(k) for k in keys}
         if any(value is not None and (type(value) is not int or value < 0)
                for value in usage.values()):
-            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid token usage.")
-        duration = int((time.monotonic() - started) * 1000)
+            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid token usage.",
+                          diagnostic="INVALID_USAGE", invocation=metadata)
+        metadata["usage"] = usage
+        try:
+            choice = envelope["choices"][0]
+            message = choice["message"]
+            if not isinstance(message, dict):
+                raise ValueError
+            if message.get("refusal") or choice.get("finish_reason") == "content_filter":
+                raise AIError("AI_REFUSAL", "AI provider refused the request.", invocation=metadata)
+            if task.output_schema and choice.get("finish_reason") not in (None, "stop"):
+                raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Incomplete response.",
+                              diagnostic="INCOMPLETE_RESPONSE", invocation=metadata)
+            content = message.get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError
+        except (ValueError, KeyError, TypeError, IndexError):
+            raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid response envelope.",
+                          diagnostic="INVALID_ENVELOPE", invocation=metadata) from None
         logger.info(
             "ai_invocation provider=%s model=%s duration_ms=%s outcome=success",
             task.provider,

@@ -84,6 +84,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
     snapshot = ArtifactSnapshot(record.snapshot, context.analyst_id).snapshot
     turns = snapshot.setdefault("turns", [])
     failure = None
+    diagnostic = None
     if memory_edit:
         stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                  "author": context.analyst_id}
@@ -137,9 +138,10 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         except AIError as exc:
             # Persist the attempted turn for reconciliation, never raw exception text.
             failure = exc.code
+            diagnostic = exc.diagnostic
             result = CandidateSuggestions(
                 (), provider="openai", model=settings.ai_coach_model or settings.ai_model,
-                prompt_version=PROMPT, schema_version=SCHEMA,
+                prompt_version=PROMPT, schema_version=SCHEMA, invocation=exc.invocation,
             )
         elapsed = round((monotonic() - clock) * 1000)
         record = service.get(workflow_id, context)
@@ -150,7 +152,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
             "started_at": started, "finished_at": now(), "duration_ms": elapsed,
             "mode": mode, "message": message, "reply": None if failure else result.suggestions[0],
-            "error_code": failure, "outcome": "failed" if failure else "success",
+            "error_code": failure, "diagnostic": diagnostic, "warnings": list(result.warnings),
+            "outcome": "failed" if failure else ("partial" if result.warnings else "success"),
             "provider": result.provider, "model": result.model,
             "prompt_version": result.prompt_version, "schema_version": result.schema_version,
             "invocation": result.invocation, "reviews": [],

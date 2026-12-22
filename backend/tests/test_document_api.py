@@ -677,19 +677,7 @@ def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
 
 @pytest.mark.parametrize("output", [
     "{}", '{"question":"again"}', '{"reply":" ","proposals":[]}',
-    '{"reply":"x","proposals":[1]}', "broken",
-    json.dumps({"reply": "a" * 4001, "proposals": []}),
-    json.dumps({"reply": "x", "proposals": [
-        {"topic": "scope", "text": "x", "quote": "invented", "conflict": False, "impact": "x"}
-    ]}),
-    json.dumps({"reply": "x", "proposals": [
-        {"topic": "scope", "text": "x", "quote": "m", "conflict": False, "impact": "x",
-         "resolution": "APPROVE"}
-    ]}),
-    json.dumps({"reply": "x", "proposals": [
-        {"topic": key, "text": "x", "quote": "m", "conflict": False, "impact": "x"}
-        for key in ["scope", "Zakres"]
-    ]}),
+    "broken", json.dumps({"reply": "a" * 4001, "proposals": []}),
 ])
 def test_invalid_trial_reply_rejected(monkeypatch, output):
     from app.agent.context import ContextSegment, TaskContext
@@ -748,7 +736,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
     calls = []
 
     def complete(self, task, system, user):
-        assert task.versions == ("pac-2.0-trial-v3", "trial-reply-v3")
+        assert task.versions == ("pac-2.0-trial-v4", "trial-reply-v4")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult('{"reply":"draft","proposals":[]}', "openai", task.model,
@@ -833,3 +821,63 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
         "12 tygodni", "7 tygodni", "8 tygodni", "Telefon"]
     assert trace["turns"][0]["proposals"][1]["resolution"]["action"] == "REJECT"
     assert trace["memory_events"][1]["proposal_id"] == old["id"]
+
+
+def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
+    item = {"topic": "deadline", "text": "6 tygodni", "quote": "skracamy do 6 tygodni",
+            "conflict": True, "impact": "Check plan"}
+    valid = dict(item, quote="z 12 do 6 tygodni")
+    outputs = iter([json.dumps({"reply": "Draft", "proposals": [
+        item, valid, {"private": "do-not-export"}, dict(valid, topic="Deadline")
+    ]}), "do-not-export", json.dumps({"reply": "Again", "proposals": [valid]})])
+
+    def complete(self, task, system, user):
+        return AIResult(next(outputs), "openai", task.model, *task.versions,
+                        "req-test", 42, {"total_tokens": 23})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    url, _ = start_workflow()
+    endpoint = url + "/conversation"
+    for i, status in [(1, 200), (2, 502), (2, 502), (3, 200)]:
+        response = client.post(endpoint, headers=HEADERS, json={
+            "operation_id": f"send-{i}", "expected_version": i,
+            "message": ("Potwierdzam ostatecznie zmianę terminu realizacji analizy "
+                        "z 12 do 6 tygodni. Decyzję podjął sponsor projektu.")
+        })
+        assert response.status_code == status
+    export = client.get(endpoint, headers=HEADERS)
+    assert "do-not-export" not in export.text
+    assert export.json()["memory_events"] == []
+    partial, failed, retried = export.json()["turns"]
+    assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
+    assert partial["warnings"] == ["INVALID_SOURCE_QUOTE", "INVALID_PROPOSAL_SCHEMA",
+                                    "DUPLICATE_TOPIC"]
+    assert len(partial["proposals"]) == 1 and partial["proposals"][0]["quote"] == valid["quote"]
+    assert failed["reply"] is None and failed["diagnostic"] == "INVALID_JSON"
+    assert failed["invocation"]["usage"]["total_tokens"] == 23
+    assert failed["invocation"]["request_id"] == "req-test"
+    assert retried["outcome"] == "success" and not retried["warnings"]
+
+
+@pytest.mark.parametrize(("content", "reason"), [
+    ("not json", "INVALID_JSON"),
+    ('{"reply":42}', "INVALID_REPLY"),
+    (json.dumps({"reply": "a" * 4001}), "REPLY_TOO_LONG"),
+])
+def test_trial_diagnostic_does_not_expose_rejected_body(monkeypatch, content, reason):
+    from app.agent.context import ContextSegment, TaskContext
+    from app.agent.trial_coach import trial_reply
+    from app.ai.gateway import TaskModel
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", lambda *args:
+                        AIResult(content, "openai", "fake", "p", "s", None, 1, {}))
+    context = TaskContext("p", "a", "TRIAL", (ContextSegment("analyst", "1", "m"),), "c")
+    task = TaskModel("COACH", "openai", "gpt-4.1-mini", "https://api.openai.com/v1", "fake")
+    with pytest.raises(AIError) as err:
+        trial_reply(context, task)
+    assert err.value.diagnostic == reason
+    assert content not in str(err.value.invocation)
