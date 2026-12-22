@@ -662,11 +662,17 @@ def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
     for i in range(2):
         response = client.post(endpoint, headers=HEADERS, json={
             "operation_id": f"long-{i}", "message": "a" * 4000, "expected_version": version})
-        if response.status_code == 422:
-            break
         assert response.status_code == 200
         version += 1
-    assert response.status_code == 422 and len(calls) <= 8
+    assert len(calls) == 9
+    exported = client.get(endpoint, headers=HEADERS).json()["turns"]
+    assert len(exported) == 9 and exported[:7] == trace.json()["turns"]
+    segments = exported[-1]["context"]
+    assert segments[0]["source_id"] == "trial-summary-v1"
+    assert all(item["trust"] == "UNTRUSTED_EVIDENCE" for item in segments)
+    assert sum(len(item["content"]) for item in segments) <= 12000
+    assert calls[-1]["current"]["content"] == "a" * 4000
+    assert calls[-1]["history"] == segments[:-1]
 
 
 @pytest.mark.parametrize("output", ["{}", '{"question":"again"}', '{"reply":" "}',

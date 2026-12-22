@@ -138,6 +138,12 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             return <article key={t.id}>
               <p className="trial-user">{t.message}</p>
               <small>COACH · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
+              {t.context?.some(item=>item.source_id === "trial-summary-v1") &&
+                <details>
+                  <summary>Skrót starszej rozmowy</summary>
+                  <p>Kontekst tej wymiany zawiera wybrane cytaty. Część szczegółów może być pominięta.
+                    Pełna rozmowa pozostaje w czacie i eksporcie JSON.</p>
+                </details>}
               {t.reply ? <div className="trial-reply">
                 <Markdown remarkPlugins={[remarkGfm]} skipHtml unwrapDisallowed
                   allowedElements={["p","ul","ol","li","strong","em","blockquote","pre","code","br","hr",

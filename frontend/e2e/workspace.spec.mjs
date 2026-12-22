@@ -122,3 +122,17 @@ test('coach renders Markdown without active content', async ({page}) => {
   await expect(reply.getByRole('listitem')).toHaveText('Cel');
   await expect(reply.locator('a,img,script')).toHaveCount(0);
 });
+
+test('long trial retains all messages and marks summarized context after reload', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  for (let i = 1; i <= 4; i++) {
+    await page.getByLabel('Wiadomość').fill('Test ' + i + ' ' + 'x'.repeat(3490));
+    await page.getByText('Wyślij').click();
+    await expect(page.getByRole('article')).toHaveCount(i);
+  }
+  await page.reload();
+  await expect(page.getByRole('article')).toHaveCount(4);
+  await expect(page.getByText('Skrót starszej rozmowy')).toHaveCount(1);
+  await expect(page.getByRole('article').first()).toContainText('Test 1');
+});

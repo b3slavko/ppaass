@@ -1,14 +1,15 @@
 """One trial thread per workflow. Only project data contains conversational text."""
 
-import json
 from dataclasses import asdict
 from time import monotonic
 from uuid import uuid4
 
 from app.agent.artifacts import ArtifactSnapshot, now
+from app.agent.context import MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
+from app.agent.trial_memory import history_segments
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -84,13 +85,11 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
              "review": t["reviews"][-1] if t["reviews"] else None}
             for t in turns if not t.get("error_code")
         ]
-        segments = []
-        if history:
-            segments.append({
-                "project_id": context.project_id, "source_id": "trial-history",
-                "source_version": str(version),
-                "content": json.dumps(history, ensure_ascii=False, separators=(",", ":")),
-            })
+        segments = [
+            {"project_id": context.project_id, "source_id": source,
+             "source_version": str(version), "content": content}
+            for source, content in history_segments(history, MAX_CONTEXT_CHARS - len(message))
+        ]
         segments.append({
             "project_id": context.project_id, "source_id": "analyst",
             "source_version": str(version), "content": message,

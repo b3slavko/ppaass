@@ -86,6 +86,7 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
 
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type TrialTurn = {
+  context?: {source_id: string; content: string}[];
   id: string;
   message: string;
   reply: string | null;

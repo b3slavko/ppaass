@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from app.agent.errors import WorkflowPolicyError
 from app.auth.context import RequestContext
 
+MAX_CONTEXT_CHARS = 12_000
+
 
 @dataclass(frozen=True)
 class ContextSegment:
@@ -53,7 +55,7 @@ class ContextBuilder:
                     "Every context segment requires source, exact version and content."
                 )
             total += len(content)
-            if total > 12000:
+            if total > MAX_CONTEXT_CHARS:
                 raise WorkflowPolicyError(
                     "Context exceeds the 12000-character prototype limit."
                 )

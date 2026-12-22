@@ -1,0 +1,80 @@
+"""Rebuild a bounded extractive summary from original successful trial turns."""
+import json
+import re
+
+SUMMARY_SOURCE = "trial-summary-v1"
+IMPORTANT = re.compile(
+    r"\d|decyz|zatwier|nie ustal|nie potwier|uzgod|ryzyk|zakres|ogranicz|cel|KPI|sponsor",
+    re.IGNORECASE,
+)
+
+
+def encode(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def excerpts(history: list[dict], budget: int) -> str:
+    """Prioritize reviews, opening need and recent evidence over coach prose."""
+    candidates = []
+    for number, turn in enumerate(history, 1):
+        review = turn["review"]
+        if review:
+            candidates.append((0, -number, 0, "review:" + review["decision"],
+                               (review.get("note") or "")[:500]))
+        for role, field in (("analyst", "message"), ("coach", "reply")):
+            lines = [line.strip() for line in turn[field].splitlines()
+                     if line.strip() and not line.startswith("#")]
+            if not lines:
+                lines = [turn[field]]
+            for index, line in enumerate(lines):
+                if role == "coach":
+                    rank = 3 if index in (0, len(lines) - 1) else 6
+                elif number == 1 and index == 0:
+                    rank = 1
+                elif index == 0 or IMPORTANT.search(line):
+                    rank = 2
+                else:
+                    rank = 4
+                candidates.append((rank, -number, index, role, line))
+
+    result = {"covered_successful_turns": len(history),
+              "kind": "partial quotes only, not confirmed decisions", "excerpts": []}
+    remaining = budget - len(encode(result))
+    selected = []
+    seen = set()
+    for rank, negative_number, index, role, line in sorted(candidates):
+        if remaining < 32:
+            break
+        quote = line if len(line) <= 500 else line[:300] + " […] " + line[-180:]
+        if (role, quote) in seen and rank != 0:
+            continue
+        entry = {"turn": -negative_number, "role": role, "quote": quote}
+        cost = len(encode(entry)) + bool(selected)
+        if cost <= remaining:
+            remaining -= cost
+            selected.append((-negative_number, role, index, entry))
+            seen.add((role, quote))
+    result["excerpts"] = [entry for *_, entry in sorted(selected)]
+    return encode(result)
+
+
+def history_segments(history: list[dict], budget: int) -> list[tuple[str, str]]:
+    """Keep an intact chronological suffix. Count JSON escaping and separators."""
+    if not history:
+        return []
+    sizes = [len(encode(turn)) + 1 for turn in history]
+    if 1 + sum(sizes) <= budget:
+        return [("trial-history", encode(history))]
+
+    start = len(history)
+    size = 1
+    reserve = 2400
+    while start and size + sizes[start - 1] <= budget - reserve:
+        size += sizes[start - 1]
+        start -= 1
+    recent = encode(history[start:]) if start < len(history) else ""
+    summary = excerpts(history[:start], budget - len(recent))
+    segments = [(SUMMARY_SOURCE, summary)]
+    if recent:
+        segments.append(("trial-history", recent))
+    return segments
