@@ -91,16 +91,25 @@ def test_only_trial_requests_use_strict_schema(urlopen):
     fmt = json.loads(urlopen.call_args.args[0].data)["response_format"]
     assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
     schema = fmt["json_schema"]["schema"]
+    assert schema["required"] == ["reply"]
+    from app.agent.trial_proposals import EXTRACTION_SCHEMA
+    extractor = replace(coach, task_type="EXTRACTOR", output_schema=EXTRACTION_SCHEMA,
+                        versions=("knowledge-extractor-v1", "knowledge-cards-v1"))
+    OpenAICompatibleAdapter().complete(extractor, "system", "test")
+    fmt = json.loads(urlopen.call_args.args[0].data)["response_format"]
+    assert fmt["json_schema"]["name"] == "pac_cards"
+    schema = fmt["json_schema"]["schema"]
     card = schema["properties"]["proposals"]["items"]
     for obj in [schema, card]:
         assert obj["additionalProperties"] is False
         assert set(obj["required"]) == set(obj["properties"])
     assert set(card["required"]) == {
-        "topic", "text", "target_id", "recommendation", "conflict", "impact", "area", "status"
+        "category", "topic", "text", "target_id", "recommendation", "conflict",
+        "impact", "area", "status"
     }
     OpenAICompatibleAdapter().complete(coach, "system", "test")
     assert json.loads(urlopen.call_args.args[0].data)["response_format"] == {"type": "json_object"}
-    assert urlopen.call_count == 2
+    assert urlopen.call_count == 3
 
 
 @pytest.mark.parametrize("reason", ["length", "content_filter"])

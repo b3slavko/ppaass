@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/memory/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Trial Memory */
+        post: operations["restore_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/proposals/{proposal_id}": {
         parameters: {
             query?: never;
@@ -627,6 +644,8 @@ export interface components {
             action: "APPROVE" | "REJECT";
             /** Area */
             area?: ("ANALYSIS" | "PROCESS") | null;
+            /** Category */
+            category?: ("NEED" | "FACT" | "RULE" | "PROBLEM" | "CONSTRAINT" | "DECISION" | "QUESTION") | null;
             /** Expected Version */
             expected_version: number;
             /** Operation Id */
@@ -641,6 +660,15 @@ export interface components {
             text?: string | null;
             /** Topic */
             topic?: string | null;
+        };
+        /** RestoreRequest */
+        RestoreRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Restore Version */
+            restore_version: number;
         };
         /** ReviewRequest */
         ReviewRequest: {
@@ -1281,6 +1309,46 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TrialMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
             };
         };
         responses: {

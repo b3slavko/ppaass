@@ -68,7 +68,8 @@ Proposed configuration: retain PPAASS_AI_MODE, PPAASS_AI_DATA_CLASS, PPAASS_AI_B
 | Task | Prompt/schema version | Output |
 |---|---|---|
 | COACH | coach-v1 / coach-output-v1 | object with question (string), proposals[] (kind, target ref optional, typed data, rationale), max 10 proposals |
-| COACH (conversation trial only) | pac-2.0-trial-v6 / trial-reply-v6 | Display-only Markdown reply (1–4000 trimmed characters) and 0–4 untrusted memory proposals. No model writes or formal artifact changes. |
+| COACH (conversation trial only) | pac-2.0-trial-v7 / trial-reply-v7 | Display-only Markdown reply (1–4000 trimmed characters). |
+| EXTRACTOR (conversation trial only) | knowledge-extractor-v1 / knowledge-cards-v1 | Up to four untrusted proposals. No provider writes. |
 | QUALITY_REVIEW | quality-review-v1 / quality-findings-v1 | existing normalized findings plus optional artifact ref validated against context |
 
 Conversation history overflow (owner option B, #82): trial-summary-v1 is an optional untrusted extract of earlier successful turns, numbered from one among successful turns. It precedes optional trial-history and the full analyst segment. All are pinned to the workflow version. Preserve original turns, reviews and per-turn context in the manual export. The summary confers no decision authority.
@@ -138,3 +139,11 @@ Version 6 replaces provider quotes with the current analyst message (trimmed, up
 The trial-decisions-v3 projection adds a workflow-local entry_id equal to the first event version for the normalized area and topic, including older events. It persists across edits and reactivation. The 4000-character memory budget still applies. The provider may suggest a current entry ID in the same area, or zero for a new topic. The backend resolves a valid ID to its stored name, detects exact topic collisions and discards invalid references with INVALID_TARGET. An analyst must approve every change.
 
 On APPROVE the analyst can select an existing active entry by target_id and target_version, or send both as zero with area and topic for a new record. Existing links use the target's area and name. The API checks the proposal base version and destination version, rejects silent overwrites, and retains the original card alongside the linked event. Omitting destination fields preserves the previous approval flow. REJECT takes no edits. There is no bulk reclassification or automatic merging of historic duplicates.
+
+### DR-LIVE-08 • two tasks and deliberate replacement
+
+[ADR-0006](../decisions/ADR-0006-trial-extraction.md) supersedes the combined LIVE response. COACH returns reply only. After success, EXTRACTOR sees the current analyst segment and ANALYSIS and PROCESS from trial-decisions-v3, with no history, legacy records or coach answer. EXTRACTOR returns proposals with one category per card (NEED, FACT, RULE, PROBLEM, CONSTRAINT, DECISION or QUESTION). Category is independent of evidence status. Semantic granularity requires review. The analyst may correct category on approval.
+
+The v1 export adds extraction with versions, sources, invocation metadata where available and outcome. Failure leaves the reply visible with a partial turn and no cards. No automatic retry. Model target, topic and conflict are retained separately from the prepared card. Match values MODEL, TOPIC and NONE describe the association. Resolution retains selected target and version. Selection of zero means create. An existing active entry requires an explicit positive target ID and current version. A model match alone never authorizes replacement.
+
+POST `/{workflow_id}/conversation/memory/restore` takes operation_id, expected_version and restore_version. Copy an active historical entry from this workflow to a new event linked by restored_from. Exclude unclassified LEGACY entries and withdrawal markers. The same scope, concurrency, replay and size rules apply. No provider dispatch.

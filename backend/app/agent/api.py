@@ -10,7 +10,7 @@ from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation,
 from app.agent.conversation import apply_turn
 from app.agent.service import AgentWorkflowService
 from app.agent.trial_coach import readiness
-from app.agent.trial_proposals import Area, BusinessStatus, Topic
+from app.agent.trial_proposals import Area, BusinessStatus, Category, Topic
 from app.auth.context import (
     LocalProjectMembershipResolver,
     RequestContext,
@@ -393,10 +393,27 @@ def change_trial_memory(
     ))
 
 
+class RestoreRequest(ArtifactCommandRequest):
+    restore_version: int = Field(ge=1, strict=True)
+
+
+@router.post("/{workflow_id}/conversation/memory/restore", response_model=WorkflowResponse)
+def restore_trial_memory(
+    workflow_id: str, body: RestoreRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"restore_version": body.restore_version},
+    ))
+
+
 class ResolveProposalRequest(ArtifactCommandRequest):
     action: Literal["APPROVE", "REJECT"]
     target_id: int | None = Field(default=None, ge=0, strict=True)
     target_version: int | None = Field(default=None, ge=0, strict=True)
+    category: Category | None = None
     area: Area | None = None
     topic: Topic | None = None
     status: BusinessStatus | None = None

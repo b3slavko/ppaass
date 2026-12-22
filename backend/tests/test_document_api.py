@@ -616,6 +616,11 @@ def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
     calls = []
 
     def complete(self, task, system, user):
+        if task.task_type == "EXTRACTOR":
+            assert task.api_key not in system + user
+            assert set(json.loads(user)) == {"current", "analyst_memory"}
+            return AIResult('{"proposals":[]}', "openai", task.model,
+                            *task.versions, "extract", 1, {})
         assert "Production Version 2.0" in system
         assert task.versions == (PROMPT, SCHEMA)
         assert task.api_key not in system + user
@@ -736,7 +741,12 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
     calls = []
 
     def complete(self, task, system, user):
-        assert task.versions == ("pac-2.0-trial-v6", "trial-reply-v6")
+        if task.task_type == "EXTRACTOR":
+            assert task.api_key not in system + user
+            assert set(json.loads(user)) == {"current", "analyst_memory"}
+            return AIResult('{"proposals":[]}', "openai", task.model,
+                            *task.versions, "extract", 1, {})
+        assert task.versions == ("pac-2.0-trial-v7", "trial-reply-v7")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult('{"reply":"draft","proposals":[]}', "openai", task.model,
@@ -775,13 +785,17 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
     calls = []
 
     def complete(self, task, system, user):
-        calls.append(json.loads(user))
-        proposal = {"area": "ANALYSIS", "status": "DECISION",
+        if task.task_type == "COACH":
+            calls.append(json.loads(user))
+            return AIResult('{"reply":"Do decyzji."}', "openai", task.model,
+                            *task.versions, "coach", 1, {})
+        assert "history" not in json.loads(user)
+        proposal = {"category": "CONSTRAINT", "area": "ANALYSIS", "status": "DECISION",
                 "topic": "deadline", "text": "6 tygodni", "target_id": 0, "recommendation": "",
                     "conflict": True, "impact": "Zaktualizuj plan."}
         new = {**proposal, "topic": "Sposób kontaktu", "text": "Telefon",
                "conflict": False}
-        body = {"reply": "Do decyzji.", "proposals": [proposal, new]}
+        body = {"proposals": [proposal, new]}
         return AIResult(json.dumps(body), "openai", task.model,
                         *task.versions, "id", 1, {})
 
@@ -806,8 +820,10 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
     assert new["previous"] is None
     path = "/proposals/" + old["id"]
     assert post(path, 3, action="APPROVE", author="agent").status_code == 422
-    assert post(path, 3, action="APPROVE", text="7 tygodni").is_success
-    assert post(path, 3, action="APPROVE", text="7 tygodni").is_success
+    assert post(path, 3, action="APPROVE", text="7 tygodni",
+                target_id=2, target_version=2).is_success
+    assert post(path, 3, action="APPROVE", text="7 tygodni",
+                target_id=2, target_version=2).is_success
     assert post(path, 4, action="REJECT").status_code == 409
     assert post("/proposals/"+new["id"], 4, action="REJECT").is_success
     assert len(calls) == 1
@@ -827,14 +843,14 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
 
 
 def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
-    item = {"area": "ANALYSIS", "status": "DECISION",
+    item = {"category": "RULE", "area": "ANALYSIS", "status": "DECISION",
                 "topic": "deadline", "text": "6 tygodni", "target_id": 999,
                 "recommendation": "",
             "conflict": True, "impact": "Check plan"}
     valid = dict(item, target_id=0)
-    outputs = iter([json.dumps({"reply": "Draft", "proposals": [
+    outputs = iter(['{"reply":"Draft"}', json.dumps({"proposals": [
         item, valid, {"private": "do-not-export"}, dict(valid, topic="Deadline")
-    ]}), "do-not-export", json.dumps({"reply": "Again", "proposals": [valid]})])
+    ]}), "do-not-export", '{"reply":"Again"}', json.dumps({"proposals": [valid]})])
 
     def complete(self, task, system, user):
         return AIResult(next(outputs), "openai", task.model, *task.versions,
@@ -858,6 +874,9 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert "do-not-export" not in export.text
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
+    assert partial["extraction"]["outcome"] == "partial"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v1"
+    assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
                                     "DUPLICATE_TOPIC"]
@@ -886,3 +905,55 @@ def test_trial_diagnostic_does_not_expose_rejected_body(monkeypatch, content, re
         trial_reply(context, task)
     assert err.value.diagnostic == reason
     assert content not in str(err.value.invocation)
+
+
+@pytest.mark.parametrize("failure", ["timeout", "malformed"])
+def test_failed_extractor_keeps_coach_and_replay_is_free(document_api, monkeypatch, failure):
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(task.task_type)
+        if task.task_type == "COACH":
+            return AIResult('{"reply":"Zachowany projekt"}', "openai", task.model,
+                            *task.versions, "coach", 1, {})
+        assert task.model == "gpt-4.1-mini"
+        assert set(json.loads(user)) == {"analyst_memory", "current"}
+        assert "Zachowany projekt" not in user
+        if failure == "timeout":
+            raise AIError("AI_OUTCOME_UNKNOWN", "private diagnostic")
+        return AIResult("private diagnostic", "openai", task.model, *task.versions, "bad", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    monkeypatch.setattr(settings, "ai_extractor_model", "gpt-4.1-mini")
+    url, _ = start_workflow()
+    body = {"operation_id": "send", "message": "Test", "expected_version": 1}
+    for _ in range(2):
+        response = client.post(url+"/conversation", headers=HEADERS, json=body)
+        assert response.status_code == 200 and "private diagnostic" not in response.text
+        turn = response.json()["snapshot"]["turns"][0]
+        assert turn["reply"] == "Zachowany projekt" and turn["outcome"] == "partial"
+        assert turn["warnings"] == ["EXTRACTION_FAILED"] and not turn["proposals"]
+        assert turn["extraction"]["outcome"] == "failed"
+    assert calls == ["COACH", "EXTRACTOR"]
+
+
+def test_restore_in_scope_only_and_append_history(document_api):
+    url, _ = start_workflow()
+    endpoint = url + "/conversation/memory"
+    for version, value in [(1, "Cel"), (2, "Termin")]:
+        body = {"expected_version": version, "operation_id": f"entry-{version}",
+                "topic": "Kontekst", "status": "OPEN", "text": value}
+        assert client.post(endpoint, headers=HEADERS, json=body).is_success
+    payload = {"restore_version": 2, "expected_version": 3, "operation_id": "restore"}
+    denied = endpoint.replace("project-local", "other") + "/restore"
+    assert client.post(denied, headers=HEADERS, json=payload).status_code == 403
+    for _ in range(2):
+        response = client.post(endpoint+"/restore", headers=HEADERS, json=payload)
+        events = response.json()["snapshot"]["memory_events"]
+        assert [e["text"] for e in events] == ["Cel", "Termin", "Cel"]
+        assert events[-1]["restored_from"] == 2
+        assert events[-1]["entry_id"] == 2

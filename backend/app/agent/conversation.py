@@ -10,7 +10,7 @@ from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_memory import decision_context, history_segments
-from app.agent.trial_proposals import Proposal, prepare, resolve, save_entry
+from app.agent.trial_proposals import Proposal, prepare, resolve, restore, save_entry
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -23,7 +23,8 @@ def mock_reply(message, history):
         topic, _, text = message[8:].partition("=")
         topic, text = topic.strip(), text.strip()
         if (topic.isprintable() and 0 < len(topic) <= 80 and 0 < len(text) <= 500):
-            proposal = Proposal(area="ANALYSIS", status="DECISION", topic=topic,
+            proposal = Proposal(category="DECISION", area="ANALYSIS", status="DECISION",
+                                topic=topic,
                                 text=text, quote=message, conflict=False,
                                 target_id=0, recommendation="",
                                 impact="Sprawdź zależne materiały przed zmianą.")
@@ -66,7 +67,7 @@ def mock_reply(message, history):
 def apply_turn(service, context, workflow_id, version, operation_id, data, turn_id=None):
     repo = service.repository
     record = service.get(workflow_id, context)
-    memory_edit = "topic" in data or "proposal_id" in data
+    memory_edit = any(key in data for key in ("topic", "proposal_id", "restore_version"))
     payload = {"command": "trial_memory" if memory_edit else "conversation",
                "expected_version": version,
                "turn_id": turn_id, "data": data}
@@ -91,7 +92,9 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                  "author": context.analyst_id}
         events = snapshot.setdefault("memory_events", [])
-        if "proposal_id" in data:
+        if "restore_version" in data:
+            restore(events, data["restore_version"], stamp)
+        elif "proposal_id" in data:
             resolve(turns, events, data, stamp)
         else:
             save_entry(events, data, stamp)
@@ -161,7 +164,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "outcome": "failed" if failure else ("partial" if result.warnings else "success"),
             "provider": result.provider, "model": result.model,
             "prompt_version": result.prompt_version, "schema_version": result.schema_version,
-            "invocation": result.invocation, "reviews": [],
+            "invocation": result.invocation, "extraction": result.extraction, "reviews": [],
             "context": [asdict(segment) for segment in task.segments],
         })
     record.snapshot = snapshot

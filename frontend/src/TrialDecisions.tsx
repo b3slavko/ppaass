@@ -7,6 +7,10 @@ const topics = new Map(Object.entries({
 }));
 
 const areas = {ANALYSIS:"Organizacja analizy", PROCESS:"Analizowany proces", LEGACY:"Do klasyfikacji"};
+const categories = {
+  NEED:"Potrzeba", FACT:"Fakt", RULE:"Reguła", PROBLEM:"Problem",
+  CONSTRAINT:"Ograniczenie", DECISION:"Decyzja", QUESTION:"Pytanie",
+};
 const statuses = {
   OPEN:"Wymaga potwierdzenia", HYPOTHESIS:"Hipoteza", DECLARED:"Informacja deklarowana",
   CONFIRMED:"Fakt potwierdzony", DECISION:"Decyzja zatwierdzona",
@@ -21,16 +25,21 @@ function statusOptions() {
 }
 type Topic = MemoryEdit["topic"];
 type Props = {
-  events: (MemoryEdit & {state_version: number})[];
+  events: (MemoryEdit & {state_version: number; category?:Proposal["category"]})[];
   disabled: boolean;
   save: (edit: MemoryEdit, done: () => void) => void;
 };
 
-export function TrialDecisions({events, disabled, save}: Props) {
+export function TrialDecisions({events, disabled, save, restore}: Props & {
+  restore:(version:number)=>void;
+}) {
+  const [history,setHistory] = useState(false);
+  const versions = events.filter((event,i)=>event.status!=="WITHDRAWN" && areaOf(event)!=="LEGACY" &&
+    events.slice(i+1).some(later=>areaOf(later)===areaOf(event) && later.topic===event.topic));
   const [edit, setEdit] = useState<MemoryEdit>();
   const registers = {
-    ANALYSIS:new Map<Topic,MemoryEdit>(), PROCESS:new Map<Topic,MemoryEdit>(),
-    LEGACY:new Map<Topic,MemoryEdit>(),
+    ANALYSIS:new Map<Topic,typeof events[number]>(), PROCESS:new Map<Topic,typeof events[number]>(),
+    LEGACY:new Map<Topic,typeof events[number]>(),
   };
   for (const event of events) {
     const current = registers[areaOf(event)];
@@ -64,6 +73,7 @@ export function TrialDecisions({events, disabled, save}: Props) {
           const name = topics.get(topic) ?? topic;
           return <div key={topic}>
             <strong>{name}</strong> · {item.status!=="WITHDRAWN" && statuses[item.status]}
+            {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
             <button disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
               {group==="LEGACY" ? "Przejrzyj" : "Edytuj"} · {name}
@@ -72,6 +82,17 @@ export function TrialDecisions({events, disabled, save}: Props) {
         })}
       </div>;
     })}
+    {versions.length>0 && <>
+      <button aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</button>
+      {history && versions.slice().reverse().map(v=><div key={v.state_version}>
+        <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
+        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && statuses[v.status]}</p>
+        <p>{v.text}</p>
+        <button disabled={disabled || !!edit} onClick={()=>{
+          if (confirm("Przywrócić tę wersję jako bieżącą? Obecna trafi do historii.")) restore(v.state_version);
+        }}>Przywróć wersję {v.state_version}</button>
+      </div>)}
+    </>}
     {!edit ? <button disabled={disabled} onClick={()=>select(
       [...topics.keys()].find(t=>!current.has(t)) ?? ""
     )}>Dodaj ustalenie</button> :
@@ -132,10 +153,10 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
   const applied = events.find(e=>e.state_version===card.resolution?.state_version);
   const title = topics.get(card.topic) ?? card.topic;
   const entries = activeEntries(events);
-  const original = entries.find(e=>e.area===area && e.topic===card.topic);
+  const [category,setCategory] = useState(card.category);
   const [group,setGroup] = useState<Area>(area);
-  const [target,setTarget] = useState(card.target_id ?? original?.entry_id ?? 0);
-  const [topic,setTopic] = useState(title);
+  const [target,setTarget] = useState(0);
+  const [topic,setTopic] = useState(card.previous ? "" : title);
   const choices = entries.filter(e=>e.area===group);
   const selected = choices.find(e=>e.entry_id===target);
   const name = topic.trim().replace(/\s+/g," ").toLowerCase();
@@ -147,7 +168,9 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
     const destination = selected
       ? {target_id:selected.entry_id,target_version:selected.state_version}
       : {target_id:0,target_version:0,area:group,topic};
-    resolve({action:"APPROVE",status,text:draft,...destination});
+    if (selected && !confirm("Zastąpić wpis „"+selected.topic+"”?\n\nObecnie: "+selected.text+
+      "\n\nPo zmianie: "+(draft ?? card.text)+"\n\nPoprzednia wersja pozostanie w historii.")) return;
+    resolve({action:"APPROVE",category,status,text:draft,...destination});
   }
   return <section className="trial-proposal" aria-label={"Propozycja · "+title}>
     <div>{areas[area]}</div>
@@ -155,7 +178,7 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
     <div>{card.conflict ? "Sprzeczność do sprawdzenia" :
       card.previous ? "Proponowana zmiana" : "Nowe ustalenie"}</div>
     {card.previous && <p><b>{card.previous.status==="OPEN" ? "Do wyjaśnienia" : "Poprzedni wpis"}</b> · {card.previous.text}</p>}
-    <p><b>Propozycja PAC</b> · {card.text}</p>
+    <p><b>Proponowana treść</b> · {card.text}</p>
     <details><summary>Źródło · wiadomość analityka</summary><p>{card.quote}</p></details>
     {card.recommendation && <p><b>Proponowane działanie</b> · {card.recommendation}</p>}
     <p><b>Możliwy wpływ</b> · {card.impact}</p>
@@ -181,14 +204,20 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
             <label>Nazwa ustalenia<input disabled={disabled} value={topic} maxLength={80}
               onChange={e=>setTopic(e.target.value)}/></label>}
           {duplicate && <p>Wybierz istniejące ustalenie z listy albo zmień nazwę.</p>}
+          <label>Kategoria<select disabled={disabled} value={category ?? ""}
+            onChange={e=>setCategory(e.target.value as keyof typeof categories)}>
+            {!category && <option value="">Bez kategorii</option>}
+            {Object.entries(categories).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+          </select></label>
           <label>Status biznesowy<select disabled={disabled} value={status}
             onChange={e=>setStatus(e.target.value as Status)}>{statusOptions()}</select></label>
-          <p>Zatwierdzasz zapis ze wskazanym statusem.</p>
+          {selected ? <p><b>Po zmianie</b> · {draft ?? card.text}</p> :
+            <p>Nowy wpis pozostawi dotychczasowe ustalenia bez zmian.</p>}
           {draft !== undefined && <label>Treść decyzji<textarea rows={3} maxLength={500}
             disabled={disabled} value={draft} onChange={e=>setDraft(e.target.value)}/></label>}
           <button className="send" disabled={disabled || invalid || (draft!==undefined && !draft.trim())}
             onClick={approve}>
-            {draft===undefined ? "Zatwierdź" : "Zatwierdź po edycji"}
+            {selected ? "Zastąp istniejące" : "Dodaj ustalenie"}
           </button>
           <button disabled={disabled} onClick={()=>setDraft(draft===undefined ? card.text : undefined)}>
             {draft===undefined ? "Edytuj" : "Anuluj edycję"}

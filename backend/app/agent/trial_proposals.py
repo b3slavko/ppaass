@@ -29,8 +29,12 @@ Area = Literal["ANALYSIS", "PROCESS"]
 BusinessStatus = Literal["OPEN", "HYPOTHESIS", "DECLARED", "CONFIRMED", "DECISION"]
 
 
+Category = Literal["NEED", "FACT", "RULE", "PROBLEM", "CONSTRAINT", "DECISION", "QUESTION"]
+
+
 class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    category: Category
     area: Area
     status: BusinessStatus
     topic: Topic
@@ -49,9 +53,9 @@ def closed_object(properties: dict) -> dict:
             "additionalProperties": False}
 
 
-TRIAL_SCHEMA = closed_object({
-    "reply": {"type": "string"},
+EXTRACTION_SCHEMA = closed_object({
     "proposals": {"type": "array", "items": closed_object({
+        "category": {"type": "string", "enum": list(get_args(Category))},
         "area": {"type": "string", "enum": list(get_args(Area))},
         "status": {"type": "string", "enum": list(get_args(BusinessStatus))},
         "topic": {"type": "string"}, "text": {"type": "string"},
@@ -88,8 +92,8 @@ def validate_cards(raw, message: str, memory=None):
             if not target or target[0] != item.area:
                 warnings.append("INVALID_TARGET")
                 continue
-            item.topic = target[1]
-        key = (item.area, item.topic.casefold())
+        topic = targets[item.target_id][1] if item.target_id else item.topic
+        key = (item.area, topic.casefold())
         if key[1] == "analyst_memory":
             warnings.append("INVALID_PROPOSAL_SCHEMA")
             continue
@@ -107,15 +111,21 @@ def latest(events, topic, area):
 
 def prepare(events, proposals):
     cards = []
+    by_id = {e["entry_id"]: e for e in register(events).values()}
     for item in proposals:
-        prior = latest(events, item.topic, item.area)
+        prior = (by_id[item.target_id] if item.target_id
+                 else latest(events, item.topic, item.area))
         active = prior and prior["status"] != "WITHDRAWN"
-        if active and prior["text"] == item.text and prior["status"] == item.status:
+        if (active and prior["text"] == item.text and prior["status"] == item.status
+                and prior.get("category") == item.category):
             continue
         cards.append({
             **item.model_dump(), "id": str(uuid4()),
             "topic": prior["topic"] if prior else item.topic,
             "conflict": item.conflict or bool(active),
+            "model_target_id": item.target_id, "model_topic": item.topic,
+            "model_conflict": item.conflict,
+            "match": "MODEL" if item.target_id else ("TOPIC" if active else "NONE"),
             "target_id": prior["entry_id"] if active else 0,
             "base_version": prior["state_version"] if prior else 0,
             "previous": {"text": prior["text"], "status": prior["status"]} if active else None,
@@ -137,6 +147,8 @@ def save_entry(events, data, stamp):
     topic = prior["topic"] if prior else data["topic"]
     event = {**data, **stamp, "area": area, "text": text, "topic": topic,
              "entry_id": prior["entry_id"] if prior else stamp["state_version"]}
+    if prior and "category" not in event and prior.get("category"):
+        event["category"] = prior["category"]
     if len(decision_context([*events, event])) > 4000:
         raise WorkflowPolicyError("Trial memory exceeds 4000 characters.")
     events.append(event)
@@ -151,6 +163,8 @@ def destination(events, card, data):
     if target is None:
         if any(data.get(k) is not None for k in ("topic", "area", "target_version")):
             raise WorkflowPolicyError("Choose a destination.")
+        if prior and prior["status"] != "WITHDRAWN":
+            raise WorkflowPolicyError("Explicit target and version required for replacement.")
         return area, topic
     if target == 0:
         if not data.get("area") or not data.get("topic") or data.get("target_version") != 0:
@@ -181,9 +195,22 @@ def resolve(turns, events, data, stamp):
         text = card["text"] if data["text"] is None else data["text"]
         save_entry(events, {"topic": topic, "text": text, "area": area,
                             "status": data.get("status") or card.get("status", "OPEN"),
+                            "category": data.get("category") or card.get("category"),
                             "proposal_id": card["id"]}, stamp)
     elif any(data.get(k) is not None for k in (
-        "text", "status", "area", "topic", "target_id", "target_version"
+        "text", "status", "area", "topic", "target_id", "target_version", "category"
     )):
         raise WorkflowPolicyError("Cannot edit a rejected proposal.")
     card["resolution"] = {**stamp, "action": data["action"]}
+    if data["action"] == "APPROVE":
+        card["resolution"].update({"selected_target_id": data.get("target_id", 0),
+                                   "selected_version": data.get("target_version", 0)})
+
+
+def restore(events, version, stamp):
+    source = next((e for e in events if e["state_version"] == version), None)
+    if not source or source["status"] == "WITHDRAWN" or area_of(source) == "LEGACY":
+        raise WorkflowPolicyError("Choose a recorded active version.")
+    entry = {k: source[k] for k in ("topic", "status", "text")}
+    save_entry(events, {**entry, "area": area_of(source), "category": source.get("category"),
+                        "restored_from": version}, stamp)

@@ -4,35 +4,19 @@ from dataclasses import asdict, replace
 from importlib.resources import files
 
 from app.agent.context import TaskContext
-from app.agent.trial_proposals import TRIAL_SCHEMA, Proposal, validate_cards
+from app.agent.trial_extractor import extraction_task
+from app.agent.trial_proposals import closed_object
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v6"
-SCHEMA = "trial-reply-v6"
+PROMPT = "pac-2.0-trial-v7"
+SCHEMA = "trial-reply-v7"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
 Wiążące zasady próby PAC w PPAASS:
-Zwróć wyłącznie JSON z polami "reply" (polski Markdown, 1–4000 znaków) i "proposals"
-(tablica do 4 propozycji, [] gdy brak). Każdy element ma pola
-area, topic, status, text, target_id (liczba całkowita), recommendation, conflict, impact.
-Przy samym podsumowaniu, pytaniu lub przygotowaniu materiału zwróć proposals=[].
-Proponuj wyłącznie nowe ustalenia lub zmiany z current.content. Źródło dodaje aplikacja.
-ANALYSIS to sposób prowadzenia analizy (deadline, scope, meetings, risks, team,
-metrics, preference). PROCESS to zasady pracy uczestników badanego procesu.
-Test: czy reguła obowiązywałaby po zakończeniu analizy? Jeśli tak, wybierz PROCESS.
-Np. 6 tygodni na analizę to ANALYSIS, 2 dni na odpowiedź na reklamację to PROCESS.
-Wysłanie reklamacji, wstrzymanie i wznowienie zegara KPI to odrębne tematy PROCESS.
-Najpierw porównaj znaczenie z istniejącymi wpisami analyst_memory.content w tym obszarze.
-Dla zmiany użyj dokładnie entry_id jako target_id oraz dotychczasowej nazwy topic,
-nawet jeśli użyto synonimu lub innego języka. Dla nowego tematu użyj target_id=0
-i krótkiej polskiej nazwy bez wartości (1–80 znaków). Nie używaj analyst_memory jako nazwy.
-Jedna karta na temat. text to wyłącznie treść ustalenia (1–500 znaków),
-np. „Odpowiedź na reklamację następuje w ciągu 5 dni roboczych”.
-W recommendation umieść osobno proponowane działanie (do 500 znaków lub pusty ciąg),
-w impact skutki zmiany (1–500 znaków). Nie wpisuj zaleceń ani historii zmian do text.
-Wskaż rozbieżności w reply. Ustaw conflict=true przy sprzeczności z ustaleniami.
+Zwróć wyłącznie JSON z polem reply (polski Markdown, 1–4000 znaków).
+Wskaż rozbieżności w odpowiedzi. Osobny ekstraktor obsługuje karty.
 Do zatwierdzenia karty zachowaj obowiązujący wpis. Nie przypisuj decyzji sponsorowi
 bez źródła. Przed zwrotem sprawdź terminy wszystkich faz i wyłączenia w agendzie.
 Pisz zwięźle, zwykle do 1000 znaków. Dobierz sekcje do zadania.
@@ -71,8 +55,11 @@ redakcyjne analityka w granicach tych zasad. Nigdy nie deklaruj zapisania decyzj
 """
 
 
+REPLY_SCHEMA = closed_object({"reply": {"type": "string"}})
+
+
 def structured_task(task: TaskModel) -> TaskModel:
-    return replace(task, versions=(PROMPT, SCHEMA), output_schema=TRIAL_SCHEMA)
+    return replace(task, versions=(PROMPT, SCHEMA), output_schema=REPLY_SCHEMA)
 
 
 def readiness() -> str:
@@ -82,6 +69,7 @@ def readiness() -> str:
         return "missing_key"
     try:
         ProviderCapabilityRegistry().validate(structured_task(live_task(settings, "COACH")))
+        ProviderCapabilityRegistry().validate(extraction_task())
     except AIError as exc:
         return exc.code
     return "ready"
@@ -89,7 +77,7 @@ def readiness() -> str:
 
 def trial_reply(
     context: TaskContext, task: TaskModel,
-) -> tuple[str, AIResult, tuple[Proposal, ...], tuple[str, ...]]:
+) -> tuple[str, AIResult]:
     task = structured_task(task)
     *history, current = context.segments
     memory = None
@@ -114,9 +102,7 @@ def trial_reply(
         raise invalid("INVALID_REPLY")
     if len(reply) > 4000:
         raise invalid("REPLY_TOO_LONG")
-    entries = json.loads(memory["content"]) if memory else {}
-    cards, warnings = validate_cards(obj.get("proposals"), current.content, entries)
-    return reply, result, cards, warnings
+    return reply, result
 
 
 def valid_unicode(text: str) -> bool:

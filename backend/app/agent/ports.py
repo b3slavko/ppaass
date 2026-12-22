@@ -6,6 +6,7 @@ from app.agent.artifacts import confirmed_scope_facts
 from app.agent.context import TaskContext
 from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
 from app.agent.trial_coach import trial_reply
+from app.agent.trial_extractor import extract
 from app.agent.trial_proposals import Proposal
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, TaskModel
@@ -23,6 +24,7 @@ class CandidateSuggestions:
     invocation: dict | None = None
     proposals: tuple[Proposal, ...] = ()
     warnings: tuple[str, ...] = ()
+    extraction: dict | None = None
 
 
 class AgentTaskPort(Protocol):
@@ -51,8 +53,10 @@ class LiveAgentTaskAdapter:
         task = live_task(settings, "COACH")
         proposals = ()
         warnings = ()
+        extraction = None
         if task_context.task_type == "TRIAL":
-            answer, result, proposals, warnings = trial_reply(task_context, task)
+            answer, result = trial_reply(task_context, task)
+            proposals, warnings, extraction = extract(task_context)
         else:
             result = AIGateway().invoke(
                 task,
@@ -76,8 +80,8 @@ class LiveAgentTaskAdapter:
         return CandidateSuggestions(
             (answer,), result.provider, result.model,
             result.prompt_version, result.schema_version,
-            result.metadata(task, "partial" if warnings else "success"),
-            proposals, warnings,
+            result.metadata(task, "success"),
+            proposals, warnings, extraction,
         )
 
 

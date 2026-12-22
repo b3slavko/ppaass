@@ -170,18 +170,21 @@ test('proposal cards require approval and preserve revisions and rejection', asy
   async function send(text) {
     await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = '+text);
     await page.getByText('Wyślij').click();
-    await expect(page.getByText('Zatwierdź',{exact:true})).toBeVisible();
+    await expect(page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true})).toBeVisible();
   }
   await send('12 tygodni');
   await expect(page.locator('aside')).not.toContainText('12 tygodni');
-  await page.getByText('Zatwierdź',{exact:true}).click();
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
   await expect(page.locator('aside')).toContainText('12 tygodni');
   await send('6 tygodni');
   await page.reload();
   await expect(page.getByText('Sprzeczność do sprawdzenia')).toBeVisible();
   await page.getByText('Edytuj',{exact:true}).click();
   await page.getByLabel('Treść decyzji').fill('7 tygodni');
-  await page.getByText('Zatwierdź po edycji').click();
+  await expect(page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true})).toBeDisabled();
+  await page.getByLabel('Powiązanie z ustaleniem').selectOption({label:'Aktualizuj · Termin i harmonogram'});
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Zastąp istniejące').click();
   await expect(page.locator('aside')).toContainText('7 tygodni');
   await send('8 tygodni');
   await page.getByText('Odrzuć propozycję').click();
@@ -230,7 +233,7 @@ test('analysis and process keep independent deadlines and statuses', async ({pag
   await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = 6 tygodni');
   await page.getByText('Wyślij').click();
   await page.getByLabel('Status biznesowy').selectOption('DECLARED');
-  await page.getByText('Zatwierdź',{exact:true}).click();
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
   await expect(page.locator('aside')).toContainText('Informacja deklarowana');
   await page.getByText('Dodaj ustalenie').click();
   await page.getByRole('combobox',{name:'Obszar'}).selectOption('PROCESS');
@@ -257,15 +260,25 @@ test('correct area and update a single process rule under a different name', asy
   }
   await propose('max_response_time = 2 dni');
   await page.getByLabel('Nazwa ustalenia').fill('Czas odpowiedzi');
-  await page.getByText('Zatwierdź',{exact:true}).click();
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
   await expect(page.locator('aside')).toContainText('2 dni');
   await propose('Termin reakcji = 5 dni');
   await page.getByLabel('Powiązanie z ustaleniem').selectOption({label:'Aktualizuj · Czas odpowiedzi'});
   await expect(page.getByText('Aktualizujesz wpis · 2 dni')).toBeVisible();
-  await page.getByText('Zatwierdź',{exact:true}).click();
+  page.once('dialog',d=>d.dismiss());
+  await page.getByText('Zastąp istniejące').click();
+  await expect(page.locator('aside')).toContainText('2 dni');
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Zastąp istniejące').click();
   await expect(page.locator('aside')).toContainText('5 dni');
   await page.reload();
   await expect(page.locator('aside')).toContainText('Czas odpowiedzi');
   await expect(page.locator('aside')).not.toContainText('2 dni');
   await expect(page.locator('aside')).not.toContainText('Termin reakcji');
+  await page.getByText('Historia ustaleń').click();
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Przywróć wersję 3').click();
+  await expect(page.locator('aside')).not.toContainText('5 dni');
+  await page.reload();
+  await expect(page.locator('aside')).toContainText('2 dni');
 });

@@ -43,7 +43,24 @@ The launcher prefers a working Windows Docker CLI, otherwise uses Docker Compose
 
 ## Live AI (authorized synthetic dry-run only)
 
-The local launcher defaults to mock. To run live, start the backend manually using the documented environment and set PPAASS_AI_MODE=live, PPAASS_AI_DATA_CLASS=synthetic, PPAASS_AI_LIVE_AUTHORIZED=true only after explicit approval, and PPAASS_OPENAI_API_KEY in the local environment (never commit it). Optional PPAASS_AI_COACH_MODEL and PPAASS_AI_QUALITY_MODEL override PPAASS_AI_MODEL. The supported initial profile is gpt-4.1 family. No automatic fallback or retry. Trial failures are recorded without changing formal artifacts. Reload before an explicit retry. CI uses mock transport only. Structured artifact proposals follow in 82.3.5; the legacy process view still requests one question.
+The VS Code task reads the repository root `.env` through backend settings. For first use in PowerShell, run the following from the repository root.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+code .env
+```
+
+Keep mock for offline work. For authorized synthetic LIVE work set the following values and replace the placeholder locally. Never paste the key into chat, frontend settings, tasks or source control. Inherited environment variables take precedence. Restart VS Code from a clean environment if old overrides persist.
+
+```dotenv
+PPAASS_AI_MODE=live
+PPAASS_AI_LIVE_AUTHORIZED=true
+PPAASS_AI_DATA_CLASS=synthetic
+PPAASS_AI_MODEL=gpt-4.1-mini
+PPAASS_OPENAI_API_KEY=replace-locally
+```
+
+Optional PPAASS_AI_COACH_MODEL and PPAASS_AI_EXTRACTOR_MODEL independently override the default. Each LIVE turn may incur two charges. Run **PPAASS: Start local dry-run** and open http://127.0.0.1:5173/coach. The local preflight checks configuration without sending requests. It uses the Compose database on localhost port 5432 and the dedicated corpus and storage paths. The PowerShell task requests RemoteSigned for its own process. Organizational execution policies still apply. The task runs npm.cmd ci on first start, changed lockfile or missing Vite executable. Uvicorn reloads Python and Markdown changes under backend/app. Restart the task after changes to .env or dependencies. Avoid reloading during a paid request.
 
 ## 82.3.5 • Conversation trial and manual export (#82)
 
@@ -113,3 +130,10 @@ Use a fresh synthetic trial. Check pac-2.0-trial-v6 and trial-reply-v6.
 3. Change the same limit to five days using a synonym. Record whether PAC found the existing entry unaided. If needed, use “Powiązanie z ustaleniem” to select it. Check the old value before approval.
 4. Reject a third change. Reload and request a summary by area. Check one active response rule, unchanged analysis deadline and no new summary cards.
 5. Export JSON. Verify the two accepted events share entry_id, the rejection has no memory event and trial-decisions-v3 contains only current values. Retain the trace for review.
+
+### DR-LIVE-08 • separate coach and extractor
+
+1. Before starting a new trial, export DR-LIVE-07. To repair the old synthetic trial, first add the two-day limit manually under PROCESS, then use **Historia ustaleń** and restore version 3 of Business Context. Verify both entries.
+2. Start a fresh trial. Repeat the two DR-LIVE-07 messages. Expect separate cards for the need, channel, KPI issue and analysis deadline, followed by a process rule. Record corrections and compare with a different process to check generalization.
+3. Save a new rule without selecting a target. To change one, explicitly select **Aktualizuj** in the destination list and inspect both values. Cancel once, verify the old value, then confirm **Zastąp istniejące**. Restore an earlier version and reload.
+4. Ask for a summary. Expect no new facts. Export JSON and compare coach and extractor invocations, category, model_target_id, match, selected_target_id and restored_from. A partial response may contain a usable coach reply. Check the trace before manually retrying.

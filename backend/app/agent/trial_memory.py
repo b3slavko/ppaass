@@ -102,6 +102,8 @@ def decision_context(events: list[dict]) -> str:
     for event in register(events).values():
         if event["status"] != "WITHDRAWN":
             active.setdefault(event["area"], {})[event["topic"]] = {
-                key: event[key] for key in ("entry_id", "status", "text", "state_version")
+                key: event[key]
+                for key in ("entry_id", "status", "text", "state_version", "category")
+                if event.get(key) is not None
             }
     return encode(active) if active else ""

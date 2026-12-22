@@ -21,6 +21,7 @@ const failureHints: Record<string, string> = {
 
 const diagnosticHints: Record<string,string> = {
   INVALID_SOURCE_QUOTE: "Cytatu nie znaleziono w Twojej wiadomości.",
+  EXTRACTION_FAILED: "Nie udało się wyodrębnić ustaleń. Odpowiedź PAC jest dostępna.",
   INVALID_TARGET: "PAC wskazał niedostępny wpis lub niewłaściwy obszar.",
   DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
   INVALID_PROPOSAL_SCHEMA: "Format lub liczba propozycji są nieprawidłowe.",
@@ -134,7 +135,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         <h2>{record ? "Próba " + record.workflow_id.slice(0,8) : "Nowa próba"}</h2>
         <p>{mode === "mock" ? "Symulacja • Odpowiedzi scenariuszowe bez wywołań AI." :
           mode === "live" && unavailable ? "Wysyłanie do modelu jest zablokowane." :
-          mode === "live" ? "LIVE • Treść i historia trafią do modelu zewnętrznego." : "Sprawdzanie trybu…"}</p>
+          mode === "live" ? "LIVE • Do 2 płatnych wywołań OpenAI na wiadomość. PAC otrzyma historię, ekstraktor tylko wiadomość i aktywne ustalenia." : "Sprawdzanie trybu…"}</p>
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
@@ -143,6 +144,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</button>
           <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
+            restore={version=>void update(()=>api.restore(record,version),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
         </>}
       </aside>
@@ -170,7 +172,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 </Markdown>
               </div> : <p>Brak odpowiedzi · {t.error_code} {t.diagnostic && (diagnosticHints[t.diagnostic] ?? t.diagnostic)}</p>}
               {!!t.warnings?.length && <div role="alert">
-                Pominięto niepoprawne propozycje. {[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
+                {!t.warnings.includes("EXTRACTION_FAILED") && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
                 {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
               </div>}
               {(t.error_code || !!t.warnings?.length) && <div>

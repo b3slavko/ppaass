@@ -1,0 +1,15 @@
+# ADR-0006 • Separate coaching from knowledge extraction in the conversation trial
+
+**Status** Accepted by the project owner for the synthetic prototype, option C after DR-LIVE-07 (#82 / PR #89).
+
+## Context
+
+A two-day process rule displaced the business need in the active register. The combined response obscured whether the model or the application matched the same topic. The previous version remained in the event stream.
+
+## Decision
+
+Use [the central gateway](ADR-0005-central-ai-gateway.md) twice at most per LIVE turn. A validated coach answer precedes one independently versioned extraction task. Extraction sees the current message and active analysis and process entries only. Validate each proposed fact separately. Keep the answer if extraction fails. Record separate diagnostics and usage, model suggestions, backend matching and analyst decisions. Require a deliberate destination selection and confirmation to replace an active entry. Restoration appends a version.
+
+## Alternatives and consequences
+
+Option A focused on UI safeguards. Option B also refined the combined prompt. Both kept a single dispatch but left extraction coupled to the coach's history and instructions. Option C adds latency and potentially another billable request. It enables independent model selection and replay testing with synthetic fixtures. A model may still conflate facts. Neither provider can write an entry. Revisit after measuring extraction quality, latency, costs and correction rates in dry runs. No change to production authorization.

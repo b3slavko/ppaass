@@ -87,8 +87,9 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
 
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
-export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic">;
+export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic">;
 export type Proposal = {
+  category?:NonNullable<ProposalAction["category"]>;
   target_id?:number; recommendation?:string;
   area?:MemoryEdit["area"]; status?:NonNullable<ProposalAction["status"]>;
   id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
@@ -123,6 +124,8 @@ export function trialClient(context: LocalAnalystContext) {
     mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
     resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
       send(w, "/proposals/" + encodeURIComponent(id), action),
+    restore: (w: WorkflowRecord, restore_version: number) =>
+      send(w, "/memory/restore", {restore_version}),
     memory: (w: WorkflowRecord, edit: MemoryEdit) => send(w, "/memory", edit),
     message: (w: WorkflowRecord, message: string) => send(w, "", {message}),
     review: (w: WorkflowRecord, id: string, decision: ReviewChoice, note: string) =>

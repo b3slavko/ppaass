@@ -237,7 +237,8 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
   - DR-LIVE-04 found divergence between chat and registered decisions. Owner selected variant B for DR-LIVE-05 (#82 / PR #89). Propose new or revised entries for arbitrary topics in the same response, flag conflicts and describe impact. Only an explicit analyst action can apply a proposal. No automatic artifact modifications.
   - DR-LIVE-05 failed twice on a deadline change. Owner chose variant C (#82 / PR #89). Require strict Structured Outputs on PAC trial requests, validate cards independently, maintain safe failure diagnostics and known usage, and allow explicit manual retry only. Retest returned five replies. Seven invalid quotes and one generic topic exposed memory gaps.
   - DR-LIVE-06 (#82, PR #89). Owner selected B with separate analysis and process registers, source validation, conflict checks and independent business status. LIVE exposed two names for one complaint rule and wrong classification.
-  - DR-LIVE-07 (#82, PR #89). Owner selected B. Stable entry IDs, editable destination, source from the analyst turn and separate recommendations. Synthetic LIVE verification pending.
+  - DR-LIVE-07 (#82, PR #89). Owner selected B. Stable entry IDs, editable destination, source from the analyst turn and separate recommendations. LIVE exposed accidental replacement of the business context by a response rule.
+  - DR-LIVE-08 (#82, PR #89). Owner selected C, separate extraction and deliberate replacement with history restoration. Windows launch uses root .env and Uvicorn reload. Owner LIVE verification pending.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 
