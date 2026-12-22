@@ -5,7 +5,7 @@ import {
   ApiError, getAnalysis, startAnalysis, trialClient,
   type LocalAnalystContext, type ReviewChoice, type WorkflowRecord,
 } from "./api/client";
-import {TrialDecisions} from "./TrialDecisions";
+import {TrialDecisions, ProposalCard} from "./TrialDecisions";
 import "./trial.css";
 
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
@@ -129,7 +129,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           <button disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</button>
-          <TrialDecisions key={record.workflow_id} events={record.snapshot.memory_events ?? []}
+          <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
         </>}
       </aside>
@@ -156,6 +156,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                   {t.reply}
                 </Markdown>
               </div> : <p>Brak odpowiedzi · {t.error_code}</p>}
+              {t.proposals?.map(card=><ProposalCard key={card.id} card={card}
+                events={record?.snapshot.memory_events ?? []} disabled={locked}
+                resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>)}
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
               {!t.error_code && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
                 <input aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}

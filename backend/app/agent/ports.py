@@ -6,6 +6,7 @@ from app.agent.artifacts import confirmed_scope_facts
 from app.agent.context import TaskContext
 from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
 from app.agent.trial_coach import trial_reply
+from app.agent.trial_proposals import Proposal
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, TaskModel
 from app.config import settings
@@ -20,6 +21,7 @@ class CandidateSuggestions:
     prompt_version: str = "scope-discovery-v1"
     schema_version: str = "candidate-suggestions-v1"
     invocation: dict | None = None
+    proposals: tuple[Proposal, ...] = ()
 
 
 class AgentTaskPort(Protocol):
@@ -46,8 +48,9 @@ class FakeAgentTaskAdapter:
 class LiveAgentTaskAdapter:
     def suggest_next_questions(self, task_context: TaskContext) -> CandidateSuggestions:
         task = live_task(settings, "COACH")
+        proposals = ()
         if task_context.task_type == "TRIAL":
-            answer, result = trial_reply(task_context, task)
+            answer, result, proposals = trial_reply(task_context, task)
         else:
             result = AIGateway().invoke(
                 task,
@@ -75,6 +78,7 @@ class LiveAgentTaskAdapter:
              "usage": result.usage, "outcome": "success",
              "configured_model": task.model, "returned_model": result.model,
              "config_version": task.config_version},
+            proposals,
         )
 
 

@@ -163,3 +163,34 @@ test('analyst controls current decisions across reloads without a coach turn', a
   await expect(page.getByText('Dodaj ustalenie')).toBeVisible();
   await expect(page.getByText('Edytuj · Termin i harmonogram')).toHaveCount(0);
 });
+
+test('proposal cards require approval and preserve revisions and rejection', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  async function send(text) {
+    await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = '+text);
+    await page.getByText('Wyślij').click();
+    await expect(page.getByText('Zatwierdź',{exact:true})).toBeVisible();
+  }
+  await send('12 tygodni');
+  await expect(page.locator('aside')).not.toContainText('12 tygodni');
+  await page.getByText('Zatwierdź',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('12 tygodni');
+  await send('6 tygodni');
+  await page.reload();
+  await expect(page.getByText('Sprzeczność do sprawdzenia')).toBeVisible();
+  await page.getByText('Edytuj',{exact:true}).click();
+  await page.getByLabel('Treść decyzji').fill('7 tygodni');
+  await page.getByText('Zatwierdź po edycji').click();
+  await expect(page.locator('aside')).toContainText('7 tygodni');
+  await send('8 tygodni');
+  await page.getByText('Odrzuć propozycję').click();
+  await expect(page.getByText('Odrzucono',{exact:true})).toBeVisible();
+  await expect(page.locator('aside')).toContainText('7 tygodni');
+  await page.getByText('Dodaj ustalenie').click();
+  await page.getByRole('combobox',{name:/Temat/}).selectOption({label:'+ Własny temat'});
+  await page.getByLabel('Nazwa tematu').fill('Sposób kontaktu');
+  await page.getByLabel('Treść ustalenia').fill('Telefon');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.locator('aside')).toContainText('Telefon');
+});

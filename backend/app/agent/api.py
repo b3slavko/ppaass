@@ -10,6 +10,7 @@ from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation,
 from app.agent.conversation import apply_turn
 from app.agent.service import AgentWorkflowService
 from app.agent.trial_coach import readiness
+from app.agent.trial_proposals import Topic
 from app.auth.context import (
     LocalProjectMembershipResolver,
     RequestContext,
@@ -373,7 +374,7 @@ def review_turn(
 
 
 class TrialMemoryRequest(ArtifactCommandRequest):
-    topic: Literal["deadline", "scope", "metrics", "meetings", "team", "risks", "preference"]
+    topic: Topic
     status: Literal["DECISION", "OPEN", "WITHDRAWN"]
     text: str = Field(max_length=500)
 
@@ -387,6 +388,23 @@ def change_trial_memory(
     return serialize(apply_turn(
         AgentWorkflowService(session), context, workflow_id, body.expected_version,
         body.operation_id, {"topic": body.topic, "status": body.status, "text": body.text},
+    ))
+
+
+class ResolveProposalRequest(ArtifactCommandRequest):
+    action: Literal["APPROVE", "REJECT"]
+    text: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+@router.post("/{workflow_id}/conversation/proposals/{proposal_id}", response_model=WorkflowResponse)
+def resolve_proposal(
+    workflow_id: str, proposal_id: str, body: ResolveProposalRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"proposal_id": proposal_id, "action": body.action, "text": body.text},
     ))
 
 

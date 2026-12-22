@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Proposal */
+        post: operations["resolve_proposal_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/{turn_id}/review": {
         parameters: {
             query?: never;
@@ -601,6 +618,20 @@ export interface components {
             /** Tradeoff */
             tradeoff?: string | null;
         };
+        /** ResolveProposalRequest */
+        ResolveProposalRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "APPROVE" | "REJECT";
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Text */
+            text?: string | null;
+        };
         /** ReviewRequest */
         ReviewRequest: {
             /**
@@ -739,11 +770,8 @@ export interface components {
             status: "DECISION" | "OPEN" | "WITHDRAWN";
             /** Text */
             text: string;
-            /**
-             * Topic
-             * @enum {string}
-             */
-            topic: "deadline" | "scope" | "metrics" | "meetings" | "team" | "risks" | "preference";
+            /** Topic */
+            topic: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1240,6 +1268,47 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TrialMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_proposal_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                proposal_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveProposalRequest"];
             };
         };
         responses: {

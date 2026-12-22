@@ -87,7 +87,15 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
 
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
+export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "action" | "text">;
+export type Proposal = {
+  id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
+  previous: Pick<MemoryEdit,"text"|"status"> | null;
+  base_version:number;
+  resolution: {action:ProposalAction["action"]; state_version:number} | null;
+};
 export type TrialTurn = {
+  proposals?: Proposal[];
   context?: {source_id: string; content: string}[];
   id: string;
   message: string;
@@ -109,6 +117,8 @@ export function trialClient(context: LocalAnalystContext) {
     });
   return {
     mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
+    resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
+      send(w, "/proposals/" + encodeURIComponent(id), action),
     memory: (w: WorkflowRecord, edit: MemoryEdit) => send(w, "/memory", edit),
     message: (w: WorkflowRecord, message: string) => send(w, "", {message}),
     review: (w: WorkflowRecord, id: string, decision: ReviewChoice, note: string) =>

@@ -620,7 +620,7 @@ def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
         assert task.versions == (PROMPT, SCHEMA)
         assert task.api_key not in system + user
         calls.append(json.loads(user))
-        return AIResult(json.dumps({"reply": "## Agenda\n" + "a" * 1000}),
+        return AIResult(json.dumps({"reply": "## Agenda\n" + "a" * 1000, "proposals": []}),
                         "openai", task.model, *task.versions, "synthetic", 10, {})
 
     monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
@@ -675,9 +675,22 @@ def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
     assert calls[-1]["history"] == segments[:-1]
 
 
-@pytest.mark.parametrize("output", ["{}", '{"question":"again"}', '{"reply":" "}',
-                                    '{"reply":"x","proposals":[1]}', "broken",
-                                    json.dumps({"reply": "a" * 4001})])
+@pytest.mark.parametrize("output", [
+    "{}", '{"question":"again"}', '{"reply":" ","proposals":[]}',
+    '{"reply":"x","proposals":[1]}', "broken",
+    json.dumps({"reply": "a" * 4001, "proposals": []}),
+    json.dumps({"reply": "x", "proposals": [
+        {"topic": "scope", "text": "x", "quote": "invented", "conflict": False, "impact": "x"}
+    ]}),
+    json.dumps({"reply": "x", "proposals": [
+        {"topic": "scope", "text": "x", "quote": "m", "conflict": False, "impact": "x",
+         "resolution": "APPROVE"}
+    ]}),
+    json.dumps({"reply": "x", "proposals": [
+        {"topic": key, "text": "x", "quote": "m", "conflict": False, "impact": "x"}
+        for key in ["scope", "Zakres"]
+    ]}),
+])
 def test_invalid_trial_reply_rejected(monkeypatch, output):
     from app.agent.context import ContextSegment, TaskContext
     from app.agent.trial_coach import trial_reply
@@ -700,7 +713,7 @@ def test_trial_memory_edits_are_versioned_scoped_and_exported(document_api):
             "expected_version": 1, "operation_id": "first-decision"}
     denied = endpoint.replace("project-local", "other")
     assert client.post(denied, headers=HEADERS, json=edit).status_code == 403
-    for extra in ({"topic": "invalid"}, {"text": " "}, {"text": "x"*501}, {"author": "ai"}):
+    for extra in ({"topic": " "}, {"text": " "}, {"text": "x"*501}, {"author": "ai"}):
         assert client.post(endpoint, headers=HEADERS, json={**edit, **extra}).status_code == 422
     first = client.post(endpoint, headers=HEADERS, json=edit)
     assert first.status_code == 200
@@ -735,10 +748,11 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
     calls = []
 
     def complete(self, task, system, user):
-        assert task.versions == ("pac-2.0-trial-v2", "trial-reply-v2")
+        assert task.versions == ("pac-2.0-trial-v3", "trial-reply-v3")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
-        return AIResult('{"reply":"draft"}', "openai", task.model, *task.versions, "id", 1, {})
+        return AIResult('{"reply":"draft","proposals":[]}', "openai", task.model,
+                        *task.versions, "id", 1, {})
 
     monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
     monkeypatch.setattr(settings, "ai_mode", "live")
@@ -767,3 +781,55 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
     assert request["history"][0]["source_id"] == "trial-summary-v1"
     assert request["current"]["content"] == msg["message"]
     assert request["analyst_memory"]["trust"] == "UNTRUSTED_EVIDENCE"
+
+
+def test_trial_proposal_lifecycle(document_api, monkeypatch):
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(json.loads(user))
+        proposal = {"topic": "deadline", "text": "6 tygodni", "quote": "6 tygodni",
+                    "conflict": True, "impact": "Zaktualizuj plan."}
+        new = {**proposal, "topic": "Sposób kontaktu", "text": "Telefon",
+               "quote": "telefon", "conflict": False}
+        body = {"reply": "Do decyzji.", "proposals": [proposal, new]}
+        return AIResult(json.dumps(body), "openai", task.model,
+                        *task.versions, "id", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-key")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+
+    def post(path, version, **fields):
+        return client.post(thread + path, headers=HEADERS, json={
+            "operation_id": f"op-{version}", "expected_version": version, **fields})
+
+    assert post("/memory", 1, topic="deadline", text="12 tygodni", status="DECISION").is_success
+    result = post("", 2, message="6 tygodni, kontakt telefon")
+    snapshot = result.json()["snapshot"]
+    assert len(snapshot["memory_events"]) == 1
+    old, new = snapshot["turns"][0]["proposals"]
+    assert old["previous"]["text"] == "12 tygodni" and old["conflict"]
+    assert new["previous"] is None
+    path = "/proposals/" + old["id"]
+    assert post(path, 3, action="APPROVE", author="agent").status_code == 422
+    assert post(path, 3, action="APPROVE", text="7 tygodni").is_success
+    assert post(path, 3, action="APPROVE", text="7 tygodni").is_success
+    assert post(path, 4, action="REJECT").status_code == 409
+    assert post("/proposals/"+new["id"], 4, action="REJECT").is_success
+    assert len(calls) == 1
+    result = post("", 5, message="6 tygodni, kontakt telefon")
+    assert json.loads(calls[-1]["analyst_memory"]["content"])["deadline"]["text"] == "7 tygodni"
+    pending = result.json()["snapshot"]["turns"][-1]["proposals"]
+    assert post("/memory", 6, topic="deadline", text="8 tygodni", status="DECISION").is_success
+    assert post("/proposals/"+pending[0]["id"], 7, action="APPROVE").status_code == 409
+    assert post("/proposals/"+pending[1]["id"], 7, action="APPROVE").is_success
+    trace = client.get(thread, headers=HEADERS).json()
+    assert [e["text"] for e in trace["memory_events"]] == [
+        "12 tygodni", "7 tygodni", "8 tygodni", "Telefon"]
+    assert trace["turns"][0]["proposals"][1]["resolution"]["action"] == "REJECT"
+    assert trace["memory_events"][1]["proposal_id"] == old["id"]

@@ -234,6 +234,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
   - DR-LIVE-01 completed by owner. Seven successful calls produced two distinct questions. Owner approved a separate Markdown conversation contract, PAC 2.0, feedback-aware context and local readiness checks for DR-LIVE-02 in PR #89. Retain the existing model, trust boundary, context budget and manual decisions. No participant readiness or automatic live dispatch.
   - DR-LIVE-02 owner reported no conversation concerns. The next request exceeded the context limit. Owner selected variant B for DR-LIVE-03 under #82 / PR #89. Keep full project history and export, summarize older exchanges locally and retain recent turns within the existing budget. Verify continuity before participant testing.
   - DR-LIVE-03 continued for 21 turns. Owner chose variant B for DR-LIVE-04 under #82 / PR #89. Prioritize a draft before refinement and add analyst-controlled trial memory with traceable revisions, conflict handling and no automatic approval of model output. Product versioning remains deferred.
+  - DR-LIVE-04 found divergence between chat and registered decisions. Owner selected variant B for DR-LIVE-05 (#82 / PR #89). Propose new or revised entries for arbitrary topics in the same response, flag conflicts and describe impact. Only an explicit analyst action can apply a proposal. No automatic artifact modifications.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 

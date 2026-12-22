@@ -52,3 +52,7 @@
 .trial-decisions fieldset{margin:0;border:0;padding:0;min-width:0}
 .trial-decisions :is(select,textarea){display:block;font:inherit;width:100%;box-sizing:border-box;padding:7px;margin:4px 0 10px;border:1px solid #9db1bc;border-radius:8px;background:white;color:inherit}
 .trial-decisions small{display:block;margin-bottom:8px}
+.trial-proposal{margin:14px 0;padding:16px;border:1px solid #bdd6d3;border-left:4px solid var(--teal);border-radius:12px;background:#f4faf9;overflow-wrap:anywhere}
+.trial-proposal>div{color:#75500b;font-size:14px}
+.trial article .trial-proposal p{margin:8px 0;font-size:15px}
+.trial-proposal textarea{display:block;width:100%;box-sizing:border-box;font:inherit;border:1px solid #9db1bc;padding:8px;border-radius:8px}

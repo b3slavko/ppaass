@@ -10,6 +10,7 @@ from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_memory import decision_context, history_segments
+from app.agent.trial_proposals import Proposal, prepare, resolve, save_entry
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -17,6 +18,18 @@ from app.config import settings
 def mock_reply(message, history):
     """Scripted prompts for exercising the workspace without provider dispatch."""
     query = message.casefold()
+    # Deterministic two-field fixture for exercising the same review path offline.
+    if query.startswith("ustalam:"):
+        topic, _, text = message[8:].partition("=")
+        topic, text = topic.strip(), text.strip()
+        if (topic.isprintable() and 0 < len(topic) <= 80 and 0 < len(text) <= 500):
+            proposal = Proposal(topic=topic, text=text, quote=text, conflict=False,
+                                impact="Sprawdź zależne materiały przed zmianą.")
+            return CandidateSuggestions(
+                ("Propozycja czeka na decyzję analityka.",), model="trial-script-v1",
+                prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
+                proposals=(proposal,),
+            )
     prompts = [
         "Najpierw ustalimy cel i źródła, potem interesariuszy i plan, a kartę analizy "
         "przedstawimy sponsorowi. Jakie materiały masz już do dyspozycji?",
@@ -51,7 +64,7 @@ def mock_reply(message, history):
 def apply_turn(service, context, workflow_id, version, operation_id, data, turn_id=None):
     repo = service.repository
     record = service.get(workflow_id, context)
-    memory_edit = "topic" in data
+    memory_edit = "topic" in data or "proposal_id" in data
     payload = {"command": "trial_memory" if memory_edit else "conversation",
                "expected_version": version,
                "turn_id": turn_id, "data": data}
@@ -72,16 +85,13 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
     turns = snapshot.setdefault("turns", [])
     failure = None
     if memory_edit:
-        text = data["text"].strip()
-        if (data["status"] == "WITHDRAWN") != (not text):
-            raise WorkflowPolicyError("Provide text only for active trial entries.")
+        stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
+                 "author": context.analyst_id}
         events = snapshot.setdefault("memory_events", [])
-        events.append({
-            **data, "text": text, "at": now(), "state_version": version + 1,
-            "operation_id": operation_id, "author": context.analyst_id,
-        })
-        if len(decision_context(events)) > 4000:
-            raise WorkflowPolicyError("Trial memory exceeds 4000 characters.")
+        if "proposal_id" in data:
+            resolve(turns, events, data, stamp)
+        else:
+            save_entry(events, data, stamp)
     elif turn_id is not None:
         target = next((t for t in turns if t["id"] == turn_id), None)
         if target is None or target.get("error_code"):
@@ -136,6 +146,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         if record.state_version != version:
             raise WorkflowConflict()
         turns.append({
+            "proposals": prepare(snapshot.get("memory_events", []), result.proposals),
             "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
             "started_at": started, "finished_at": now(), "duration_ms": elapsed,
             "mode": mode, "message": message, "reply": None if failure else result.suggestions[0],
