@@ -11,9 +11,10 @@ def live_task(config: Settings, task_type: str) -> TaskModel:
         or not (config.openai_api_key or "").strip()
     ):
         raise AIError("AI_NOT_CONFIGURED", "Live AI configuration or authorization is missing.")
-    if task_type not in {"COACH", "QUALITY_REVIEW"}:
+    if task_type not in {"COACH", "QUALITY_REVIEW", "EXTRACTOR"}:
         raise AIError("AI_NOT_CONFIGURED", "Unknown AI task.")
-    prefix = "ai_coach" if task_type == "COACH" else "ai_quality"
+    prefix = {"COACH": "ai_coach", "QUALITY_REVIEW": "ai_quality",
+              "EXTRACTOR": "ai_extractor"}[task_type]
     temperature = getattr(config, prefix + "_temperature")
     task = TaskModel(
         task_type, "openai", getattr(config, prefix + "_model") or config.ai_model,

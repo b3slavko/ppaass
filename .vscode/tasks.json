@@ -3,10 +3,12 @@
   "tasks": [
     {
       "label": "PPAASS: Start local dry-run",
-      "type": "shell",
+      "type": "process",
       "command": "powershell.exe",
       "args": [
         "-NoProfile",
+        "-ExecutionPolicy",
+        "RemoteSigned",
         "-File",
         "${workspaceFolder}/scripts/start-local.ps1"
       ],

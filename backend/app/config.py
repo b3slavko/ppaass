@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +15,9 @@ class Settings(BaseSettings):
     document_max_pages: int = 250
     ai_live_authorized: bool = False
     ai_coach_model: str | None = None
+    ai_extractor_model: str | None = None
+    ai_extractor_temperature: float | None = None
+    ai_extractor_reasoning_effort: str | None = None
     ai_quality_model: str | None = None
     ai_coach_temperature: float | None = None
     ai_quality_temperature: float | None = None
@@ -26,7 +31,11 @@ class Settings(BaseSettings):
     ai_temperature: float | None = None
     ai_reasoning_effort: str | None = None
 
-    model_config = SettingsConfigDict(env_prefix="PPAASS_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="PPAASS_", env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8-sig", env_ignore_empty=True, extra="ignore",
+        hide_input_in_errors=True,
+    )
 
 
 settings = Settings()
