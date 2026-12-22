@@ -78,3 +78,13 @@ def history_segments(history: list[dict], budget: int) -> list[tuple[str, str]]:
     if recent:
         segments.append(("trial-history", recent))
     return segments
+
+
+def decision_context(events: list[dict]) -> str:
+    """Only analyst-recorded, current entries compete with ordinary history."""
+    latest = {event["topic"]: event for event in events}
+    active = {
+        topic: {key: event[key] for key in ("status", "text", "state_version")}
+        for topic, event in latest.items() if event["status"] != "WITHDRAWN"
+    }
+    return encode(active) if active else ""

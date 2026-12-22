@@ -9,7 +9,7 @@ from app.agent.context import MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
-from app.agent.trial_memory import history_segments
+from app.agent.trial_memory import decision_context, history_segments
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -51,11 +51,13 @@ def mock_reply(message, history):
 def apply_turn(service, context, workflow_id, version, operation_id, data, turn_id=None):
     repo = service.repository
     record = service.get(workflow_id, context)
-    payload = {"command": "conversation", "expected_version": version,
+    memory_edit = "topic" in data
+    payload = {"command": "trial_memory" if memory_edit else "conversation",
+               "expected_version": version,
                "turn_id": turn_id, "data": data}
     replay = repo.replay_record(record, operation_id, payload)
     if replay is not None:
-        if turn_id is None:
+        if turn_id is None and not memory_edit:
             code = replay.snapshot["turns"][-1].get("error_code")
             if code:
                 raise AIError(code, "Trial attempt failed. Check saved state.")
@@ -69,7 +71,18 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
     snapshot = ArtifactSnapshot(record.snapshot, context.analyst_id).snapshot
     turns = snapshot.setdefault("turns", [])
     failure = None
-    if turn_id is not None:
+    if memory_edit:
+        text = data["text"].strip()
+        if (data["status"] == "WITHDRAWN") != (not text):
+            raise WorkflowPolicyError("Provide text only for active trial entries.")
+        events = snapshot.setdefault("memory_events", [])
+        events.append({
+            **data, "text": text, "at": now(), "state_version": version + 1,
+            "operation_id": operation_id, "author": context.analyst_id,
+        })
+        if len(decision_context(events)) > 4000:
+            raise WorkflowPolicyError("Trial memory exceeds 4000 characters.")
+    elif turn_id is not None:
         target = next((t for t in turns if t["id"] == turn_id), None)
         if target is None or target.get("error_code"):
             raise WorkflowPolicyError("Unknown turn.")
@@ -85,11 +98,18 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
              "review": t["reviews"][-1] if t["reviews"] else None}
             for t in turns if not t.get("error_code")
         ]
+        memory = decision_context(snapshot.get("memory_events", []))
+        budget = MAX_CONTEXT_CHARS - len(message) - len(memory)
         segments = [
             {"project_id": context.project_id, "source_id": source,
              "source_version": str(version), "content": content}
-            for source, content in history_segments(history, MAX_CONTEXT_CHARS - len(message))
+            for source, content in history_segments(history, budget)
         ]
+        if memory:
+            segments.append({
+                "project_id": context.project_id, "source_id": "trial-decisions-v1",
+                "source_version": str(version), "content": memory,
+            })
         segments.append({
             "project_id": context.project_id, "source_id": "analyst",
             "source_version": str(version), "content": message,

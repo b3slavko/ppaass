@@ -14,6 +14,7 @@ export interface WorkflowRecord {
   state_version: number;
   snapshot: {
     turns?: TrialTurn[];
+    memory_events?: (MemoryEdit & {state_version:number})[];
     checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
     messages?: Array<{ role: string; content: string; decision?: string; checkpoint_id?: string }>;
     candidate_suggestions?: string[];
@@ -84,6 +85,7 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/findings/${encodeURIComponent(findingId)}/${decision}`, context, {method: "POST", body: JSON.stringify(body)});
 }
 
+export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type TrialTurn = {
   context?: {source_id: string; content: string}[];
@@ -107,6 +109,7 @@ export function trialClient(context: LocalAnalystContext) {
     });
   return {
     mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
+    memory: (w: WorkflowRecord, edit: MemoryEdit) => send(w, "/memory", edit),
     message: (w: WorkflowRecord, message: string) => send(w, "", {message}),
     review: (w: WorkflowRecord, id: string, decision: ReviewChoice, note: string) =>
       send(w, "/" + id + "/review", {decision, note}),

@@ -47,3 +47,8 @@
 .trial-reply th{background:#eff5f5}
 .trial-reply :is(ul,ol){padding-left:1.6em}
 .trial-reply pre{white-space:pre-wrap}
+.trial-decisions,.trial-decisions>div{border-top:1px solid #c5dada;padding-top:10px;margin-top:12px}
+.trial-decisions p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.trial-decisions fieldset{margin:0;border:0;padding:0;min-width:0}
+.trial-decisions :is(select,textarea){display:block;font:inherit;width:100%;box-sizing:border-box;padding:7px;margin:4px 0 10px;border:1px solid #9db1bc;border-radius:8px;background:white;color:inherit}
+.trial-decisions small{display:block;margin-bottom:8px}

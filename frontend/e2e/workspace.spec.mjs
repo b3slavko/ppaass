@@ -136,3 +136,30 @@ test('long trial retains all messages and marks summarized context after reload'
   await expect(page.getByText('Skrót starszej rozmowy')).toHaveCount(1);
   await expect(page.getByRole('article').first()).toContainText('Test 1');
 });
+
+test('analyst controls current decisions across reloads without a coach turn', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByText('Dodaj ustalenie').click();
+  await page.getByLabel('Treść ustalenia').fill('12 tygodni');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.getByText('12 tygodni',{exact:true})).toBeVisible();
+  await page.reload();
+  await page.getByText('Edytuj · Termin i harmonogram').click();
+  await page.getByLabel('Status wpisu').selectOption('OPEN');
+  await page.getByLabel('Treść ustalenia').fill('12 czy 13 tygodni?');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.getByText('12 czy 13 tygodni?',{exact:true})).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+  await page.getByLabel('Wiadomość').fill('Co ustalono?');
+  const response = page.waitForResponse(r=>r.url().endsWith('/conversation'));
+  await page.getByText('Wyślij').click();
+  const {snapshot} = await (await response).json();
+  expect(snapshot.memory_events).toHaveLength(2);
+  expect(JSON.parse(snapshot.turns[0].context[0].content).deadline.status).toBe('OPEN');
+  await page.getByText('Edytuj · Termin i harmonogram').click();
+  page.once('dialog', d=>d.accept());
+  await page.getByText('Wycofaj wpis').click();
+  await expect(page.getByText('Dodaj ustalenie')).toBeVisible();
+  await expect(page.getByText('Edytuj · Termin i harmonogram')).toHaveCount(0);
+});

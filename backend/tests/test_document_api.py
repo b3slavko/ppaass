@@ -690,3 +690,80 @@ def test_invalid_trial_reply_rejected(monkeypatch, output):
     with pytest.raises(AIError) as err:
         trial_reply(context, task)
     assert err.value.code == "AI_INVALID_PROVIDER_OUTPUT"
+
+
+def test_trial_memory_edits_are_versioned_scoped_and_exported(document_api):
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    endpoint = thread + "/memory"
+    edit = {"topic": "deadline", "status": "DECISION", "text": "12 weeks",
+            "expected_version": 1, "operation_id": "first-decision"}
+    denied = endpoint.replace("project-local", "other")
+    assert client.post(denied, headers=HEADERS, json=edit).status_code == 403
+    for extra in ({"topic": "invalid"}, {"text": " "}, {"text": "x"*501}, {"author": "ai"}):
+        assert client.post(endpoint, headers=HEADERS, json={**edit, **extra}).status_code == 422
+    first = client.post(endpoint, headers=HEADERS, json=edit)
+    assert first.status_code == 200
+    assert client.post(endpoint, headers=HEADERS, json=edit).json() == first.json()
+    assert client.post(endpoint, headers=HEADERS,
+                       json={**edit, "operation_id": "stale"}).status_code == 409
+    for version, status, value in [(2, "OPEN", "Verify date"), (4, "DECISION", "13 weeks"),
+                                   (6, "WITHDRAWN", "")]:
+        change = {**edit, "status": status, "text": value, "expected_version": version,
+                  "operation_id": f"change-{version}"}
+        assert client.post(endpoint, headers=HEADERS, json=change).status_code == 200
+        body = {"operation_id": f"msg-{version}", "message": "a"*4000,
+                "expected_version": version+1}
+        assert client.post(thread, headers=HEADERS, json=body).status_code == 200
+    trace = client.get(thread, headers=HEADERS).json()
+    assert [x["state_version"] for x in trace["memory_events"]] == [2, 3, 5, 7]
+    assert len(trace["turns"]) == 3
+    for turn, expected in zip(trace["turns"], ["Verify date", "13 weeks", None], strict=True):
+        memory = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v1"]
+        if expected:
+            assert memory[0]["trust"] == "UNTRUSTED_EVIDENCE"
+            assert json.loads(memory[0]["content"])["deadline"]["text"] == expected
+            assert "12 weeks" not in memory[0]["content"]
+        else:
+            assert not memory
+    separate = client.post(ANALYSES, headers=HEADERS, json={"analysis_id": "separate"})
+    other = ANALYSES + "/" + separate.json()["workflow_id"]
+    assert not client.get(other + "/conversation", headers=HEADERS).json()["memory_events"]
+
+
+def test_live_trial_separates_analyst_memory_from_older_claims(document_api, monkeypatch):
+    calls = []
+
+    def complete(self, task, system, user):
+        assert task.versions == ("pac-2.0-trial-v2", "trial-reply-v2")
+        assert "zacznij od gotowej wersji roboczej" in system
+        calls.append(json.loads(user))
+        return AIResult('{"reply":"draft"}', "openai", task.model, *task.versions, "id", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-key")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    for i in range(3):
+        msg = {"operation_id": f"old-{i}", "message": "3 weeks " + "x"*3900,
+               "expected_version": i+1}
+        assert client.post(thread, headers=HEADERS, json=msg).status_code == 200
+    assert calls[-1]["analyst_memory"] is None
+    for i, (topic, text) in enumerate([("deadline", "12 weeks"), ("risks", "Exclude risks")]):
+        edit = {"topic": topic, "status": "DECISION", "text": text,
+                "expected_version": 4+i, "operation_id": f"decision-{i}"}
+        assert client.post(thread + "/memory", headers=HEADERS, json=edit).status_code == 200
+    assert len(calls) == 3
+    msg = {"operation_id": "draft", "message": "Prepare schedule", "expected_version": 6}
+    assert client.post(thread, headers=HEADERS, json=msg).status_code == 200
+    assert len(calls) == 4
+    request = calls[-1]
+    memory = json.loads(request["analyst_memory"]["content"])
+    assert memory["deadline"]["text"] == "12 weeks"
+    assert memory["risks"]["text"] == "Exclude risks"
+    assert request["history"][0]["source_id"] == "trial-summary-v1"
+    assert request["current"]["content"] == msg["message"]
+    assert request["analyst_memory"]["trust"] == "UNTRUSTED_EVIDENCE"

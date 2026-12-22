@@ -5,6 +5,7 @@ import {
   ApiError, getAnalysis, startAnalysis, trialClient,
   type LocalAnalystContext, type ReviewChoice, type WorkflowRecord,
 } from "./api/client";
+import {TrialDecisions} from "./TrialDecisions";
 import "./trial.css";
 
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
@@ -63,7 +64,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       success();
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) {
-        setError(e.message.includes("12000") ?
+        setError(e.message.includes("Trial memory exceeds") ?
+          "Ustalenia przekraczają 4000 znaków po zakodowaniu. Skróć wpis lub wycofaj nieaktualny." :
+          e.message.includes("12000") ?
           "Limit kontekstu 12 000 znaków. Pobierz ślad przed rozpoczęciem nowej próby." :
           "Nie zapisano zmiany. Sprawdź treść i długość wiadomości.");
       } else {
@@ -122,10 +125,12 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
-          <button disabled={busy || !turns.length} onClick={()=>setExporting(true)}>Pobierz ślad JSON</button>
+          <button disabled={busy || (!turns.length && !record.snapshot.memory_events?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</button>
           <button disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</button>
+          <TrialDecisions key={record.workflow_id} events={record.snapshot.memory_events ?? []}
+            disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
         </>}
       </aside>
       <div className="trial-chat">

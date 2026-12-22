@@ -68,7 +68,7 @@ Proposed configuration: retain PPAASS_AI_MODE, PPAASS_AI_DATA_CLASS, PPAASS_AI_B
 | Task | Prompt/schema version | Output |
 |---|---|---|
 | COACH | coach-v1 / coach-output-v1 | object with question (string), proposals[] (kind, target ref optional, typed data, rationale), max 10 proposals |
-| COACH (conversation trial only) | pac-2.0-trial-v1 / trial-reply-v2 | Exactly one reply string (1–4000 trimmed characters), display-only Markdown. No executable markup, writes or proposals. |
+| COACH (conversation trial only) | pac-2.0-trial-v2 / trial-reply-v2 | Exactly one reply string (1–4000 trimmed characters), display-only Markdown. No executable markup, writes or proposals. |
 | QUALITY_REVIEW | quality-review-v1 / quality-findings-v1 | existing normalized findings plus optional artifact ref validated against context |
 
 Conversation history overflow (owner option B, #82): trial-summary-v1 is an optional untrusted extract of earlier successful turns, numbered from one among successful turns. It precedes optional trial-history and the full analyst segment. All are pinned to the workflow version. Preserve original turns, reviews and per-turn context in the manual export. The summary confers no decision authority.
@@ -102,3 +102,9 @@ The following is a prototype refinement overlay; target contracts remain in thei
 82.4: repeat manual dry-run including Windows/WSL and DR-07/08/12, authorized synthetic live functional run, revised rubric, readiness decision before exactly three LIVE analyst sessions.
 
 Acceptance: each command has typed input/output, authority, failure and retry semantics; all 56 IDs dispositioned; test matrix covers stale/replay, cross-project, migration, unsupported findings, candidate confirmation, invalid provider output, no fallback, stale assessment and gate precedence. No implementation or live calls in this PR. Proposed bounds, endpoint naming, migration strategy and task configuration require review; no production readiness claim.
+
+### Trial conversation refinement for DR-LIVE-04 (#82)
+
+The owner selected draft-first coaching and basic trial memory. POST `/{workflow_id}/conversation/memory` uses the scoped conversation resource, operation replay protection and optimistic version checks. The analyst records a DECISION, OPEN question or WITHDRAWN event. Each topic has one latest value. Previous events remain in the project snapshot and additive memory_events field of the manual v1 trace, including author, time, operation ID and state version. No model or review can write an entry. No cross-trial preferences or formal artifact approvals follow from this action.
+
+A nonempty active projection is a versioned trial-decisions-v1 segment with untrusted evidence semantics. The coordinator reserves its exact serialized length (maximum 4000 characters) before history summarization, within the existing 12000-character input budget. The provider receives this projection in analyst_memory separately from history and current. Superseded events are excluded from that field. Historical statements may still conflict with current decisions. The prompt requires surfacing conflicts and preserving the recorded decision, subject to live verification.

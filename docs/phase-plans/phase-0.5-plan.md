@@ -233,6 +233,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
 - 82.3.5: workspace, coaching and contextual quality integration. [Conversation trial and JSON export](../development/analyst-workspace.md) in progress under #82. Synthetic data only. Owner selected project persistence and manual export of turns, context, prompt versions and decisions. No participant readiness decision yet.
   - DR-LIVE-01 completed by owner. Seven successful calls produced two distinct questions. Owner approved a separate Markdown conversation contract, PAC 2.0, feedback-aware context and local readiness checks for DR-LIVE-02 in PR #89. Retain the existing model, trust boundary, context budget and manual decisions. No participant readiness or automatic live dispatch.
   - DR-LIVE-02 owner reported no conversation concerns. The next request exceeded the context limit. Owner selected variant B for DR-LIVE-03 under #82 / PR #89. Keep full project history and export, summarize older exchanges locally and retain recent turns within the existing budget. Verify continuity before participant testing.
+  - DR-LIVE-03 continued for 21 turns. Owner chose variant B for DR-LIVE-04 under #82 / PR #89. Prioritize a draft before refinement and add analyst-controlled trial memory with traceable revisions, conflict handling and no automatic approval of model output. Product versioning remains deferred.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 

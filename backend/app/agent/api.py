@@ -372,7 +372,26 @@ def review_turn(
     ))
 
 
+class TrialMemoryRequest(ArtifactCommandRequest):
+    topic: Literal["deadline", "scope", "metrics", "meetings", "team", "risks", "preference"]
+    status: Literal["DECISION", "OPEN", "WITHDRAWN"]
+    text: str = Field(max_length=500)
+
+
+@router.post("/{workflow_id}/conversation/memory", response_model=WorkflowResponse)
+def change_trial_memory(
+    workflow_id: str, body: TrialMemoryRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"topic": body.topic, "status": body.status, "text": body.text},
+    ))
+
+
 class TrialExport(BaseModel):
+    memory_events: list[dict[str, object]] = Field(default_factory=list)
     format: Literal["ppaass-trial-v1"] = "ppaass-trial-v1"
     workflow_id: str
     state_version: int
@@ -388,6 +407,7 @@ def export_trial(
     record = AgentWorkflowService(session).get(workflow_id, context)
     response.headers["Cache-Control"] = "no-store"
     return TrialExport(workflow_id=record.id, state_version=record.state_version,
+                       memory_events=record.snapshot.get("memory_events", []),
                        turns=record.snapshot.get("turns", []))
 
 
