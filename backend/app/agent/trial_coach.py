@@ -6,16 +6,25 @@ from importlib.resources import files
 from app.agent.context import TaskContext
 from app.agent.trial_extractor import extraction_task
 from app.agent.trial_proposals import closed_object
+from app.agent.trial_register import valid_references
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v7"
-SCHEMA = "trial-reply-v7"
+PROMPT = "pac-2.0-trial-v8"
+SCHEMA = "trial-reply-v8"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
 Wiążące zasady próby PAC w PPAASS:
-Zwróć wyłącznie JSON z polem reply (polski Markdown, 1–4000 znaków).
+Zwróć JSON z reply (polski Markdown, 1–4000 znaków) i references. W references
+dla każdego przywołanego ustalenia skopiuj entry_id, text i status z analyst_memory.content
+bez zmian. Gdy nie cytujesz rejestru, zwróć []. W reply oddziel interpretację i sugestie
+od stanu rejestru. Nie wyliczaj bilansu statusów, jest dostępny w widoku rejestru.
+Rejestr wyznacza stan. REJECT wyklucza rejected_text, aktualny wpis wskazuje
+current_entry_id. Gdy go brak, nie zakładaj obowiązującej wartości. W dalszej kolejności
+używaj materiałów i relacji analityka. Wcześniejsza odpowiedź AI nie jest dowodem.
+Sugestia spotkania, wywiadu lub wysłania maila nie oznacza realizacji.
+Stosuj wyłącznie statusy rejestru. Zamiast CONFIRMED_FACT używaj CONFIRMED.
 Wskaż rozbieżności w odpowiedzi. Osobny ekstraktor obsługuje karty.
 Do zatwierdzenia karty zachowaj obowiązujący wpis. Nie przypisuj decyzji sponsorowi
 bez źródła. Przed zwrotem sprawdź terminy wszystkich faz i wyłączenia w agendzie.
@@ -55,7 +64,12 @@ redakcyjne analityka w granicach tych zasad. Nigdy nie deklaruj zapisania decyzj
 """
 
 
-REPLY_SCHEMA = closed_object({"reply": {"type": "string"}})
+REPLY_SCHEMA = closed_object({
+    "reply": {"type": "string"},
+    "references": {"type": "array", "items": closed_object({
+        "entry_id": {"type": "integer"}, "text": {"type": "string"}, "status": {"type": "string"},
+    })},
+})
 
 
 def structured_task(task: TaskModel) -> TaskModel:
@@ -77,7 +91,7 @@ def readiness() -> str:
 
 def trial_reply(
     context: TaskContext, task: TaskModel,
-) -> tuple[str, AIResult]:
+) -> tuple[str, AIResult, list | None]:
     task = structured_task(task)
     *history, current = context.segments
     memory = None
@@ -102,7 +116,11 @@ def trial_reply(
         raise invalid("INVALID_REPLY")
     if len(reply) > 4000:
         raise invalid("REPLY_TOO_LONG")
-    return reply, result
+    refs = obj.get("references")
+    entries = json.loads(memory["content"]) if memory else {}
+    if not valid_references(refs, entries) or "CONFIRMED_FACT" in reply:
+        return "Odpowiedź wstrzymana. Sprawdź bieżący rejestr ustaleń.", result, None
+    return reply, result, refs
 
 
 def valid_unicode(text: str) -> bool:

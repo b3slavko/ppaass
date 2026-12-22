@@ -21,6 +21,11 @@ def excerpts(history: list[dict], budget: int) -> str:
         if review:
             candidates.append((0, -number, 0, "review:" + review["decision"],
                                (review.get("note") or "")[:500]))
+        if turn.get("rejected"):
+            # Avoid quoting a discarded change without its rejection in a compressed turn.
+            for rejection in turn["rejected"]:
+                candidates.append((0, -number, 0, "REJECT", encode(rejection)))
+            continue
         for role, field in (("analyst", "message"), ("coach", "reply")):
             lines = [line.strip() for line in turn[field].splitlines()
                      if line.strip() and not line.startswith("#")]

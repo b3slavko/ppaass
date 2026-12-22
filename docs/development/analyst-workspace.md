@@ -137,3 +137,15 @@ Use a fresh synthetic trial. Check pac-2.0-trial-v6 and trial-reply-v6.
 2. Start a fresh trial. Repeat the two DR-LIVE-07 messages. Expect separate cards for the need, channel, KPI issue and analysis deadline, followed by a process rule. Record corrections and compare with a different process to check generalization.
 3. Save a new rule without selecting a target. To change one, explicitly select **Aktualizuj** in the destination list and inspect both values. Cancel once, verify the old value, then confirm **Zastąp istniejące**. Restore an earlier version and reload.
 4. Ask for a summary. Expect no new facts. Export JSON and compare coach and extractor invocations, category, model_target_id, match, selected_target_id and restored_from. A partial response may contain a usable coach reply. Check the trace before manually retrying.
+
+### DR-LIVE-09 • summaries from the register
+
+“Stan zapisanej wiedzy” shows active entries by area and a status tally. Sending “Podsumuj stan” in chat saves a snapshot of that same view. These reads use the stored register. Composite requests containing other tasks go through PAC. PAC interpretations can still contain errors in prose. The server verifies any structured references against the current entry ID, status and text.
+
+The fixed regression scenario can run unattended against a prepared localhost backend in LIVE mode using default local IDs. The runner sends three synthetic messages and a local summary, failing at the first incorrect result. It can incur up to six paid calls. It creates a separate workflow and writes a JSON trace after the workflow is created. Use a new output path and store it with restricted test material.
+
+```powershell
+uv run --locked python scripts/run_live_trial.py --live --output "$env:TEMP/ppaass-dr-live-09.json"
+```
+
+The runner checks field classifications, automatic matching and the resulting register. Review the saved coach replies for the quality of advice and generated materials.

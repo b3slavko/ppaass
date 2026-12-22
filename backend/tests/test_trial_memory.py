@@ -37,3 +37,14 @@ def test_extreme_json_escaping_preserves_recent_excerpts():
     assert source == "trial-summary-v1"
     assert len(text) <= 8000 and "Latest input" in text and "Latest answer" in text
     assert json.loads(text)
+
+
+def test_references_require_current_text_and_status():
+    from app.agent.trial_register import valid_references
+
+    ref = {"entry_id": 8, "text": "2 dni", "status": "OPEN"}
+    memory = {"PROCESS": {"Czas odpowiedzi": ref}}
+    assert valid_references([ref], memory)
+    assert not valid_references([{**ref, "text": "5 dni"}], memory)
+    assert not valid_references([{**ref, "status": "DECISION"}], memory)
+    assert not valid_references([ref], {"LEGACY": memory["PROCESS"]})

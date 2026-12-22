@@ -10,6 +10,8 @@ category: NEED potrzeba, FACT fakt, RULE reguła, PROBLEM problem, CONSTRAINT og
 DECISION decyzja, QUESTION kwestia otwarta. conflict to wartość logiczna.
 status: OPEN wymaga potwierdzenia, DECLARED deklaracja, HYPOTHESIS hipoteza,
 CONFIRMED zweryfikowany fakt, DECISION formalna decyzja. Nie zakładaj zatwierdzenia.
+Sam opis praktyki analityka oznacz DECLARED, nawet dla category=FACT.
+CONFIRMED proponuj wyłącznie przy jednoznacznym potwierdzeniu weryfikacji ze źródłem.
 Przy samym podsumowaniu, pytaniu lub przygotowaniu materiału zwróć proposals=[].
 Proponuj wyłącznie nowe ustalenia lub zmiany z current.content. Źródło dodaje aplikacja.
 ANALYSIS to sposób prowadzenia analizy (deadline, scope, meetings, risks, team,

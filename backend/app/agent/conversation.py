@@ -11,6 +11,7 @@ from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_memory import decision_context, history_segments
 from app.agent.trial_proposals import Proposal, prepare, resolve, restore, save_entry
+from app.agent.trial_register import coach_history, register_summary, summary_request
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -109,15 +110,10 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         message = data["message"]
         if not message.strip():
             raise WorkflowPolicyError("Message cannot be blank.")
-        history = [
-            {"message": t["message"], "reply": t["reply"],
-             "rejected": [{"area": p.get("area"), "topic": p["topic"], "action": "REJECT"}
-                          for p in t.get("proposals", [])
-                          if (p.get("resolution") or {}).get("action") == "REJECT"],
-             "review": t["reviews"][-1] if t["reviews"] else None}
-            for t in turns if not t.get("error_code")
-        ]
-        memory = decision_context(snapshot.get("memory_events", []))
+        events = snapshot.get("memory_events", [])
+        local = summary_request(message)
+        history = [] if local else list(coach_history(turns, events))
+        memory = decision_context(events)
         budget = MAX_CONTEXT_CHARS - len(message) - len(memory)
         segments = [
             {"project_id": context.project_id, "source_id": source,
@@ -141,8 +137,15 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         clock = monotonic()
         repo.session.rollback()
         try:
-            result = (mock_reply(message, turns) if mode == "mock"
-                      else service.agent.suggest_next_questions(task))
+            if local:
+                result = CandidateSuggestions(
+                    (register_summary(events),), provider="register", model="local",
+                    prompt_version="register-v1", schema_version="register-text-v1",
+                )
+            elif mode == "mock":
+                result = mock_reply(message, turns)
+            else:
+                result = service.agent.suggest_next_questions(task)
         except AIError as exc:
             # Persist the attempted turn for reconciliation, never raw exception text.
             failure = exc.code
@@ -164,6 +167,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "outcome": "failed" if failure else ("partial" if result.warnings else "success"),
             "provider": result.provider, "model": result.model,
             "prompt_version": result.prompt_version, "schema_version": result.schema_version,
+            "references": result.references,
             "invocation": result.invocation, "extraction": result.extraction, "reviews": [],
             "context": [asdict(segment) for segment in task.segments],
         })

@@ -22,6 +22,7 @@ const failureHints: Record<string, string> = {
 const diagnosticHints: Record<string,string> = {
   INVALID_SOURCE_QUOTE: "Cytatu nie znaleziono w Twojej wiadomości.",
   EXTRACTION_FAILED: "Nie udało się wyodrębnić ustaleń. Odpowiedź PAC jest dostępna.",
+  REGISTER_MISMATCH: "Odwołania PAC są niezgodne z bieżącym rejestrem.",
   INVALID_TARGET: "PAC wskazał niedostępny wpis lub niewłaściwy obszar.",
   DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
   INVALID_PROPOSAL_SCHEMA: "Format lub liczba propozycji są nieprawidłowe.",
@@ -143,6 +144,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           <button disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</button>
+          {record.snapshot.register_summary && <details>
+            <summary>Stan zapisanej wiedzy</summary>
+            <pre className="trial-register">{record.snapshot.register_summary}</pre>
+          </details>}
           <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             restore={version=>void update(()=>api.restore(record,version),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
@@ -157,14 +162,14 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             const latest = t.reviews.at(-1);
             return <article key={t.id}>
               <p className="trial-user">{t.message}</p>
-              <small>COACH · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
+              <small>{t.provider === "register" ? "REJESTR" : "COACH"} · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
               {t.context?.some(item=>item.source_id === "trial-summary-v1") &&
                 <details>
                   <summary>Skrót starszej rozmowy</summary>
                   <p>Kontekst tej wymiany zawiera wybrane cytaty. Część szczegółów może być pominięta.
                     Pełna rozmowa pozostaje w czacie i eksporcie JSON.</p>
                 </details>}
-              {t.reply ? <div className="trial-reply">
+              {t.provider === "register" && t.reply ? <pre className="trial-register">{t.reply}</pre> : t.reply ? <div className="trial-reply">
                 <Markdown remarkPlugins={[remarkGfm]} skipHtml unwrapDisallowed
                   allowedElements={["p","ul","ol","li","strong","em","blockquote","pre","code","br","hr",
                     "h1","h2","h3","h4","h5","h6","table","thead","tbody","tr","th","td"]}>
@@ -172,7 +177,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 </Markdown>
               </div> : <p>Brak odpowiedzi · {t.error_code} {t.diagnostic && (diagnosticHints[t.diagnostic] ?? t.diagnostic)}</p>}
               {!!t.warnings?.length && <div role="alert">
-                {!t.warnings.includes("EXTRACTION_FAILED") && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
+                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
                 {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
               </div>}
               {(t.error_code || !!t.warnings?.length) && <div>

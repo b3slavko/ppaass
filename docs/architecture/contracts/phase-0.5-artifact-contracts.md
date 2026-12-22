@@ -147,3 +147,9 @@ On APPROVE the analyst can select an existing active entry by target_id and targ
 The v1 export adds extraction with versions, sources, invocation metadata where available and outcome. Failure leaves the reply visible with a partial turn and no cards. No automatic retry. Model target, topic and conflict are retained separately from the prepared card. Match values MODEL, TOPIC and NONE describe the association. Resolution retains selected target and version. Selection of zero means create. An existing active entry requires an explicit positive target ID and current version. A model match alone never authorizes replacement.
 
 POST `/{workflow_id}/conversation/memory/restore` takes operation_id, expected_version and restore_version. Copy an active historical entry from this workflow to a new event linked by restored_from. Exclude unclassified LEGACY entries and withdrawal markers. The same scope, concurrency, replay and size rules apply. No provider dispatch.
+
+### DR-LIVE-09 • register reads and verified references
+
+The workflow response includes a derived register_summary for trials. Standalone summary commands snapshot that same data as a chat reply with provider register and zero model invocations. Counts exclude withdrawn entries and unclassified legacy material. Other requests may invoke PAC.
+
+Trial reply v8 includes structured references containing the entry ID, status and exact current text. The server suppresses replies with invalid references or the obsolete CONFIRMED_FACT label and records REGISTER_MISMATCH. The check covers structured references and the status label. Model-written prose still requires analyst review. The context includes rejected text and the corresponding current entry when available. Knowledge extractor v2 treats reported practices as declarations unless explicit verification is supplied.

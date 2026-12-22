@@ -11,6 +11,7 @@ from app.agent.conversation import apply_turn
 from app.agent.service import AgentWorkflowService
 from app.agent.trial_coach import readiness
 from app.agent.trial_proposals import Area, BusinessStatus, Category, Topic
+from app.agent.trial_register import register_summary
 from app.auth.context import (
     LocalProjectMembershipResolver,
     RequestContext,
@@ -88,6 +89,10 @@ def get_context(
 
 
 def serialize(record):
+    snapshot = record.snapshot
+    if "turns" in snapshot:
+        summary = register_summary(snapshot.get("memory_events", []))
+        snapshot = {**snapshot, "register_summary": summary}
     return {
         "workflow_id": record.id,
         "analysis_id": record.analysis_id,
@@ -95,7 +100,7 @@ def serialize(record):
         "status": record.status,
         "step": record.step,
         "state_version": record.state_version,
-        "snapshot": record.snapshot,
+        "snapshot": snapshot,
     }
 
 

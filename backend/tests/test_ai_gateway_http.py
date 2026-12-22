@@ -91,7 +91,7 @@ def test_only_trial_requests_use_strict_schema(urlopen):
     fmt = json.loads(urlopen.call_args.args[0].data)["response_format"]
     assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
     schema = fmt["json_schema"]["schema"]
-    assert schema["required"] == ["reply"]
+    assert schema["required"] == ["reply", "references"]
     from app.agent.trial_proposals import EXTRACTION_SCHEMA
     extractor = replace(coach, task_type="EXTRACTOR", output_schema=EXTRACTION_SCHEMA,
                         versions=("knowledge-extractor-v1", "knowledge-cards-v1"))

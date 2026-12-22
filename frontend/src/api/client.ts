@@ -13,6 +13,7 @@ export interface WorkflowRecord {
   step: string;
   state_version: number;
   snapshot: {
+    register_summary?: string;
     turns?: TrialTurn[];
     memory_events?: (MemoryEdit & {state_version:number})[];
     checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
@@ -98,6 +99,7 @@ export type Proposal = {
   resolution: {action:ProposalAction["action"]; state_version:number} | null;
 };
 export type TrialTurn = {
+  provider?: string;
   warnings?: string[];
   diagnostic?: string | null;
   proposals?: Proposal[];

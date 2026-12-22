@@ -25,6 +25,7 @@ class CandidateSuggestions:
     proposals: tuple[Proposal, ...] = ()
     warnings: tuple[str, ...] = ()
     extraction: dict | None = None
+    references: list | None = None
 
 
 class AgentTaskPort(Protocol):
@@ -54,9 +55,12 @@ class LiveAgentTaskAdapter:
         proposals = ()
         warnings = ()
         extraction = None
+        references = None
         if task_context.task_type == "TRIAL":
-            answer, result = trial_reply(task_context, task)
+            answer, result, references = trial_reply(task_context, task)
             proposals, warnings, extraction = extract(task_context)
+            if references is None:
+                warnings = ("REGISTER_MISMATCH", *warnings)
         else:
             result = AIGateway().invoke(
                 task,
@@ -80,8 +84,8 @@ class LiveAgentTaskAdapter:
         return CandidateSuggestions(
             (answer,), result.provider, result.model,
             result.prompt_version, result.schema_version,
-            result.metadata(task, "success"),
-            proposals, warnings, extraction,
+            result.metadata(task, "partial" if "REGISTER_MISMATCH" in warnings else "success"),
+            proposals, warnings, extraction, references,
         )
 
 

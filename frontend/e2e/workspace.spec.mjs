@@ -140,7 +140,7 @@ test('long trial retains all messages and marks summarized context after reload'
 test('analyst controls current decisions across reloads without a coach turn', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
   await page.getByText('Rozpocznij próbę').click();
-  await page.getByText('Dodaj ustalenie').click();
+  await page.locator('aside').getByText('Dodaj ustalenie',{exact:true}).click();
   await page.getByLabel('Treść ustalenia').fill('12 tygodni');
   await page.getByText('Zapisz ustalenie').click();
   await expect(page.getByText('12 tygodni',{exact:true})).toBeVisible();
@@ -190,7 +190,7 @@ test('proposal cards require approval and preserve revisions and rejection', asy
   await page.getByText('Odrzuć propozycję').click();
   await expect(page.getByText('Odrzucono',{exact:true})).toBeVisible();
   await expect(page.locator('aside')).toContainText('7 tygodni');
-  await page.getByText('Dodaj ustalenie').click();
+  await page.locator('aside').getByText('Dodaj ustalenie',{exact:true}).click();
   await page.getByRole('combobox',{name:/Temat/}).selectOption({label:'+ Własny temat'});
   await page.getByLabel('Nazwa tematu').fill('Sposób kontaktu');
   await page.getByLabel('Treść ustalenia').fill('Telefon');
@@ -235,7 +235,7 @@ test('analysis and process keep independent deadlines and statuses', async ({pag
   await page.getByLabel('Status biznesowy').selectOption('DECLARED');
   await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
   await expect(page.locator('aside')).toContainText('Informacja deklarowana');
-  await page.getByText('Dodaj ustalenie').click();
+  await page.locator('aside').getByText('Dodaj ustalenie',{exact:true}).click();
   await page.getByRole('combobox',{name:'Obszar'}).selectOption('PROCESS');
   await page.getByLabel('Nazwa tematu').fill('deadline');
   await page.getByLabel('Treść ustalenia').fill('2 dni robocze');
@@ -281,4 +281,26 @@ test('correct area and update a single process rule under a different name', asy
   await expect(page.locator('aside')).not.toContainText('5 dni');
   await page.reload();
   await expect(page.locator('aside')).toContainText('2 dni');
+});
+
+test('register summary shows the active rule after rejection', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  async function send(text) {
+    await page.getByLabel('Wiadomość').fill(text);
+    await page.getByText('Wyślij',{exact:true}).click();
+  }
+  await send('Ustalam: Maksymalny czas odpowiedzi = 2 dni robocze');
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('2 dni robocze');
+  await send('Ustalam: Maksymalny czas odpowiedzi = 5 dni roboczych');
+  await page.getByText('Odrzuć propozycję').click();
+  await expect(page.getByText('Odrzucono',{exact:true})).toBeVisible();
+  await send('Podsumuj stan');
+  const summary=page.locator('article').last();
+  await expect(summary).toContainText('REJESTR');
+  await expect(summary).toContainText('2 dni robocze');
+  await expect(summary).not.toContainText('5 dni roboczych');
+  await page.getByText('Stan zapisanej wiedzy').click();
+  await expect(page.locator('aside .trial-register')).toContainText('Aktywne ustalenia (1)');
 });

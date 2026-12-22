@@ -625,7 +625,7 @@ def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
         assert task.versions == (PROMPT, SCHEMA)
         assert task.api_key not in system + user
         calls.append(json.loads(user))
-        return AIResult(json.dumps({"reply": "## Agenda\n" + "a" * 1000, "proposals": []}),
+        return AIResult(json.dumps({"reply": "## Agenda\n" + "a" * 1000, "references": []}),
                         "openai", task.model, *task.versions, "synthetic", 10, {})
 
     monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
@@ -642,7 +642,7 @@ def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
     endpoint = url + "/conversation"
     version = 1
     for i, message in enumerate(["Problem", "Kroki", "Kontrola", "Role?", "Co dalej?",
-                                 "Podsumuj", "Agenda"]):
+                                 "Podsumuj rozmowę", "Agenda"]):
         response = client.post(endpoint, headers=HEADERS, json={
             "operation_id": f"send-{i}", "message": message, "expected_version": version})
         assert response.status_code == 200
@@ -746,10 +746,10 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
             assert set(json.loads(user)) == {"current", "analyst_memory"}
             return AIResult('{"proposals":[]}', "openai", task.model,
                             *task.versions, "extract", 1, {})
-        assert task.versions == ("pac-2.0-trial-v7", "trial-reply-v7")
+        assert task.versions == ("pac-2.0-trial-v8", "trial-reply-v8")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
-        return AIResult('{"reply":"draft","proposals":[]}', "openai", task.model,
+        return AIResult('{"reply":"draft","references":[],"proposals":[]}', "openai", task.model,
                         *task.versions, "id", 1, {})
 
     monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
@@ -787,7 +787,7 @@ def test_trial_proposal_lifecycle(document_api, monkeypatch):
     def complete(self, task, system, user):
         if task.task_type == "COACH":
             calls.append(json.loads(user))
-            return AIResult('{"reply":"Do decyzji."}', "openai", task.model,
+            return AIResult('{"reply":"Do decyzji.","references":[]}', "openai", task.model,
                             *task.versions, "coach", 1, {})
         assert "history" not in json.loads(user)
         proposal = {"category": "CONSTRAINT", "area": "ANALYSIS", "status": "DECISION",
@@ -848,9 +848,9 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
                 "recommendation": "",
             "conflict": True, "impact": "Check plan"}
     valid = dict(item, target_id=0)
-    outputs = iter(['{"reply":"Draft"}', json.dumps({"proposals": [
+    outputs = iter(['{"reply":"Draft","references":[]}', json.dumps({"proposals": [
         item, valid, {"private": "do-not-export"}, dict(valid, topic="Deadline")
-    ]}), "do-not-export", '{"reply":"Again"}', json.dumps({"proposals": [valid]})])
+    ]}), "do-not-export", '{"reply":"Again","references":[]}', json.dumps({"proposals": [valid]})])
 
     def complete(self, task, system, user):
         return AIResult(next(outputs), "openai", task.model, *task.versions,
@@ -875,7 +875,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v1"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v2"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
@@ -914,7 +914,7 @@ def test_failed_extractor_keeps_coach_and_replay_is_free(document_api, monkeypat
     def complete(self, task, system, user):
         calls.append(task.task_type)
         if task.task_type == "COACH":
-            return AIResult('{"reply":"Zachowany projekt"}', "openai", task.model,
+            return AIResult('{"reply":"Zachowany projekt","references":[]}', "openai", task.model,
                             *task.versions, "coach", 1, {})
         assert task.model == "gpt-4.1-mini"
         assert set(json.loads(user)) == {"analyst_memory", "current"}
@@ -957,3 +957,93 @@ def test_restore_in_scope_only_and_append_history(document_api):
         assert [e["text"] for e in events] == ["Cel", "Termin", "Cel"]
         assert events[-1]["restored_from"] == 2
         assert events[-1]["entry_id"] == 2
+
+
+def test_register_summary_live_without_dispatch(document_api, monkeypatch):
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete",
+                        lambda *args: pytest.fail("No paid summary calls"))
+    url, _ = start_workflow()
+    endpoint = url + "/conversation"
+    values = [
+        ("ANALYSIS", "Cel", "Reklamacje", "OPEN"),
+        ("PROCESS", "Kanał", "E-mail", "CONFIRMED"),
+        ("PROCESS", "Problem", "KPI", "OPEN"),
+        ("ANALYSIS", "deadline", "6 tygodni", "DECLARED"),
+        ("PROCESS", "Odpowiedź", "2 dni robocze", "OPEN"),
+        ("PROCESS", "Stary wpis", "5 dni", "OPEN"),
+        ("PROCESS", "Stary wpis", "", "WITHDRAWN"),
+    ]
+    for i, (area, topic, text, status) in enumerate(values, 1):
+        response = client.post(endpoint+"/memory", headers=HEADERS, json={
+            "operation_id": f"edit-{i}", "expected_version": i, "area": area, "topic": topic,
+            "text": text, "status": status})
+        assert response.is_success
+    summary = response.json()["snapshot"]["register_summary"]
+    assert "2 dni robocze" in summary and "5 dni" not in summary
+    assert "Organizacja analizy (2)" in summary and "Analizowany proces (3)" in summary
+    assert "Wymaga potwierdzenia (3)" in summary and "Fakt potwierdzony (1)" in summary
+    assert "Informacja deklarowana (1)" in summary
+    message = ("Podsumuj wszystkie aktualne ustalenia, oddzielając ustalenia dotyczące "
+               "organizacji analizy od reguł i informacji dotyczących analizowanego procesu. "
+               "Uwzględnij status potwierdzenia każdej informacji.")
+    result = client.post(endpoint, headers=HEADERS, json={
+        "message": message, "operation_id": "summary", "expected_version": 8})
+    turn = result.json()["snapshot"]["turns"][-1]
+    assert turn["reply"] == summary and turn["provider"] == "register"
+    assert not turn["invocation"] and not turn["extraction"] and not turn["proposals"]
+
+
+def test_synthetic_live_runner_uses_six_calls_and_exports(document_api, monkeypatch, tmp_path):
+    import io
+    import runpy
+    import sys
+
+    runner = runpy.run_path("scripts/run_live_trial.py")
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(task.task_type)
+        data = json.loads(user)
+        message = data["current"]["content"]
+
+        def card(area, category, topic, text, target=0):
+            return {"area": area, "category": category, "topic": topic, "text": text,
+                    "status": "OPEN", "target_id": target, "recommendation": "",
+                    "impact": "Test", "conflict": bool(target)}
+
+        if task.task_type == "COACH":
+            result = {"reply": "Test", "references": []}
+        elif message == runner["INTRO"]:
+            result = {"proposals": [card("ANALYSIS", "NEED", "Cel", "Reklamacje"),
+                                    card("ANALYSIS", "CONSTRAINT", "Termin", "6 tygodni"),
+                                    card("PROCESS", "FACT", "Kanał", "E-mail"),
+                                    card("PROCESS", "PROBLEM", "KPI", "Czas korekty")]}
+        elif message == runner["RULE"]:
+            result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "2 dni robocze")]}
+        else:
+            assert message == runner["CHANGE"]
+            entry_id = data["analyst_memory"]["PROCESS"]["Odpowiedź"]["entry_id"]
+            result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "5 dni", entry_id)]}
+        return AIResult(json.dumps(result), "openai", task.model, *task.versions, "test", 1, {})
+
+    def request(req, timeout):
+        response = client.request(req.get_method(), req.full_url, content=req.data,
+                                  headers=dict(req.header_items()))
+        assert response.is_success, response.text
+        return io.BytesIO(response.content)
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    monkeypatch.setitem(runner["main"].__globals__, "urlopen", request)
+    trace = tmp_path / "trace.json"
+    monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace)])
+    runner["main"]()
+    assert calls == ["COACH", "EXTRACTOR"] * 3
+    assert json.loads(trace.read_text())["turns"][-1]["provider"] == "register"
