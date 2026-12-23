@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/trial/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trial Mode */
+        get: operations["trial_mode_api_v1_projects__project_id__analyses_trial_mode_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}": {
         parameters: {
             query?: never;
@@ -134,6 +151,92 @@ export interface paths {
         put?: never;
         /** Complete */
         post: operations["complete_api_v1_projects__project_id__analyses__workflow_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Trial */
+        get: operations["export_trial_api_v1_projects__project_id__analyses__workflow_id__conversation_get"];
+        put?: never;
+        /** Converse */
+        post: operations["converse_api_v1_projects__project_id__analyses__workflow_id__conversation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Trial Memory */
+        post: operations["change_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/memory/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Trial Memory */
+        post: operations["restore_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve Proposal */
+        post: operations["resolve_proposal_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/{turn_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Turn */
+        post: operations["review_turn_api_v1_projects__project_id__analyses__workflow_id__conversation__turn_id__review_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -458,6 +561,15 @@ export interface components {
             /** Operation Id */
             operation_id: string;
         };
+        /** ConversationRequest */
+        ConversationRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Message */
+            message: string;
+            /** Operation Id */
+            operation_id: string;
+        };
         /** EvidencePageRequest */
         EvidencePageRequest: {
             /** Document Id */
@@ -522,6 +634,58 @@ export interface components {
             finding_ids?: string[];
             /** Tradeoff */
             tradeoff?: string | null;
+        };
+        /** ResolveProposalRequest */
+        ResolveProposalRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "APPROVE" | "REJECT";
+            /** Area */
+            area?: ("ANALYSIS" | "PROCESS") | null;
+            /** Category */
+            category?: ("NEED" | "FACT" | "RULE" | "PROBLEM" | "CONSTRAINT" | "DECISION" | "QUESTION") | null;
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Status */
+            status?: ("OPEN" | "HYPOTHESIS" | "DECLARED" | "CONFIRMED" | "DECISION") | null;
+            /** Target Id */
+            target_id?: number | null;
+            /** Target Version */
+            target_version?: number | null;
+            /** Text */
+            text?: string | null;
+            /** Topic */
+            topic?: string | null;
+        };
+        /** RestoreRequest */
+        RestoreRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Restore Version */
+            restore_version: number;
+        };
+        /** ReviewRequest */
+        ReviewRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "ACCEPT" | "REVISE" | "REJECT";
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Operation Id */
+            operation_id: string;
         };
         /** ScopeRequest */
         ScopeRequest: {
@@ -610,6 +774,46 @@ export interface components {
             /** Target Id */
             target_id: string;
         };
+        /** TrialExport */
+        TrialExport: {
+            /**
+             * Format
+             * @default ppaass-trial-v1
+             * @constant
+             */
+            format: "ppaass-trial-v1";
+            /** Memory Events */
+            memory_events?: {
+                [key: string]: unknown;
+            }[];
+            /** State Version */
+            state_version: number;
+            /** Turns */
+            turns: {
+                [key: string]: unknown;
+            }[];
+            /** Workflow Id */
+            workflow_id: string;
+        };
+        /** TrialMemoryRequest */
+        TrialMemoryRequest: {
+            /**
+             * Area
+             * @default ANALYSIS
+             * @enum {string}
+             */
+            area: "ANALYSIS" | "PROCESS" | "LEGACY";
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Status */
+            status: ("OPEN" | "HYPOTHESIS" | "DECLARED" | "CONFIRMED" | "DECISION") | "WITHDRAWN";
+            /** Text */
+            text: string;
+            /** Topic */
+            topic: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -677,6 +881,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trial_mode_api_v1_projects__project_id__analyses_trial_mode_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -962,6 +1203,244 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_trial_api_v1_projects__project_id__analyses__workflow_id__conversation_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    converse_api_v1_projects__project_id__analyses__workflow_id__conversation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_proposal_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                proposal_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_turn_api_v1_projects__project_id__analyses__workflow_id__conversation__turn_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                turn_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
                 };
             };
             /** @description Validation Error */

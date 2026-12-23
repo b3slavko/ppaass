@@ -1,3 +1,4 @@
+import { Trial } from "./Trial";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
@@ -89,7 +90,7 @@ function App() {
 
   return <main className="shell">
     <header className="topbar"><div className="brand"><span className="brand-mark">P</span><div><strong>Process Analysis Coach</strong><small>Analyst workspace · prototype</small></div></div>
-      <div className="project"><span className="dot"/><span>{context.projectId}</span><span className="analyst">Analyst: {context.analystId}</span></div>
+      <a href="/coach">Próba z coachem</a><div className="project"><span className="dot"/><span>{context.projectId}</span><span className="analyst">Analyst: {context.analystId}</span></div>
     </header>
     <div className="workspace">
       <aside className="sidebar"><div className="side-label">WORKSPACE</div>
@@ -143,4 +144,4 @@ function App() {
     </div>
   </main>;
 }
-ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
+ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode>{location.pathname === "/coach" ? <Trial context={context}/> : <App />}</React.StrictMode>);

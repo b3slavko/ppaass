@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 test('synthetic analyst journey, keyboard, error and reload', async ({ page, request }) => {
-  const response = await request.post('http://127.0.0.1:8000/api/v1/projects/project-local/documents/ingest', {
+  const response = await request.post('http://127.0.0.1:5173/api/v1/projects/project-local/documents/ingest', {
     headers: {'X-Analyst-ID': 'analyst-local', 'X-Project-ID': 'project-local'},
     data: {filename: 'approved.pdf'},
   });
   expect(response.ok()).toBeTruthy();
   const evidence = await response.json();
   await page.goto('http://127.0.0.1:5173');
-  await page.getByLabel('Analysis identifier').fill('browser-synthetic');
+  await page.getByLabel('Analysis identifier').fill("browser-" + Date.now());
   await page.getByRole('button', { name: 'Start analysis', exact: true }).focus();
   await page.keyboard.press('Enter');
   const reply = page.getByLabel('Describe the process');
@@ -54,4 +54,253 @@ test('synthetic analyst journey, keyboard, error and reload', async ({ page, req
   await expect(page.getByRole('button', { name: 'Run quality gate' })).toBeVisible();
   await page.getByRole('button', { name: /Process/ }).click();
   await expect(page.getByText('Revised synthetic scope', { exact: true })).toBeVisible();
+});
+
+test('coach trial keeps decisions and exports the context after reload', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Wiadomość').fill('Proces testowy A');
+  await page.getByText('Wyślij').click();
+  await page.getByText('Oceń odpowiedź').click();
+  await page.getByLabel('Uzasadnienie oceny').fill('Poproś o raport');
+  await page.getByText('Do poprawy', {exact:true}).click();
+  await expect(page.getByText(/Do poprawy · Poproś/)).toBeVisible();
+  await page.getByText('Co dalej?').click();
+  await page.getByText('Wyślij').click();
+  await expect(page.getByText(/Wersja 4/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Proces testowy A')).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByText('Pobierz ślad JSON').click();
+  const dialog = page.getByRole('dialog');
+  await page.route('**/conversation', route=>route.fulfill({status:503,json:{}}), {times:1});
+  await dialog.getByText('Przygotuj JSON').click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByText('Przygotuj JSON').click();
+  await expect(dialog.getByRole('button',{name:/Zapisz jako/})).toHaveCount(0);
+  const download = page.waitForEvent('download');
+  await page.getByText('Pobierz plik').click();
+  const fs = await import('node:fs/promises');
+  const data = JSON.parse(await fs.readFile(await (await download).path(), 'utf8'));
+  await expect(dialog.getByRole('status')).toContainText('Sprawdź folder pobierania');
+  expect(data.turns).toHaveLength(2);
+  expect(data.turns[1].context[0].content).toContain('Poproś o raport');
+  expect(data.turns[0].mode).toBe('mock');
+  await expect(dialog.getByRole('status')).toContainText((await download).suggestedFilename());
+  await dialog.getByText('Pokaż JSON do skopiowania').click();
+  expect(JSON.parse(await dialog.getByLabel('Ślad JSON').inputValue())).toEqual(data);
+  await dialog.getByText('Zamknij').click();
+  await page.getByText('Pobierz ślad JSON').click();
+  await expect(dialog.getByRole('status')).toBeEmpty();
+  await dialog.getByText('Anuluj').click();
+  await page.getByRole('button',{name:'Nowa próba'}).click();
+  await expect(page.getByText('Proces testowy A')).toBeVisible();
+});
+
+test('incomplete LIVE configuration prevents starting a trial', async ({page}) => {
+  await page.route('**/trial/mode', route=>route.fulfill({json:{mode:'live',configuration:'missing_key'}}));
+  await page.goto('http://127.0.0.1:5173/coach');
+  await expect(page.getByRole('alert')).toContainText('PPAASS_OPENAI_API_KEY');
+  await expect(page.getByText('Rozpocznij próbę')).toBeDisabled();
+});
+
+test('coach renders Markdown without active content', async ({page}) => {
+  await page.route('**/conversation', async route=>{
+    const response = await route.fetch();
+    const json = await response.json();
+    json.snapshot.turns[0].reply = '## Agenda\n\n- Cel\n\n|Rola|\n|---|\n|Sponsor|\n\n[x](https://example.org) ![img](https://example.org) <img src=x>';
+    await route.fulfill({response,json});
+  });
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Wiadomość').fill('Agenda');
+  await page.getByText('Wyślij').click();
+  const reply = page.locator('.trial-reply');
+  await expect(reply.getByRole('heading')).toHaveText('Agenda');
+  await expect(reply.getByRole('cell')).toHaveText('Sponsor');
+  await expect(reply.getByRole('listitem')).toHaveText('Cel');
+  await expect(reply.locator('a,img,script')).toHaveCount(0);
+});
+
+test('long trial retains all messages and marks summarized context after reload', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  for (let i = 1; i <= 4; i++) {
+    await page.getByLabel('Wiadomość').fill('Test ' + i + ' ' + 'x'.repeat(3490));
+    await page.getByText('Wyślij').click();
+    await expect(page.getByRole('article')).toHaveCount(i);
+  }
+  await page.reload();
+  await expect(page.getByRole('article')).toHaveCount(4);
+  await expect(page.getByText('Skrót starszej rozmowy')).toHaveCount(1);
+  await expect(page.getByRole('article').first()).toContainText('Test 1');
+});
+
+test('analyst controls current decisions across reloads without a coach turn', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.locator('aside').getByText('Dodaj ustalenie',{exact:true}).click();
+  await page.getByLabel('Treść ustalenia').fill('12 tygodni');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.getByText('12 tygodni',{exact:true})).toBeVisible();
+  await page.reload();
+  await page.getByText('Edytuj · Termin i harmonogram').click();
+  await page.getByLabel('Status wpisu').selectOption('OPEN');
+  await page.getByLabel('Treść ustalenia').fill('12 czy 13 tygodni?');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.getByText('12 czy 13 tygodni?',{exact:true})).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+  await page.getByLabel('Wiadomość').fill('Co ustalono?');
+  const response = page.waitForResponse(r=>r.url().endsWith('/conversation'));
+  await page.getByText('Wyślij').click();
+  const {snapshot} = await (await response).json();
+  expect(snapshot.memory_events).toHaveLength(2);
+  expect(JSON.parse(snapshot.turns[0].context[0].content).ANALYSIS.deadline.status).toBe('OPEN');
+  await page.getByText('Edytuj · Termin i harmonogram').click();
+  page.once('dialog', d=>d.accept());
+  await page.getByText('Wycofaj wpis').click();
+  await expect(page.getByText('Dodaj ustalenie')).toBeVisible();
+  await expect(page.getByText('Edytuj · Termin i harmonogram')).toHaveCount(0);
+});
+
+test('proposal cards require approval and preserve revisions and rejection', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  async function send(text) {
+    await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = '+text);
+    await page.getByText('Wyślij').click();
+    await expect(page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true})).toBeVisible();
+  }
+  await send('12 tygodni');
+  await expect(page.locator('aside')).not.toContainText('12 tygodni');
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('12 tygodni');
+  await send('6 tygodni');
+  await page.reload();
+  await expect(page.getByText('Sprzeczność do sprawdzenia')).toBeVisible();
+  await page.getByText('Edytuj',{exact:true}).click();
+  await page.getByLabel('Treść decyzji').fill('7 tygodni');
+  await expect(page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true})).toBeDisabled();
+  await page.getByLabel('Powiązanie z ustaleniem').selectOption({label:'Aktualizuj · Termin i harmonogram'});
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Zastąp istniejące').click();
+  await expect(page.locator('aside')).toContainText('7 tygodni');
+  await send('8 tygodni');
+  await page.getByText('Odrzuć propozycję').click();
+  await expect(page.getByText('Odrzucono',{exact:true})).toBeVisible();
+  await expect(page.locator('aside')).toContainText('7 tygodni');
+  await page.locator('aside').getByText('Dodaj ustalenie',{exact:true}).click();
+  await page.getByRole('combobox',{name:/Temat/}).selectOption({label:'+ Własny temat'});
+  await page.getByLabel('Nazwa tematu').fill('Sposób kontaktu');
+  await page.getByLabel('Treść ustalenia').fill('Telefon');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.locator('aside')).toContainText('Telefon');
+});
+
+test('partial reply stays visible and retry only restores the editable draft', async ({page})=>{
+  let sends = 0;
+  await page.route('**/conversation', async route=>{
+    sends++;
+    const response = await route.fetch();
+    const json = await response.json();
+    const turn = json.snapshot.turns.at(-1);
+    if(sends===1) Object.assign(turn, {reply:'Gotowy projekt',warnings:['INVALID_SOURCE_QUOTE']});
+    else Object.assign(turn, {reply:null,error_code:'AI_INVALID_PROVIDER_OUTPUT',diagnostic:'INVALID_JSON'});
+    await route.fulfill({response,json});
+  });
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  const draft = page.getByLabel('Wiadomość');
+  await draft.fill('Termin 6 tygodni');
+  await page.getByRole('button',{name:'Wyślij',exact:true}).click();
+  await expect(page.getByText('Gotowy projekt')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Cytatu nie znaleziono');
+  await page.getByText('Wstaw do ponowienia').click();
+  await expect(draft).toHaveValue('Termin 6 tygodni');
+  expect(sends).toBe(1);
+  await draft.fill('Zmieniony termin');
+  await page.getByRole('button',{name:'Wyślij',exact:true}).click();
+  await expect(page.getByText(/Nie udało się odczytać JSON/)).toBeVisible();
+  await page.getByText('Wstaw do ponowienia').click();
+  await expect(draft).toHaveValue('Zmieniony termin');
+  expect(sends).toBe(2);
+});
+
+test('analysis and process keep independent deadlines and statuses', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = 6 tygodni');
+  await page.getByText('Wyślij').click();
+  await page.getByLabel('Status biznesowy').selectOption('DECLARED');
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('Informacja deklarowana');
+  await page.locator('aside').getByText('Dodaj ustalenie',{exact:true}).click();
+  await page.getByRole('combobox',{name:'Obszar'}).selectOption('PROCESS');
+  await page.getByLabel('Nazwa tematu').fill('deadline');
+  await page.getByLabel('Treść ustalenia').fill('2 dni robocze');
+  await page.getByText('Zapisz ustalenie').click();
+  await expect(page.locator('aside')).toContainText('2 dni robocze');
+  await page.reload();
+  const analysis=page.getByRole('heading',{name:'Organizacja analizy'}).locator('..');
+  const process=page.getByRole('heading',{name:'Analizowany proces'}).locator('..');
+  await expect(analysis).toContainText('6 tygodni');
+  await expect(analysis).not.toContainText('2 dni robocze');
+  await expect(process).toContainText('2 dni robocze');
+  await expect(process).toContainText('Wymaga potwierdzenia');
+});
+
+test('correct area and update a single process rule under a different name', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  async function propose(message){
+    await page.getByLabel('Wiadomość').fill('Ustalam: '+message);
+    await page.getByText('Wyślij').click();
+    await page.getByLabel('Obszar zapisu').selectOption('PROCESS');
+  }
+  await propose('max_response_time = 2 dni');
+  await page.getByLabel('Nazwa ustalenia').fill('Czas odpowiedzi');
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('2 dni');
+  await propose('Termin reakcji = 5 dni');
+  await page.getByLabel('Powiązanie z ustaleniem').selectOption({label:'Aktualizuj · Czas odpowiedzi'});
+  await expect(page.getByText('Aktualizujesz wpis · 2 dni')).toBeVisible();
+  page.once('dialog',d=>d.dismiss());
+  await page.getByText('Zastąp istniejące').click();
+  await expect(page.locator('aside')).toContainText('2 dni');
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Zastąp istniejące').click();
+  await expect(page.locator('aside')).toContainText('5 dni');
+  await page.reload();
+  await expect(page.locator('aside')).toContainText('Czas odpowiedzi');
+  await expect(page.locator('aside')).not.toContainText('2 dni');
+  await expect(page.locator('aside')).not.toContainText('Termin reakcji');
+  await page.getByText('Historia ustaleń').click();
+  page.once('dialog',d=>d.accept());
+  await page.getByText('Przywróć wersję 3').click();
+  await expect(page.locator('aside')).not.toContainText('5 dni');
+  await page.reload();
+  await expect(page.locator('aside')).toContainText('2 dni');
+});
+
+test('register summary shows the active rule after rejection', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  async function send(text) {
+    await page.getByLabel('Wiadomość').fill(text);
+    await page.getByText('Wyślij',{exact:true}).click();
+  }
+  await send('Ustalam: Maksymalny czas odpowiedzi = 2 dni robocze');
+  await page.locator('.trial-proposal').getByText('Dodaj ustalenie',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('2 dni robocze');
+  await send('Ustalam: Maksymalny czas odpowiedzi = 5 dni roboczych');
+  await page.getByText('Odrzuć propozycję').click();
+  await expect(page.getByText('Odrzucono',{exact:true})).toBeVisible();
+  await send('Podsumuj stan');
+  const summary=page.locator('article').last();
+  await expect(summary).toContainText('REJESTR');
+  await expect(summary).toContainText('2 dni robocze');
+  await expect(summary).not.toContainText('5 dni roboczych');
+  await page.getByText('Stan zapisanej wiedzy').click();
+  await expect(page.locator('aside .trial-register')).toContainText('Aktywne ustalenia (1)');
 });

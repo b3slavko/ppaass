@@ -9,3 +9,6 @@ dist/
 node_modules/
 frontend/dist/
 *.py[cod]
+frontend/*.tsbuildinfo
+data/local-dry-run-corpus/
+data/local-dry-run-documents/

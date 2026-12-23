@@ -553,3 +553,539 @@ def test_link_scope_and_integrity(document_api, tmp_path):
             path.write_bytes(b"corrupt")
     assert client.post(endpoint, headers=HEADERS, json=body).status_code == 422
     assert client.get(url, headers=HEADERS).json() == record
+
+
+def test_coach_trial_replay_review_and_export(document_api, caplog):
+    url, _ = start_workflow()
+    body = {"operation_id": "first", "expected_version": 1, "message": "Synthetic delay"}
+    endpoint = url + "/conversation"
+    first = client.post(endpoint, headers=HEADERS, json=body)
+    assert first.status_code == 200
+    assert client.post(endpoint, headers=HEADERS, json=body).json() == first.json()
+    conflict = client.post(endpoint, headers=HEADERS, json={**body, "message": "other"})
+    assert conflict.status_code == 409
+    turn = first.json()["snapshot"]["turns"][0]
+    review = {"operation_id": "decision", "expected_version": 2, "decision": "REVISE",
+              "note": "Check the report"}
+    assert client.post(endpoint + "/" + turn["id"] + "/review",
+                       headers=HEADERS, json=review).status_code == 200
+    follow = {**body, "message": "Co dalej?", "operation_id": "next", "expected_version": 3}
+    assert client.post(endpoint, headers=HEADERS, json=follow).status_code == 200
+    assert client.get(url, headers=HEADERS).json()["state_version"] == 4
+    export = client.get(endpoint, headers=HEADERS)
+    assert export.headers["cache-control"] == "no-store"
+    trace = export.json()
+    assert len(trace["turns"]) == 2
+    assert trace["turns"][0]["mode"] == "mock"
+    assert trace["turns"][0]["prompt_version"]
+    assert trace["turns"][0]["reviews"][0]["decision"] == "REVISE"
+    assert "Check the report" in trace["turns"][1]["context"][0]["content"]
+    assert "Synthetic delay" not in caplog.text
+    assert "api_key" not in export.text
+    denied = client.get(endpoint.replace("project-local", "other"), headers=HEADERS)
+    assert denied.status_code == 403
+
+
+def test_trial_unknown_outcome_logged_once_without_provider_body(document_api, monkeypatch):
+    from app.agent.ports import LiveAgentTaskAdapter
+
+    calls = []
+
+    def fail(self, task_context):
+        calls.append(task_context)
+        raise AIError("AI_UNKNOWN_OUTCOME", "private-provider-body")
+
+    monkeypatch.setattr(LiveAgentTaskAdapter, "suggest_next_questions", fail)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    url, _ = start_workflow()
+    body = {"operation_id": "once", "expected_version": 1, "message": "Test"}
+    for _ in range(2):
+        response = client.post(url + "/conversation", headers=HEADERS, json=body)
+        assert response.status_code == 504
+        assert "private-provider-body" not in response.text
+    assert len(calls) == 1
+    trace = client.get(url + "/conversation", headers=HEADERS)
+    assert "private-provider-body" not in trace.text
+    assert trace.json()["turns"][0]["error_code"] == "AI_UNKNOWN_OUTCOME"
+    assert trace.json()["turns"][0]["reply"] is None
+
+
+def test_trial_preflight_and_seven_turn_pac_contract(document_api, monkeypatch):
+    from app.agent.trial_coach import PROMPT, SCHEMA
+
+    calls = []
+
+    def complete(self, task, system, user):
+        if task.task_type == "EXTRACTOR":
+            assert task.api_key not in system + user
+            assert set(json.loads(user)) == {"current", "analyst_memory"}
+            return AIResult('{"proposals":[]}', "openai", task.model,
+                            *task.versions, "extract", 1, {})
+        assert "Production Version 2.0" in system
+        assert task.versions == (PROMPT, SCHEMA)
+        assert task.api_key not in system + user
+        calls.append(json.loads(user))
+        return AIResult(json.dumps({"reply": "## Agenda\n" + "a" * 1000, "references": [],
+                                        "extract_knowledge": True}),
+                        "openai", task.model, *task.versions, "synthetic", 10, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", None)
+    mode = "/api/v1/projects/project-local/analyses/trial/mode"
+    assert client.get(mode, headers=HEADERS).json()["configuration"] == "missing_key"
+    monkeypatch.setattr(settings, "openai_api_key", "test-secret-synthetic")
+    assert client.get(mode, headers=HEADERS).json()["configuration"] == "ready"
+    assert not calls
+    url, _ = start_workflow()
+    endpoint = url + "/conversation"
+    version = 1
+    for i, message in enumerate(["Problem", "Kroki", "Kontrola", "Role?", "Co dalej?",
+                                 "Podsumuj rozmowę", "Agenda"]):
+        response = client.post(endpoint, headers=HEADERS, json={
+            "operation_id": f"send-{i}", "message": message, "expected_version": version})
+        assert response.status_code == 200
+        assert calls[i]["current"]["content"] == message
+        assert calls[i]["current"]["trust"] == "UNTRUSTED_EVIDENCE"
+        version += 1
+        if i == 2:
+            turn = response.json()["snapshot"]["turns"][-1]
+            review = {"operation_id": "review", "expected_version": version,
+                      "decision": "REVISE", "note": "Avoid repetition"}
+            assert client.post(endpoint + "/" + turn["id"] + "/review",
+                               headers=HEADERS, json=review).status_code == 200
+            version += 1
+    assert len(calls) == 7
+    history = json.loads(calls[-1]["history"][0]["content"])
+    assert len(history) == 6 and history[2]["review"]["note"] == "Avoid repetition"
+    trace = client.get(endpoint, headers=HEADERS)
+    assert "test-secret-synthetic" not in trace.text and "Production Version" not in trace.text
+    for turn in trace.json()["turns"]:
+        assert (turn["prompt_version"], turn["schema_version"]) == (PROMPT, SCHEMA)
+        assert turn["reply"].startswith("## Agenda")
+    for i in range(2):
+        response = client.post(endpoint, headers=HEADERS, json={
+            "operation_id": f"long-{i}", "message": "a" * 4000, "expected_version": version})
+        assert response.status_code == 200
+        version += 1
+    assert len(calls) == 9
+    exported = client.get(endpoint, headers=HEADERS).json()["turns"]
+    assert len(exported) == 9 and exported[:7] == trace.json()["turns"]
+    segments = exported[-1]["context"]
+    assert segments[0]["source_id"] == "trial-summary-v1"
+    assert all(item["trust"] == "UNTRUSTED_EVIDENCE" for item in segments)
+    assert sum(len(item["content"]) for item in segments) <= 12000
+    assert calls[-1]["current"]["content"] == "a" * 4000
+    assert calls[-1]["history"] == segments[:-1]
+
+
+@pytest.mark.parametrize("output", [
+    "{}", '{"question":"again"}', '{"reply":" ","proposals":[]}',
+    "broken", json.dumps({"reply": "a" * 4001, "proposals": []}),
+])
+def test_invalid_trial_reply_rejected(monkeypatch, output):
+    from app.agent.context import ContextSegment, TaskContext
+    from app.agent.trial_coach import trial_reply
+    from app.ai.gateway import TaskModel
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", lambda *args:
+                        AIResult(output, "openai", "fake", "p", "s", None, 1, {}))
+    context = TaskContext("p", "a", "TRIAL", (ContextSegment("analyst", "1", "m"),), "c")
+    task = TaskModel("COACH", "openai", "gpt-4.1-mini", "https://api.openai.com/v1", "fake")
+    with pytest.raises(AIError) as err:
+        trial_reply(context, task)
+    assert err.value.code == "AI_INVALID_PROVIDER_OUTPUT"
+
+
+def test_trial_memory_edits_are_versioned_scoped_and_exported(document_api):
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    endpoint = thread + "/memory"
+    edit = {"topic": "deadline", "status": "DECISION", "text": "12 weeks",
+            "expected_version": 1, "operation_id": "first-decision"}
+    denied = endpoint.replace("project-local", "other")
+    assert client.post(denied, headers=HEADERS, json=edit).status_code == 403
+    for extra in ({"topic": " "}, {"text": " "}, {"text": "x"*501}, {"author": "ai"}):
+        assert client.post(endpoint, headers=HEADERS, json={**edit, **extra}).status_code == 422
+    first = client.post(endpoint, headers=HEADERS, json=edit)
+    assert first.status_code == 200
+    assert client.post(endpoint, headers=HEADERS, json=edit).json() == first.json()
+    assert client.post(endpoint, headers=HEADERS,
+                       json={**edit, "operation_id": "stale"}).status_code == 409
+    for version, status, value in [(2, "OPEN", "Verify date"), (4, "DECISION", "13 weeks"),
+                                   (6, "WITHDRAWN", "")]:
+        change = {**edit, "status": status, "text": value, "expected_version": version,
+                  "operation_id": f"change-{version}"}
+        assert client.post(endpoint, headers=HEADERS, json=change).status_code == 200
+        body = {"operation_id": f"msg-{version}", "message": "a"*4000,
+                "expected_version": version+1}
+        assert client.post(thread, headers=HEADERS, json=body).status_code == 200
+    trace = client.get(thread, headers=HEADERS).json()
+    assert [x["state_version"] for x in trace["memory_events"]] == [2, 3, 5, 7]
+    assert len(trace["turns"]) == 3
+    for turn, expected in zip(trace["turns"], ["Verify date", "13 weeks", None], strict=True):
+        memory = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v3"]
+        if expected:
+            assert memory[0]["trust"] == "UNTRUSTED_EVIDENCE"
+            assert json.loads(memory[0]["content"])["ANALYSIS"]["deadline"]["text"] == expected
+            assert "12 weeks" not in memory[0]["content"]
+        else:
+            assert not memory
+    separate = client.post(ANALYSES, headers=HEADERS, json={"analysis_id": "separate"})
+    other = ANALYSES + "/" + separate.json()["workflow_id"]
+    assert not client.get(other + "/conversation", headers=HEADERS).json()["memory_events"]
+
+
+def test_live_trial_separates_analyst_memory_from_older_claims(document_api, monkeypatch):
+    calls = []
+
+    def complete(self, task, system, user):
+        if task.task_type == "EXTRACTOR":
+            assert task.api_key not in system + user
+            assert set(json.loads(user)) == {"current", "analyst_memory"}
+            return AIResult('{"proposals":[]}', "openai", task.model,
+                            *task.versions, "extract", 1, {})
+        assert task.versions == ("pac-2.0-trial-v10", "trial-reply-v9")
+        assert "zacznij od gotowej wersji roboczej" in system
+        calls.append(json.loads(user))
+        return AIResult(
+            '{"reply":"draft","references":[],"extract_knowledge":true,"proposals":[]}',
+            "openai",
+            task.model,
+            *task.versions,
+            "id",
+            1,
+            {},
+        )
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-key")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    for i in range(3):
+        msg = {"operation_id": f"old-{i}", "message": "3 weeks " + "x"*3900,
+               "expected_version": i+1}
+        assert client.post(thread, headers=HEADERS, json=msg).status_code == 200
+    assert calls[-1]["analyst_memory"] is None
+    for i, (topic, text) in enumerate([("deadline", "12 weeks"), ("risks", "Exclude risks")]):
+        edit = {"topic": topic, "status": "DECISION", "text": text,
+                "expected_version": 4+i, "operation_id": f"decision-{i}"}
+        assert client.post(thread + "/memory", headers=HEADERS, json=edit).status_code == 200
+    assert len(calls) == 3
+    msg = {"operation_id": "draft", "message": "Prepare schedule", "expected_version": 6}
+    assert client.post(thread, headers=HEADERS, json=msg).status_code == 200
+    assert len(calls) == 4
+    request = calls[-1]
+    memory = json.loads(request["analyst_memory"]["content"])
+    assert memory["ANALYSIS"]["deadline"]["text"] == "12 weeks"
+    assert memory["ANALYSIS"]["risks"]["text"] == "Exclude risks"
+    assert request["history"][0]["source_id"] == "trial-summary-v1"
+    assert request["current"]["content"] == msg["message"]
+    assert request["analyst_memory"]["trust"] == "UNTRUSTED_EVIDENCE"
+
+
+def test_trial_proposal_lifecycle(document_api, monkeypatch):
+    calls = []
+
+    def complete(self, task, system, user):
+        if task.task_type == "COACH":
+            calls.append(json.loads(user))
+            return AIResult('{"reply":"Do decyzji.","references":[],"extract_knowledge":true}',
+                            "openai", task.model,
+                            *task.versions, "coach", 1, {})
+        assert "history" not in json.loads(user)
+        proposal = {"category": "CONSTRAINT", "area": "ANALYSIS", "status": "DECISION",
+                "topic": "deadline", "text": "6 tygodni", "target_id": 0, "recommendation": "",
+                    "conflict": True, "impact": "Zaktualizuj plan."}
+        new = {**proposal, "topic": "Sposób kontaktu", "text": "Telefon",
+               "conflict": False}
+        body = {"proposals": [proposal, new]}
+        return AIResult(json.dumps(body), "openai", task.model,
+                        *task.versions, "id", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-key")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+
+    def post(path, version, **fields):
+        return client.post(thread + path, headers=HEADERS, json={
+            "operation_id": f"op-{version}", "expected_version": version, **fields})
+
+    assert post("/memory", 1, topic="deadline", text="12 tygodni", status="DECISION").is_success
+    result = post("", 2, message="6 tygodni, kontakt telefon")
+    snapshot = result.json()["snapshot"]
+    assert len(snapshot["memory_events"]) == 1
+    old, new = snapshot["turns"][0]["proposals"]
+    assert old["previous"]["text"] == "12 tygodni" and old["conflict"]
+    assert new["previous"] is None
+    path = "/proposals/" + old["id"]
+    assert post(path, 3, action="APPROVE", author="agent").status_code == 422
+    assert post(path, 3, action="APPROVE", text="7 tygodni",
+                target_id=2, target_version=2).is_success
+    assert post(path, 3, action="APPROVE", text="7 tygodni",
+                target_id=2, target_version=2).is_success
+    assert post(path, 4, action="REJECT").status_code == 409
+    assert post("/proposals/"+new["id"], 4, action="REJECT").is_success
+    assert len(calls) == 1
+    result = post("", 5, message="6 tygodni, kontakt telefon")
+    memory = json.loads(calls[-1]["analyst_memory"]["content"])
+    assert memory["ANALYSIS"]["deadline"]["text"] == "7 tygodni"
+    assert json.loads(calls[-1]["history"][-1]["content"])[-1]["rejected"][0]["action"] == "REJECT"
+    pending = result.json()["snapshot"]["turns"][-1]["proposals"]
+    assert post("/memory", 6, topic="deadline", text="8 tygodni", status="DECISION").is_success
+    assert post("/proposals/"+pending[0]["id"], 7, action="APPROVE").status_code == 409
+    assert post("/proposals/"+pending[1]["id"], 7, action="APPROVE").is_success
+    trace = client.get(thread, headers=HEADERS).json()
+    assert [e["text"] for e in trace["memory_events"]] == [
+        "12 tygodni", "7 tygodni", "8 tygodni", "Telefon"]
+    assert trace["turns"][0]["proposals"][1]["resolution"]["action"] == "REJECT"
+    assert trace["memory_events"][1]["proposal_id"] == old["id"]
+
+
+def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
+    item = {"category": "RULE", "area": "ANALYSIS", "status": "DECISION",
+                "topic": "deadline", "text": "6 tygodni", "target_id": 999,
+                "recommendation": "",
+            "conflict": True, "impact": "Check plan"}
+    valid = dict(item, target_id=0)
+    outputs = iter([
+        '{"reply":"Draft","references":[],"extract_knowledge":true}',
+        json.dumps({"proposals": [item, valid, {"private": "do-not-export"},
+                                  dict(valid, topic="Deadline")]}),
+        "do-not-export",
+        '{"reply":"Again","references":[],"extract_knowledge":true}',
+        json.dumps({"proposals": [valid]}),
+    ])
+
+    def complete(self, task, system, user):
+        return AIResult(next(outputs), "openai", task.model, *task.versions,
+                        "req-test", 42, {"total_tokens": 23})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    url, _ = start_workflow()
+    endpoint = url + "/conversation"
+    for i, status in [(1, 200), (2, 502), (2, 502), (3, 200)]:
+        response = client.post(endpoint, headers=HEADERS, json={
+            "operation_id": f"send-{i}", "expected_version": i,
+            "message": ("Potwierdzam ostatecznie zmianę terminu realizacji analizy "
+                        "z 12 do 6 tygodni. Decyzję podjął sponsor projektu.")
+        })
+        assert response.status_code == status
+    export = client.get(endpoint, headers=HEADERS)
+    assert "do-not-export" not in export.text
+    assert export.json()["memory_events"] == []
+    partial, failed, retried = export.json()["turns"]
+    assert partial["extraction"]["outcome"] == "partial"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v4"
+    assert failed["extraction"] is None
+    assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
+    assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
+                                    "DUPLICATE_TOPIC"]
+    assert len(partial["proposals"]) == 1 and partial["proposals"][0]["quote"] == partial["message"]
+    assert failed["reply"] is None and failed["diagnostic"] == "INVALID_JSON"
+    assert failed["invocation"]["usage"]["total_tokens"] == 23
+    assert failed["invocation"]["request_id"] == "req-test"
+    assert retried["outcome"] == "success" and not retried["warnings"]
+
+
+@pytest.mark.parametrize(("content", "reason"), [
+    ("not json", "INVALID_JSON"),
+    ('{"reply":42}', "INVALID_REPLY"),
+    (json.dumps({"reply": "a" * 4001}), "REPLY_TOO_LONG"),
+])
+def test_trial_diagnostic_does_not_expose_rejected_body(monkeypatch, content, reason):
+    from app.agent.context import ContextSegment, TaskContext
+    from app.agent.trial_coach import trial_reply
+    from app.ai.gateway import TaskModel
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", lambda *args:
+                        AIResult(content, "openai", "fake", "p", "s", None, 1, {}))
+    context = TaskContext("p", "a", "TRIAL", (ContextSegment("analyst", "1", "m"),), "c")
+    task = TaskModel("COACH", "openai", "gpt-4.1-mini", "https://api.openai.com/v1", "fake")
+    with pytest.raises(AIError) as err:
+        trial_reply(context, task)
+    assert err.value.diagnostic == reason
+    assert content not in str(err.value.invocation)
+
+
+@pytest.mark.parametrize("failure", ["timeout", "malformed"])
+def test_failed_extractor_keeps_coach_and_replay_is_free(document_api, monkeypatch, failure):
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(task.task_type)
+        if task.task_type == "COACH":
+            return AIResult(
+                '{"reply":"Zachowany projekt","references":[],"extract_knowledge":true}',
+                "openai",
+                task.model,
+                *task.versions,
+                "coach",
+                1,
+                {},
+            )
+        assert task.model == "gpt-4.1-mini"
+        assert set(json.loads(user)) == {"analyst_memory", "current"}
+        assert "Zachowany projekt" not in user
+        if failure == "timeout":
+            raise AIError("AI_OUTCOME_UNKNOWN", "private diagnostic")
+        return AIResult("private diagnostic", "openai", task.model, *task.versions, "bad", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    monkeypatch.setattr(settings, "ai_extractor_model", "gpt-4.1-mini")
+    url, _ = start_workflow()
+    body = {"operation_id": "send", "message": "Test", "expected_version": 1}
+    for _ in range(2):
+        response = client.post(url+"/conversation", headers=HEADERS, json=body)
+        assert response.status_code == 200 and "private diagnostic" not in response.text
+        turn = response.json()["snapshot"]["turns"][0]
+        assert turn["reply"] == "Zachowany projekt" and turn["outcome"] == "partial"
+        assert turn["warnings"] == ["EXTRACTION_FAILED"] and not turn["proposals"]
+        assert turn["extraction"]["outcome"] == "failed"
+    assert calls == ["COACH", "EXTRACTOR"]
+
+
+def test_restore_in_scope_only_and_append_history(document_api):
+    url, _ = start_workflow()
+    endpoint = url + "/conversation/memory"
+    for version, value in [(1, "Cel"), (2, "Termin")]:
+        body = {"expected_version": version, "operation_id": f"entry-{version}",
+                "topic": "Kontekst", "status": "OPEN", "text": value}
+        assert client.post(endpoint, headers=HEADERS, json=body).is_success
+    payload = {"restore_version": 2, "expected_version": 3, "operation_id": "restore"}
+    denied = endpoint.replace("project-local", "other") + "/restore"
+    assert client.post(denied, headers=HEADERS, json=payload).status_code == 403
+    for _ in range(2):
+        response = client.post(endpoint+"/restore", headers=HEADERS, json=payload)
+        events = response.json()["snapshot"]["memory_events"]
+        assert [e["text"] for e in events] == ["Cel", "Termin", "Cel"]
+        assert events[-1]["restored_from"] == 2
+        assert events[-1]["entry_id"] == 2
+
+
+def test_register_summary_live_without_dispatch(document_api, monkeypatch):
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete",
+                        lambda *args: pytest.fail("No paid summary calls"))
+    url, _ = start_workflow()
+    endpoint = url + "/conversation"
+    values = [
+        ("ANALYSIS", "Cel", "Reklamacje", "OPEN"),
+        ("PROCESS", "Kanał", "E-mail", "CONFIRMED"),
+        ("PROCESS", "Problem", "KPI", "OPEN"),
+        ("ANALYSIS", "deadline", "6 tygodni", "DECLARED"),
+        ("PROCESS", "Odpowiedź", "2 dni robocze", "OPEN"),
+        ("PROCESS", "Stary wpis", "5 dni", "OPEN"),
+        ("PROCESS", "Stary wpis", "", "WITHDRAWN"),
+    ]
+    for i, (area, topic, text, status) in enumerate(values, 1):
+        response = client.post(endpoint+"/memory", headers=HEADERS, json={
+            "operation_id": f"edit-{i}", "expected_version": i, "area": area, "topic": topic,
+            "text": text, "status": status})
+        assert response.is_success
+    summary = response.json()["snapshot"]["register_summary"]
+    assert "2 dni robocze" in summary and "5 dni" not in summary
+    assert "Organizacja analizy (2)" in summary and "Analizowany proces (3)" in summary
+    assert "Wymaga potwierdzenia (3)" in summary and "Fakt potwierdzony (1)" in summary
+    assert "Informacja deklarowana (1)" in summary
+    message = ("Podsumuj wszystkie aktualne ustalenia, oddzielając ustalenia dotyczące "
+               "organizacji analizy od reguł i informacji dotyczących analizowanego procesu. "
+               "Uwzględnij status potwierdzenia każdej informacji.")
+    result = client.post(endpoint, headers=HEADERS, json={
+        "message": message, "operation_id": "summary", "expected_version": 8})
+    turn = result.json()["snapshot"]["turns"][-1]
+    assert turn["reply"] == summary and turn["provider"] == "register"
+    assert not turn["invocation"] and not turn["extraction"] and not turn["proposals"]
+
+
+def test_synthetic_live_runner_uses_six_calls_and_exports(document_api, monkeypatch, tmp_path):
+    import io
+    import runpy
+    import sys
+
+    runner = runpy.run_path("scripts/run_live_trial.py")
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(task.task_type)
+        data = json.loads(user)
+        message = data["current"]["content"]
+
+        def card(area, category, topic, text, target=0):
+            return {"area": area, "category": category, "topic": topic, "text": text,
+                    "status": "OPEN", "target_id": target, "recommendation": "",
+                    "impact": "Test", "conflict": bool(target)}
+
+        if task.task_type == "COACH":
+            result = {"reply": "Test", "references": [],
+                                        "extract_knowledge": True}
+        elif message == runner["INTRO"]:
+            result = {"proposals": [card("ANALYSIS", "NEED", "Cel", "Reklamacje"),
+                                    card("ANALYSIS", "CONSTRAINT", "Termin", "6 tygodni"),
+                                    card("PROCESS", "FACT", "Kanał", "E-mail"),
+                                    card("PROCESS", "PROBLEM", "KPI", "Czas korekty")]}
+        elif message == runner["RULE"]:
+            result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "2 dni robocze")]}
+        else:
+            assert message == runner["CHANGE"]
+            entry_id = data["analyst_memory"]["PROCESS"]["Odpowiedź"]["entry_id"]
+            result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "5 dni", entry_id)]}
+        return AIResult(json.dumps(result), "openai", task.model, *task.versions, "test", 1, {})
+
+    def request(req, timeout):
+        response = client.request(req.get_method(), req.full_url, content=req.data,
+                                  headers=dict(req.header_items()))
+        assert response.is_success, response.text
+        return io.BytesIO(response.content)
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    monkeypatch.setitem(runner["main"].__globals__, "urlopen", request)
+    trace = tmp_path / "trace.json"
+    monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace)])
+    runner["main"]()
+    assert calls == ["COACH", "EXTRACTOR"] * 3
+    assert json.loads(trace.read_text())["turns"][-1]["provider"] == "register"
+
+
+def test_trial_coach_only_request_does_not_dispatch_extractor(document_api, monkeypatch):
+    def complete(self, task, system, user):
+        assert task.task_type == "COACH"
+        return AIResult('{"reply":"Projekt maila","references":[],"extract_knowledge":false}',
+                        "openai", task.model, *task.versions, "coach", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    url, _ = start_workflow()
+    response = client.post(url+"/conversation", headers=HEADERS, json={
+        "message": "Przygotuj e-mail", "expected_version": 1, "operation_id": "draft",
+    })
+    turn = response.json()["snapshot"]["turns"][-1]
+    assert turn["reply"] == "Projekt maila"
+    assert turn["extraction"] is None and not turn["proposals"]

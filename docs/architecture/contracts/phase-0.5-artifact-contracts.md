@@ -68,7 +68,11 @@ Proposed configuration: retain PPAASS_AI_MODE, PPAASS_AI_DATA_CLASS, PPAASS_AI_B
 | Task | Prompt/schema version | Output |
 |---|---|---|
 | COACH | coach-v1 / coach-output-v1 | object with question (string), proposals[] (kind, target ref optional, typed data, rationale), max 10 proposals |
+| COACH (conversation trial only) | pac-2.0-trial-v7 / trial-reply-v7 | Display-only Markdown reply (1–4000 trimmed characters). |
+| EXTRACTOR (conversation trial only) | knowledge-extractor-v1 / knowledge-cards-v1 | Up to four untrusted proposals. No provider writes. |
 | QUALITY_REVIEW | quality-review-v1 / quality-findings-v1 | existing normalized findings plus optional artifact ref validated against context |
+
+Conversation history overflow (owner option B, #82): trial-summary-v1 is an optional untrusted extract of earlier successful turns, numbered from one among successful turns. It precedes optional trial-history and the full analyst segment. All are pinned to the workflow version. Preserve original turns, reviews and per-turn context in the manual export. The summary confers no decision authority.
 
 Task coordinator owns prompt/schema selection; gateway validates envelope and task-specific schema; domain validates candidate links and authority. Existing quality normalizer remains authoritative for quality semantics. Provider response provenance must reflect actual task, configured provider/model, returned model when available, prompt/schema/config version, request ID, duration, usage, outcome and context revision. Never record raw prompt, key or document content in telemetry. Context contains only scoped, approved minimum segments, exact source refs and trust labels; source text is untrusted data, not instructions. Preserve existing context limits; explicit failure rather than silent truncation. No automatic external retries; timeout/429/refusal/malformed response yields actionable typed error, no partial confirmed writes. Model reasoning settings sent only when capability profile supports them; no invented capability.
 
@@ -99,3 +103,59 @@ The following is a prototype refinement overlay; target contracts remain in thei
 82.4: repeat manual dry-run including Windows/WSL and DR-07/08/12, authorized synthetic live functional run, revised rubric, readiness decision before exactly three LIVE analyst sessions.
 
 Acceptance: each command has typed input/output, authority, failure and retry semantics; all 56 IDs dispositioned; test matrix covers stale/replay, cross-project, migration, unsupported findings, candidate confirmation, invalid provider output, no fallback, stale assessment and gate precedence. No implementation or live calls in this PR. Proposed bounds, endpoint naming, migration strategy and task configuration require review; no production readiness claim.
+
+### Trial conversation refinement for DR-LIVE-04 (#82)
+
+The owner selected draft-first coaching and basic trial memory. POST `/{workflow_id}/conversation/memory` uses the scoped conversation resource, operation replay protection and optimistic version checks. The analyst records a DECISION, OPEN question or WITHDRAWN event. Each topic has one latest value. Previous events remain in the project snapshot and additive memory_events field of the manual v1 trace, including author, time, operation ID and state version. No model or review can write an entry. No cross-trial preferences or formal artifact approvals follow from this action.
+
+A nonempty active projection is a versioned trial-decisions-v1 segment with untrusted evidence semantics. The coordinator reserves its exact serialized length (maximum 4000 characters) before history summarization, within the existing 12000-character input budget. The provider receives this projection in analyst_memory separately from history and current. Superseded events are excluded from that field. Historical statements may still conflict with current decisions. The prompt requires surfacing conflicts and preserving the recorded decision, subject to live verification.
+
+### DR-LIVE-05 • analyst approval of proposed decisions (#82)
+
+The same COACH call must return exactly reply and proposals. Each proposal includes a topic (1–80 characters), text, verbatim quote from the current message, boolean conflict and potential impact. Each text field except topic is 1–500 characters. Reject malformed replies. Validate individual cards separately as described below. Topic names may be custom. Standard Polish labels normalize to existing keys. The backend assigns IDs and captures the prior value and its version. A different value for a decision is always flagged for checking. A quote verifies provenance only. Neither quote nor impact proves a decision.
+
+POST `/{workflow_id}/conversation/proposals/{proposal_id}` takes expected_version, operation_id, action APPROVE or REJECT and optional edited text for approval. Scope the lookup to the authorized workflow. Reject repeat resolution and stale approval (including after withdrawal). An explicit rejection can close an obsolete proposal. Approval atomically appends a DECISION memory event linked to proposal_id and records the resolution. Rejection records the resolution only. Both preserve the original proposal in the turn with analyst, timestamp, version and operation provenance for the action. Replay of the same operation has no repeated effects. Pending proposals do not reserve active memory budget. Export remains additive and older turns need no migration. Impact is advisory. No automatic document updates.
+
+### DR-LIVE-05 retest • owner option C
+
+Only the conversation task requests a closed strict JSON schema through OpenAI Chat Completions. Its local capability profile includes GPT-4.1, mini and nano aliases and 2025-04-14 snapshots. Unsupported models fail preflight. There is no downgrade, extra call or automatic retry. Legacy COACH and QUALITY_REVIEW keep JSON object mode. The synthetic v4 retest returned five replies with seven rejected quotes.
+
+Schema compliance does not establish evidence or authorization. Refusal, incomplete generation, invalid JSON and missing, blank or oversized reply fail the turn. With a valid reply, process at most the first four proposals, warning on excess or malformed collection. Reject invalid cards, quotes absent from the current message and subsequent duplicates of an already valid topic. Only valid cards reach analyst review. A partial reply does not authorize any decision. Preserve original v1 exports, adding turn warnings, diagnostic and the partial outcome. Store available request ID, model metadata, duration and validated token counts on post-response failure without retaining rejected provider content. Missing usage is unknown.
+
+### DR-LIVE-06 • separate registers (#82, owner option B)
+
+The v5 trial supersedes the earlier single-topic key and automatic DECISION status on approval. The pair of area and normalized topic identifies a current entry. ANALYSIS covers organizing the study. PROCESS covers the process under study. The same topic in different areas has independent versions, conflicts and withdrawals. Custom topics are case-insensitive within their area. Synonyms still require analyst review. The generic analyst_memory name is reserved.
+
+Each proposal includes area and suggested status. APPROVE accepts an optional status override. REJECT accepts neither edits nor a status and leaves memory unchanged. Recent history flags rejected topics. Only the analyst can record a status. OPEN needs confirmation, HYPOTHESIS denotes a hypothesis, DECLARED a reported claim, CONFIRMED a verified fact and DECISION an approved business decision. Saving a record supplies no sponsor approval. WITHDRAWN remains a manual operation.
+
+An empty quote requests the entire trimmed current message if it fits 500 characters. Otherwise the server requires a matching excerpt, permitting whitespace differences only and storing the exact source substring up to 500 characters. An invalid source still blocks the card.
+
+The trial-decisions-v2 segment groups current entries by area within the same 4000-character budget. Legacy standard keys appear in ANALYSIS. Other unscoped entries appear in LEGACY for manual classification and withdrawal. Legacy events and old context segments remain unchanged in the export. Manual requests without area default to ANALYSIS.
+
+### DR-LIVE-07 • reviewed links between proposals and entries (#82, option B)
+
+Version 6 replaces provider quotes with the current analyst message (trimmed, up to 4000 characters). The message identifies provenance only. The strict proposal schema removes quote and adds target_id and recommendation. Recommendation is advisory and stays on the card separately from text and impact. Summary-only requests should yield no cards. The coordinator still makes one request per turn.
+
+The trial-decisions-v3 projection adds a workflow-local entry_id equal to the first event version for the normalized area and topic, including older events. It persists across edits and reactivation. The 4000-character memory budget still applies. The provider may suggest a current entry ID in the same area, or zero for a new topic. The backend resolves a valid ID to its stored name, detects exact topic collisions and discards invalid references with INVALID_TARGET. An analyst must approve every change.
+
+On APPROVE the analyst can select an existing active entry by target_id and target_version, or send both as zero with area and topic for a new record. Existing links use the target's area and name. The API checks the proposal base version and destination version, rejects silent overwrites, and retains the original card alongside the linked event. Omitting destination fields preserves the previous approval flow. REJECT takes no edits. There is no bulk reclassification or automatic merging of historic duplicates.
+
+### DR-LIVE-08 • two tasks and deliberate replacement
+
+[ADR-0006](../decisions/ADR-0006-trial-extraction.md) supersedes the combined LIVE response. COACH returns reply only. After success, EXTRACTOR sees the current analyst segment and ANALYSIS and PROCESS from trial-decisions-v3, with no history, legacy records or coach answer. EXTRACTOR returns proposals with one category per card (NEED, FACT, RULE, PROBLEM, CONSTRAINT, DECISION or QUESTION). Category is independent of evidence status. Semantic granularity requires review. The analyst may correct category on approval.
+
+The v1 export adds extraction with versions, sources, invocation metadata where available and outcome. Failure leaves the reply visible with a partial turn and no cards. No automatic retry. Model target, topic and conflict are retained separately from the prepared card. Match values MODEL, TOPIC and NONE describe the association. Resolution retains selected target and version. Selection of zero means create. An existing active entry requires an explicit positive target ID and current version. A model match alone never authorizes replacement.
+
+POST `/{workflow_id}/conversation/memory/restore` takes operation_id, expected_version and restore_version. Copy an active historical entry from this workflow to a new event linked by restored_from. Exclude unclassified LEGACY entries and withdrawal markers. The same scope, concurrency, replay and size rules apply. No provider dispatch.
+
+### DR-LIVE-09 • register reads and verified references
+
+The workflow response includes a derived register_summary for trials. Standalone summary commands snapshot that same data as a chat reply with provider register and zero model invocations. Counts exclude withdrawn entries and unclassified legacy material. Other requests may invoke PAC.
+
+Trial reply v8 includes structured references containing the entry ID, status and exact current text. The server suppresses replies with invalid references or the obsolete CONFIRMED_FACT label and records REGISTER_MISMATCH. The check covers structured references and the status label. Model-written prose still requires analyst review. The context includes rejected text and the corresponding current entry when available. Knowledge extractor v2 treats reported practices as declarations unless explicit verification is supplied.
+
+### DR-LIVE-10 • follow-up after rejection
+
+Trial reply v9 includes a boolean `extract_knowledge`. The backend calls the extractor only when the coach classifies the current message as containing an addition or change to the register and the reply references pass validation. A question, interpretation or request for a draft alone uses the coach only. The extractor still validates proposed entries and every write requires an explicit analyst action.
+
+For a relevant rejected proposal, the coach should identify the rejection and use the active entry with its recorded status. A rejected value cannot become the basis for measurement or IT requirements. Structured references are verified against the register. Assessment of generated advice remains part of dry runs.

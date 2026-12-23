@@ -1,13 +1,17 @@
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation, ToBe
+from app.agent.conversation import apply_turn
 from app.agent.service import AgentWorkflowService
+from app.agent.trial_coach import readiness
+from app.agent.trial_proposals import Area, BusinessStatus, Category, Topic
+from app.agent.trial_register import register_summary
 from app.auth.context import (
     LocalProjectMembershipResolver,
     RequestContext,
@@ -85,6 +89,10 @@ def get_context(
 
 
 def serialize(record):
+    snapshot = record.snapshot
+    if "turns" in snapshot:
+        summary = register_summary(snapshot.get("memory_events", []))
+        snapshot = {**snapshot, "register_summary": summary}
     return {
         "workflow_id": record.id,
         "analysis_id": record.analysis_id,
@@ -92,7 +100,7 @@ def serialize(record):
         "status": record.status,
         "step": record.step,
         "state_version": record.state_version,
-        "snapshot": record.snapshot,
+        "snapshot": snapshot,
     }
 
 
@@ -335,3 +343,123 @@ def unlink_source(
         "kind": kind, "id": item_id, "revision": body.expected_revision,
         "link_id": link_id, "reason": body.reason,
     })
+
+
+class ConversationRequest(ArtifactCommandRequest):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class ReviewRequest(ArtifactCommandRequest):
+    decision: Literal["ACCEPT", "REVISE", "REJECT"]
+    note: str = Field(default="", max_length=1000)
+
+
+@router.post("/{workflow_id}/conversation", response_model=WorkflowResponse)
+def converse(
+    workflow_id: str, body: ConversationRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"message": body.message},
+    ))
+
+
+@router.post("/{workflow_id}/conversation/{turn_id}/review", response_model=WorkflowResponse)
+def review_turn(
+    workflow_id: str, turn_id: str, body: ReviewRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"decision": body.decision, "note": body.note}, turn_id,
+    ))
+
+
+class TrialMemoryRequest(ArtifactCommandRequest):
+    topic: Topic
+    area: Literal["ANALYSIS", "PROCESS", "LEGACY"] = "ANALYSIS"
+    status: BusinessStatus | Literal["WITHDRAWN"]
+    text: str = Field(max_length=500)
+
+
+@router.post("/{workflow_id}/conversation/memory", response_model=WorkflowResponse)
+def change_trial_memory(
+    workflow_id: str, body: TrialMemoryRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"area": body.area, "topic": body.topic,
+                            "status": body.status, "text": body.text},
+    ))
+
+
+class RestoreRequest(ArtifactCommandRequest):
+    restore_version: int = Field(ge=1, strict=True)
+
+
+@router.post("/{workflow_id}/conversation/memory/restore", response_model=WorkflowResponse)
+def restore_trial_memory(
+    workflow_id: str, body: RestoreRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"restore_version": body.restore_version},
+    ))
+
+
+class ResolveProposalRequest(ArtifactCommandRequest):
+    action: Literal["APPROVE", "REJECT"]
+    target_id: int | None = Field(default=None, ge=0, strict=True)
+    target_version: int | None = Field(default=None, ge=0, strict=True)
+    category: Category | None = None
+    area: Area | None = None
+    topic: Topic | None = None
+    status: BusinessStatus | None = None
+    text: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+@router.post("/{workflow_id}/conversation/proposals/{proposal_id}", response_model=WorkflowResponse)
+def resolve_proposal(
+    workflow_id: str, proposal_id: str, body: ResolveProposalRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"proposal_id": proposal_id, **body.model_dump(
+            exclude={"expected_version", "operation_id"}, exclude_none=True
+        ), "text": body.text},
+    ))
+
+
+class TrialExport(BaseModel):
+    memory_events: list[dict[str, object]] = Field(default_factory=list)
+    format: Literal["ppaass-trial-v1"] = "ppaass-trial-v1"
+    workflow_id: str
+    state_version: int
+    turns: list[dict[str, object]]
+
+
+@router.get("/{workflow_id}/conversation")
+def export_trial(
+    workflow_id: str, response: Response,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+) -> TrialExport:
+    record = AgentWorkflowService(session).get(workflow_id, context)
+    response.headers["Cache-Control"] = "no-store"
+    return TrialExport(workflow_id=record.id, state_version=record.state_version,
+                       memory_events=record.snapshot.get("memory_events", []),
+                       turns=record.snapshot.get("turns", []))
+
+
+@router.get("/trial/mode")
+def trial_mode(context: Annotated[RequestContext, Depends(get_context)]) -> dict[str, str]:
+    return {"mode": settings.ai_mode, "configuration": readiness()}

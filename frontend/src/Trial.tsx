@@ -1,0 +1,267 @@
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ApiError, getAnalysis, startAnalysis, trialClient,
+  type LocalAnalystContext, type ReviewChoice, type WorkflowRecord,
+} from "./api/client";
+import {TrialDecisions, ProposalCard} from "./TrialDecisions";
+import "./trial.css";
+
+const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
+const actions = ["Co dalej?", "Podsumuj stan", "Przygotuj e-mail", "Agenda spotkania"];
+
+const failureHints: Record<string, string> = {
+  AI_NOT_CONFIGURED: "Sprawdź konfigurację LIVE i uruchom backend ponownie.",
+  AI_AUTHENTICATION_FAILED: "Dostawca odrzucił uwierzytelnienie. Sprawdź klucz API na backendzie.",
+  AI_RATE_LIMITED: "Sprawdź limity i saldo projektu API przed kolejną próbą.",
+  AI_INVALID_PROVIDER_OUTPUT: "Nie udało się odczytać odpowiedzi PAC. Ustalenia pozostały bez zmian.",
+  AI_UNKNOWN_OUTCOME: "Nie wiadomo, czy dostawca przetworzył wiadomość. Ponowienie może naliczyć koszt.",
+};
+
+const diagnosticHints: Record<string,string> = {
+  INVALID_SOURCE_QUOTE: "Cytatu nie znaleziono w Twojej wiadomości.",
+  EXTRACTION_FAILED: "Nie udało się wyodrębnić ustaleń. Odpowiedź PAC jest dostępna.",
+  REGISTER_MISMATCH: "Odwołania PAC są niezgodne z bieżącym rejestrem.",
+  INVALID_TARGET: "PAC wskazał niedostępny wpis lub niewłaściwy obszar.",
+  DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
+  PROVIDER_TIMEOUT: "Upłynął limit oczekiwania na odpowiedź dostawcy.",
+  PROVIDER_TRANSPORT_FAILURE: "Połączenie z dostawcą zostało przerwane.",
+  PROPOSAL_LIMIT_EXCEEDED: "Limit to cztery karty. Sprawdź notatkę i zgłoś brakujące ustalenia osobno.",
+  INVALID_PROPOSAL_SCHEMA: "Co najmniej jedna propozycja ma nieprawidłowy format.",
+  INVALID_JSON: "Nie udało się odczytać JSON odpowiedzi.",
+  INVALID_REPLY: "Brak poprawnej treści odpowiedzi.",
+  REPLY_TOO_LONG: "Odpowiedź przekroczyła 4000 znaków.",
+  INCOMPLETE_RESPONSE: "Odpowiedź została przerwana.",
+  INVALID_USAGE: "Błędne dane o wykorzystaniu tokenów.",
+  INVALID_ENVELOPE: "Nieprawidłowa struktura odpowiedzi dostawcy.",
+};
+
+export function Trial({context}: {context: LocalAnalystContext}) {
+  const api = useMemo(() => trialClient(context), [context]);
+  const [configuration, setConfiguration] = useState("");
+  const [mode, setMode] = useState("");
+  const [record, setRecord] = useState<WorkflowRecord>();
+  const [draft, setDraft] = useState("");
+  const [notes, setNotes] = useState<Record<string,string>>({});
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const [blocked, setBlocked] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const thread = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const turns = record?.snapshot.turns ?? [];
+  const key = "pac.trial." + context.projectId + "." + context.analystId;
+
+  useEffect(() => {
+    document.documentElement.lang = "pl";
+    let active = true;
+    const id = localStorage.getItem(key);
+    Promise.all([api.mode(), id ? getAnalysis(context, id) : undefined])
+      .then(([config, saved]) => {
+        if (active) { setMode(config.mode); setConfiguration(config.configuration); setRecord(saved); }
+      })
+      .catch(() => { if (active) setError("Nie udało się odczytać próby. Odśwież stronę."); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => {active = false;};
+  }, [api, context, key]);
+
+  useEffect(() => {
+    if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+  }, [turns.length]);
+
+  async function update(operation: () => Promise<WorkflowRecord>, success: () => void) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await operation();
+      localStorage.setItem(key, result.workflow_id);
+      setRecord(result);
+      setBlocked(false);
+      success();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 422) {
+        setError(e.message.includes("Trial memory exceeds") ?
+          "Ustalenia przekraczają 4000 znaków po zakodowaniu. Skróć wpis lub wycofaj nieaktualny." :
+          e.message.includes("12000") ?
+          "Limit kontekstu 12 000 znaków. Pobierz ślad przed rozpoczęciem nowej próby." :
+          "Nie zapisano zmiany. Sprawdź treść i długość wiadomości.");
+      } else {
+        setBlocked(true);
+        const hint = e instanceof ApiError && e.code ? failureHints[e.code] : undefined;
+        setError((hint ?? "Nie potwierdzono zapisu.") + " Sprawdź stan przed ponownym wysłaniem.");
+      }
+    } finally {setBusy(false);}
+  }
+  function newTrial() {
+    void update(() => startAnalysis(context, crypto.randomUUID()), () => {
+      setDraft(""); setNotes({});
+    });
+  }
+  const [file, setFile] = useState<{name:string, json:string, url:string} | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (file) return () => URL.revokeObjectURL(file.url);
+  }, [file]);
+
+  function closeExport() {
+    setNotice("");
+    setFile(null);
+    setExportFailed(false);
+    setExporting(false);
+  }
+  async function prepareExport() {
+    if (!record) return;
+    setBusy(true);
+    try {
+      setExportFailed(false);
+      const trace = await api.trace(record);
+      const json = JSON.stringify(trace, null, 2);
+      const name = "PAC-" + trace.workflow_id + "-v" + trace.state_version + ".json";
+      const url = URL.createObjectURL(new Blob([json], {type:"application/json"}));
+      setFile({name, json, url});
+    } catch {setExportFailed(true);}
+    finally {setBusy(false);}
+  }
+  const unavailable = configuration !== "ready";
+  const locked = busy || blocked;
+  const cannotSend = locked || unavailable;
+
+  return <main className="trial">
+    <header><strong><span>P</span> Process Analysis Coach</strong>
+      <b>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</b>
+      <a href="/">Widok procesu</a></header>
+    <div className="trial-body">
+      <aside>
+        <small>SESJA TESTOWA</small>
+        <h2>{record ? "Próba " + record.workflow_id.slice(0,8) : "Nowa próba"}</h2>
+        <p>{mode === "mock" ? "Symulacja • Odpowiedzi scenariuszowe bez wywołań AI." :
+          mode === "live" && unavailable ? "Wysyłanie do modelu jest zablokowane." :
+          mode === "live" ? "LIVE • Do 2 płatnych wywołań OpenAI na wiadomość. PAC otrzyma historię, ekstraktor tylko wiadomość i aktywne ustalenia." : "Sprawdzanie trybu…"}</p>
+        <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
+        {record && <>
+          <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
+          <button disabled={busy || (!turns.length && !record.snapshot.memory_events?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</button>
+          <button disabled={busy || unavailable} onClick={()=>{
+            if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
+          }}>Nowa próba</button>
+          {record.snapshot.register_summary && <details>
+            <summary>Stan zapisanej wiedzy</summary>
+            <pre className="trial-register">{record.snapshot.register_summary}</pre>
+          </details>}
+          <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
+            restore={version=>void update(()=>api.restore(record,version),()=>{})}
+            disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
+        </>}
+      </aside>
+      <div className="trial-chat">
+        <div className="trial-history" ref={thread} role="log" aria-label="Rozmowa">
+          <h1>Jakie zadanie otrzymujesz?</h1>
+          <p>Opisz potrzebę biznesową i dostępne materiały. Zaczniemy od ustalenia celu, planu i osób, z którymi warto go potwierdzić.</p>
+          {!record && <button className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</button>}
+          {turns.map((t,index)=>{
+            const latest = t.reviews.at(-1);
+            return <article key={t.id}>
+              <p className="trial-user">{t.message}</p>
+              <small>{t.provider === "register" ? "REJESTR" : "COACH"} · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
+              {t.context?.some(item=>item.source_id === "trial-summary-v1") &&
+                <details>
+                  <summary>Skrót starszej rozmowy</summary>
+                  <p>Kontekst tej wymiany zawiera wybrane cytaty. Część szczegółów może być pominięta.
+                    Pełna rozmowa pozostaje w czacie i eksporcie JSON.</p>
+                </details>}
+              {t.provider === "register" && t.reply ? <pre className="trial-register">{t.reply}</pre> : t.reply ? <div className="trial-reply">
+                <Markdown remarkPlugins={[remarkGfm]} skipHtml unwrapDisallowed
+                  allowedElements={["p","ul","ol","li","strong","em","blockquote","pre","code","br","hr",
+                    "h1","h2","h3","h4","h5","h6","table","thead","tbody","tr","th","td"]}>
+                  {t.reply}
+                </Markdown>
+              </div> : <p>Brak odpowiedzi · {t.error_code} {t.diagnostic && (diagnosticHints[t.diagnostic] ?? t.diagnostic)}</p>}
+              {!!t.warnings?.length && <div role="alert">
+                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
+                {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
+              </div>}
+              {(t.error_code || !!t.warnings?.length) && <div>
+                <button disabled={cannotSend || !!draft} onClick={()=>{
+                  setDraft(t.message);
+                  input.current?.focus();
+                }}>Wstaw do ponowienia</button>
+                <small>Wiadomość możesz edytować. Dopiero „Wyślij” uruchamia kolejne zapytanie.</small>
+              </div>}
+              {t.proposals?.length === 4 && !t.warnings?.includes("PROPOSAL_LIMIT_EXCEEDED") &&
+                <p>Wyświetlono cztery karty. Porównaj je z notatką i dodaj osobno brakujące ustalenia.</p>}
+              {t.proposals?.map(card=><ProposalCard key={card.id} card={card}
+                events={record?.snapshot.memory_events ?? []} disabled={locked}
+                resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>)}
+              {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
+              {!t.error_code && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
+                <input aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
+                  value={notes[t.id] ?? ""} onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>
+                {(Object.keys(decisions) as ReviewChoice[]).map(d=>
+                  <button disabled={locked} key={d} onClick={e=>{
+                    const panel = e.currentTarget.closest("details");
+                    void update(()=>api.review(record!,t.id,d,notes[t.id]??""),()=>{
+                      if(panel) panel.open=false;
+                      setNotes({...notes,[t.id]:""});
+                    });
+                  }}>{decisions[d]}</button>)}
+              </details>}
+            </article>;
+          })}
+        </div>
+        {mode && unavailable && <p role="alert">
+          {configuration === "missing_key" ? "Backend nie widzi klucza PPAASS_OPENAI_API_KEY." :
+            configuration?.startsWith("AI_CAPABILITY") ? "Sprawdź model i jego parametry." :
+            "Sprawdź tryb, zgodę na LIVE, klasę danych i adres API."}
+          {" "}Popraw konfigurację backendu, uruchom go ponownie i odśwież stronę.
+        </p>}
+        {error && <div role="alert">{error} {blocked && record &&
+          <button disabled={busy} onClick={()=>void update(async ()=>{
+            const fresh = await getAnalysis(context,record.workflow_id);
+            const last = fresh.snapshot.turns?.at(-1);
+            if(fresh.state_version > record.state_version && last?.message === draft) setDraft("");
+            return fresh;
+          },()=>{})}>Sprawdź stan</button>}</div>}
+        {record && <form onSubmit={e=>{
+          e.preventDefault();
+          if (mode === "live" && !turns.length && !confirm("Wysłać syntetyczną rozmowę do OpenAI w trybie LIVE?")) return;
+          if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft),()=>setDraft(""));
+        }}>
+          <div>{actions.map(text=><button type="button" key={text} disabled={cannotSend || !!draft}
+            onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</button>)}</div>
+          <div className="trial-entry">
+            <textarea aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
+              disabled={busy} placeholder="Napisz do coacha…" onChange={e=>setDraft(e.target.value)}
+              onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){
+                e.preventDefault(); e.currentTarget.form?.requestSubmit();
+              }}}/>
+            <button className="send" disabled={cannotSend||!draft.trim()}>Wyślij</button>
+          </div>
+          <small role="status">{busy ? "Zapisywanie…" : "Wersja " + record.state_version + " · Shift + Enter dodaje wiersz"}</small>
+        </form>}
+      </div>
+    </div>
+    {exporting && <dialog ref={d=>{if(d&&!d.open)d.showModal();}} onCancel={e=>busy ? e.preventDefault() : closeExport()}>
+      <h2>Eksport śladu próby</h2>
+      <p>Plik zawiera pełną treść rozmowy, kontekst, oceny i metadane. Przechowuj go w miejscu przeznaczonym dla materiałów z badań.</p>
+      <div role="status">
+        {file ? <><strong>{file.name}</strong><p>{notice || "JSON gotowy do zapisu."}</p></>
+          : busy && "Przygotowuję plik…"}
+      </div>
+      {exportFailed && <p role="alert">Nie udało się przygotować śladu. Spróbuj ponownie.</p>}
+      {file && <>
+        <p><a href={file.url} download={file.name}
+          onClick={()=>setNotice("Sprawdź folder pobierania w środowisku, w którym działa przeglądarka. Aplikacja nie może potwierdzić zapisu.")}>Pobierz plik</a></p>
+        <details>
+          <summary>Pokaż JSON do skopiowania</summary>
+          <p>W razie blokady pobierania zaznacz całość (Ctrl+A), skopiuj (Ctrl+C) i zapisz w edytorze tekstu jako plik .json.</p>
+          <textarea readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
+        </details>
+      </>}
+      <button disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</button>
+      {!file && <button className="send" disabled={busy} onClick={()=>void prepareExport()}>Przygotuj JSON</button>}
+    </dialog>}
+  </main>;
+}

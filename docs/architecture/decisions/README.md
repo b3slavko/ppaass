@@ -13,8 +13,9 @@ Use sequential identifiers and preserve accepted decisions. If a decision is sup
 | [ADR-0003](ADR-0003-structured-project-memory.md) | Structured, traceable project memory | Accepted |
 | [ADR-0004](ADR-0004-postgresql-and-vector-retrieval.md) | PostgreSQL source of truth, pluggable document storage and optional vector search | Accepted |
 | [ADR-0005](ADR-0005-central-ai-gateway.md) | Central AI Gateway with OpenAI-compatible provider integration | Accepted |
+| [ADR-0006](ADR-0006-trial-extraction.md) | Separate trial coaching and knowledge extraction | Accepted |
 
-ADR-0001 through ADR-0005 have been explicitly accepted by the project owner.
+ADR-0001 through ADR-0006 have been explicitly accepted by the project owner.
 
 ## Status lifecycle
 

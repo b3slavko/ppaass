@@ -13,6 +13,9 @@ export interface WorkflowRecord {
   step: string;
   state_version: number;
   snapshot: {
+    register_summary?: string;
+    turns?: TrialTurn[];
+    memory_events?: (MemoryEdit & {state_version:number})[];
     checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
     messages?: Array<{ role: string; content: string; decision?: string; checkpoint_id?: string }>;
     candidate_suggestions?: string[];
@@ -81,4 +84,54 @@ export function updateProcessFact(context: LocalAnalystContext, workflowId: stri
 
 export function disposeFinding(context: LocalAnalystContext, workflowId: string, findingId: string, decision: "CONFIRM" | "DISMISS", body: components["schemas"]["CompleteAnalysisRequest"]) {
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/findings/${encodeURIComponent(findingId)}/${decision}`, context, {method: "POST", body: JSON.stringify(body)});
+}
+
+export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
+export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
+export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic">;
+export type Proposal = {
+  category?:NonNullable<ProposalAction["category"]>;
+  target_id?:number; recommendation?:string;
+  area?:MemoryEdit["area"]; status?:NonNullable<ProposalAction["status"]>;
+  id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
+  previous: Pick<MemoryEdit,"text"|"status"> | null;
+  base_version:number;
+  resolution: {action:ProposalAction["action"]; state_version:number} | null;
+};
+export type TrialTurn = {
+  provider?: string;
+  warnings?: string[];
+  diagnostic?: string | null;
+  proposals?: Proposal[];
+  context?: {source_id: string; content: string}[];
+  id: string;
+  message: string;
+  reply: string | null;
+  error_code?: string | null;
+  finished_at: string;
+  mode: string;
+  model: string;
+  prompt_version: string;
+  reviews: {decision: ReviewChoice; note: string}[];
+};
+export function trialClient(context: LocalAnalystContext) {
+  const root = base(context.projectId);
+  const thread = (w: WorkflowRecord) => root + "/" + w.workflow_id + "/conversation";
+  const send = (w: WorkflowRecord, path: string, data: object) =>
+    request<WorkflowRecord>(thread(w) + path, context, {
+      method: "POST",
+      body: JSON.stringify({expected_version:w.state_version, operation_id:crypto.randomUUID(), ...data}),
+    });
+  return {
+    mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
+    resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
+      send(w, "/proposals/" + encodeURIComponent(id), action),
+    restore: (w: WorkflowRecord, restore_version: number) =>
+      send(w, "/memory/restore", {restore_version}),
+    memory: (w: WorkflowRecord, edit: MemoryEdit) => send(w, "/memory", edit),
+    message: (w: WorkflowRecord, message: string) => send(w, "", {message}),
+    review: (w: WorkflowRecord, id: string, decision: ReviewChoice, note: string) =>
+      send(w, "/" + id + "/review", {decision, note}),
+    trace: (w: WorkflowRecord) => request<components["schemas"]["TrialExport"]>(thread(w), context),
+  };
 }

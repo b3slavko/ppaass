@@ -62,6 +62,10 @@ def test_provider_timeout_is_unknown_outcome(urlopen):
     with pytest.raises(AIError) as error:
         OpenAICompatibleAdapter().complete(task(), "s", "u")
     assert error.value.code == "AI_UNKNOWN_OUTCOME"
+    assert error.value.diagnostic == "PROVIDER_TIMEOUT"
+    assert error.value.invocation["outcome"] == "failed"
+    assert error.value.invocation["request_id"] is None
+    assert "usage" not in error.value.invocation
 
 
 def test_live_adapter_requires_key():
@@ -73,3 +77,71 @@ def test_live_adapter_requires_key():
             "s",
             "u",
         )
+
+
+@patch("app.ai.gateway.urlopen")
+def test_only_trial_requests_use_strict_schema(urlopen):
+    from dataclasses import replace
+
+    from app.agent.context import ContextSegment, TaskContext
+    from app.agent.trial_coach import trial_reply
+
+    urlopen.return_value = FakeResponse({
+        "choices": [{"finish_reason": "stop", "message": {
+            "content": '{"reply":"ok","references":[],"extract_knowledge":false}'}}]})
+    coach = replace(task(), model="gpt-4.1-mini", task_type="COACH")
+    context = TaskContext("p", "a", "TRIAL", (ContextSegment("analyst", "1", "m"),), "c")
+    trial_reply(context, coach)
+    fmt = json.loads(urlopen.call_args.args[0].data)["response_format"]
+    assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
+    schema = fmt["json_schema"]["schema"]
+    assert schema["required"] == ["reply", "extract_knowledge", "references"]
+    from app.agent.trial_proposals import EXTRACTION_SCHEMA
+    extractor = replace(coach, task_type="EXTRACTOR", output_schema=EXTRACTION_SCHEMA,
+                        versions=("knowledge-extractor-v1", "knowledge-cards-v1"))
+    OpenAICompatibleAdapter().complete(extractor, "system", "test")
+    fmt = json.loads(urlopen.call_args.args[0].data)["response_format"]
+    assert fmt["json_schema"]["name"] == "pac_cards"
+    schema = fmt["json_schema"]["schema"]
+    card = schema["properties"]["proposals"]["items"]
+    for obj in [schema, card]:
+        assert obj["additionalProperties"] is False
+        assert set(obj["required"]) == set(obj["properties"])
+    assert set(card["required"]) == {
+        "category", "topic", "text", "target_id", "recommendation", "conflict",
+        "impact", "area", "status"
+    }
+    OpenAICompatibleAdapter().complete(coach, "system", "test")
+    assert json.loads(urlopen.call_args.args[0].data)["response_format"] == {"type": "json_object"}
+    assert urlopen.call_count == 3
+
+
+@pytest.mark.parametrize("reason", ["length", "content_filter"])
+@patch("app.ai.gateway.urlopen")
+def test_truncated_or_filtered_trial_never_returns_cards(urlopen, reason):
+    from dataclasses import replace
+
+    from app.agent.trial_coach import structured_task
+
+    urlopen.return_value = FakeResponse({
+        "choices": [{"finish_reason": reason, "message": {"content": "private text"}}],
+        "usage": {"total_tokens": 96}})
+    coach = structured_task(replace(task(), model="gpt-4.1-mini", task_type="COACH"))
+    with pytest.raises(AIError) as err:
+        OpenAICompatibleAdapter().complete(coach, "system", "test")
+    assert err.value.invocation["usage"]["total_tokens"] == 96
+    assert "private text" not in str(err.value.invocation)
+    assert urlopen.call_count == 1
+
+
+def test_unknown_snapshot_cannot_silently_fall_back_to_json_mode():
+    from dataclasses import replace
+
+    from app.agent.trial_coach import structured_task
+    from app.ai.gateway import AIGateway
+
+    coach = structured_task(replace(task(), model="gpt-4.1-unknown", task_type="COACH"))
+    with patch("app.ai.gateway.urlopen") as send, pytest.raises(AIError) as err:
+        AIGateway().invoke(coach, "system", "test")
+    assert err.value.code == "AI_CAPABILITY_UNSUPPORTED"
+    send.assert_not_called()

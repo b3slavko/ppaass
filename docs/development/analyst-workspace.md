@@ -43,4 +43,121 @@ The launcher prefers a working Windows Docker CLI, otherwise uses Docker Compose
 
 ## Live AI (authorized synthetic dry-run only)
 
-The local launcher defaults to mock. To run live, start the backend manually using the documented environment and set PPAASS_AI_MODE=live, PPAASS_AI_DATA_CLASS=synthetic, PPAASS_AI_LIVE_AUTHORIZED=true only after explicit approval, and PPAASS_OPENAI_API_KEY in the local environment (never commit it). Optional PPAASS_AI_COACH_MODEL and PPAASS_AI_QUALITY_MODEL override PPAASS_AI_MODEL. The supported initial profile is gpt-4.1 family. No automatic fallback or retry. A provider failure leaves the workflow unchanged; reload before an explicit retry. CI uses mock transport only. Structured artifact proposals follow in 82.3.5; live coaching currently returns one question.
+The VS Code task reads the repository root `.env` through backend settings. For first use in PowerShell, run the following from the repository root.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+code .env
+```
+
+Keep mock for offline work. For authorized synthetic LIVE work set the following values and replace the placeholder locally. Never paste the key into chat, frontend settings, tasks or source control. Inherited environment variables take precedence. Restart VS Code from a clean environment if old overrides persist.
+
+```dotenv
+PPAASS_AI_MODE=live
+PPAASS_AI_LIVE_AUTHORIZED=true
+PPAASS_AI_DATA_CLASS=synthetic
+PPAASS_AI_MODEL=gpt-4.1-mini
+PPAASS_OPENAI_API_KEY=replace-locally
+```
+
+Optional PPAASS_AI_COACH_MODEL and PPAASS_AI_EXTRACTOR_MODEL independently override the default. Each LIVE turn may incur two charges. Run **PPAASS: Start local dry-run** and open http://127.0.0.1:5173/coach. The local preflight checks configuration without sending requests. It uses the Compose database on localhost port 5432 and the dedicated corpus and storage paths. The PowerShell task requests RemoteSigned for its own process. Organizational execution policies still apply. The task runs npm.cmd ci on first start, changed lockfile or missing Vite executable. Uvicorn reloads Python and Markdown changes under backend/app. Restart the task after changes to .env or dependencies. Avoid reloading during a paid request.
+
+## 82.3.5 • Conversation trial and manual export (#82)
+
+Open `/coach` from the process view in a local test environment. Use a fresh browser profile per analyst, one thread per trial and synthetic data only. The local project and analyst headers are prototype context, not production authentication. Do not expose this service publicly. No real participant sessions or LIVE dispatch are authorized by this change.
+
+1. Check the mode before starting. MOCK uses a deterministic Polish script and no provider. LIVE uses PAC 2.0 for the conversation trial. The local configuration check does not verify provider credentials or billing.
+2. Start a trial. Describe a synthetic task, review a suggestion and enter a reason. Ask a follow-up, reload and verify that the response and decision remain available. Ratings assess advice and never confirm business facts.
+3. Choose **Pobierz ślad JSON**, then **Przygotuj JSON** and **Pobierz plik**. Check workflow ID, version, timestamps, model, prompt and schema versions, outcomes, context, replies and review history. Order decisions by state_version. Compare the next turn's context to the earlier review. The context includes prior successful exchanges and their latest ratings at that point. The existing 12,000-character limit rejects oversized input without truncation. Export before starting a new trial.
+4. Store the export with restricted test materials only. It contains full text. Never commit it, paste credentials or use personal data. Starting another trial replaces the browser pointer only. Project snapshots and operation records retain prior content. Use a disposable database and dispose of the trial dataset and exports under the approved retention policy.
+
+The browser stores only the current workflow ID for this view. The authorized GET conversation endpoint exports the current saved state. Model failures record a code and attempted context without the raw provider body. Check state before retrying an uncertain outcome. Transport failures before persistence, stale requests, validation errors and unsent drafts are not committed turns. The export excludes the system prompt text, provider headers and secrets from configuration. Analyst-entered text is not anonymized automatically.
+
+The legacy process view remains separate. These trials exercise the conversation and feedback loop only. Artifact proposals, contextual quality and completion remain open under 82.3.5.
+
+### DR-MOCK-01 export retest
+
+DR-MOCK-01 closed with owner acceptance. Steps 1–5 passed. Step 6 passed with a managed-browser limitation. A valid two-turn JSON export (state version 4) was found in the cloud download folder despite empty download history. Managed Chromium denied the native save picker (NotAllowedError). The prototype retains standard download, preview and manual copy. Recheck download location and file contents in the target browser during the synthetic live trial.
+
+### DR-LIVE-02 • owner retest completed
+
+DR-LIVE-01 recorded seven successful calls but only two distinct replies. The owner approved a separate conversation contract for #82. The backend combines the [PAC 2.0 methodology](../../backend/app/agent/pac-2.0.md) with display-only instructions in [trial_coach.py](../../backend/app/agent/trial_coach.py). Bump the prompt version when either changes. Each request includes the full methodology, increasing input token use. The 12,000-character limit applies to history, serialized feedback and the current message. See DR-LIVE-03 for overflow behavior. Export before starting a fresh trial.
+
+Start a new synthetic trial with the same model. Repeat the seven inputs about a network cross-connect complaint, proposed steps, technician inspection, stakeholders, next action, summary and meeting agenda. After the third reply mark REVISE with a request for progress. Check for a brief plan, materials and stakeholder validation, proposed sponsor approval, concrete next step, accurate summary and timed agenda with decisions. Record any repeated questions or invented facts. Check the exported prompt and schema versions (pac-2.0-trial-v1 and trial-reply-v2), review history and unmodified Markdown. A successful transport result alone cannot pass this trial.
+
+### DR-LIVE-03 • continuing the original trial
+
+DR-LIVE-02 owner feedback was positive. The five successful exchanges serialized to 12,147 characters before the next request. The owner selected option B. Reopen the same workflow in the same browser and origin. Do not start a new trial. Ask for the KPI figures, their verification status, unresolved exceptions and the next step. Check that the response distinguishes unknown rules from approved exclusions. Add a correction and ask for an updated scope. Reload and export. Verify that every original turn and review is present and the new turns show the context actually assembled. No new provider or extra summarization call is needed.
+
+Within 12,000 characters, successful history and current message pass through unchanged. On overflow the application reserves 2,400 characters for older exchanges and keeps the longest recent suffix of complete exchanges fitting the remainder. A very large last exchange may also require summarization. The current message is always complete (maximum 4,000 characters). The UI labels affected turns. The export keeps the full conversation alongside each turn's bounded context.
+
+The local extractive summary uses original text on every rebuild. It prioritizes latest review decisions, the initial need, numeric and scope-related lines, then other excerpts. Long lines may have a marked gap. The ranking includes Polish keywords. Expect omissions, especially in long threads. Verify against original messages before accepting scope or facts. Older exports remain readable. This feature does not introduce structured project memory or raise the input limit.
+
+### DR-LIVE-04 • draft-first behavior and analyst memory
+
+Use the same synthetic workflow. In **Ustalenia analityka** choose **Dodaj ustalenie**, a topic and either **Decyzja** or **Do wyjaśnienia**. Save before sending a message. The entry is local to this workflow and will be included in subsequent LIVE requests. One entry per topic, up to 500 characters each. Use **Edytuj** to replace or withdraw it. Export retains all revisions. Existing workflows start with no pinned decisions. Reviewing a reply does not automatically change the register.
+
+Repeat the disputed deadline example. Mark the conflict open, then explicitly record the chosen duration. Exclude risk management from the agenda. Ask for the invitation and a 60-minute agenda. Check that the first reply contains usable drafts, with placeholders for unknowns. Introduce a conflicting duration in an unverified note. Check that the coach flags it without silently changing dates. Reload, verify the register and export the trace. Check memory_events, trial-decisions-v1 and pac-2.0-trial-v2. The model still drafts text only. Exact reuse of prior documents remains a separate product-versioning requirement.
+
+### DR-LIVE-05 • synthetic owner trial pending
+
+Continue DR-LIVE-04. The first 34 turns will not gain retroactive suggestions. Verify the 12-week decision in the sidebar. Ask how an unconfirmed suggestion of six weeks affects the plan. Then explicitly confirm six weeks in chat. Check the original value, source quote, proposed replacement and possible impact. Reload before approval. The prior entry must remain active. Edit the wording and approve the replacement, then request a 60-minute agenda and check all dates, Tuesday status and risk exclusions. Introduce a new topic, for example a two-business-day response deadline, and reject a subsequent change. Confirm the current decision and inspect proposals and memory_events in the JSON trace. Editing, approving and rejecting require no provider calls. Use the same synthetic-only restrictions as before.
+
+MOCK supports the deterministic fixture `Ustalam: Termin i harmonogram = 12 tygodni`. LIVE uses natural language. Recognition is model-dependent. A missing suggestion can be recorded through **Dodaj ustalenie** and **+ Własny temat**. Use **Edytuj** to change the proposed text. Reject and record manually to select another topic. Proposal approval is distinct from rating the answer or obtaining sponsor sign-off.
+
+### DR-LIVE-05 retest after invalid provider output
+
+The original attempts in turns 35 and 37 failed without a detailed reason. A simulated quote mismatch reproduced the old failure but cannot establish its historical cause. Reopen the same trial after upgrading. On the last failed turn choose **Wstaw do ponowienia**, verify the editable text and deliberately send once. After a new server error, use **Sprawdź stan** to reconcile the saved attempt before retrying. Never paste the error message as the analyst request. A manual resend in LIVE can incur a new charge.
+
+Check for pac-2.0-trial-v4 and trial-reply-v4 in the new turn. A valid reply with omitted cards displays a warning. Verify that only accepted proposals update the sidebar. Inspect warnings (INVALID_SOURCE_QUOTE, DUPLICATE_TOPIC, INVALID_PROPOSAL_SCHEMA), diagnostic (INVALID_JSON, INVALID_REPLY, REPLY_TOO_LONG, INVALID_ENVELOPE, INVALID_USAGE, INCOMPLETE_RESPONSE) and invocation. Older records lack these fields. No raw rejected body or API key should appear. Verify the deadline change, new response-time rule, rejection and schedule consistency in the original scenario.
+
+### DR-LIVE-06 • separate registers and business status
+
+Use synthetic data and a new trial for a clean comparison. In an existing trial review “Do klasyfikacji” first. Re-enter ambiguous old records in the correct register and withdraw the old copies. A mistaken proposal can be rejected and entered manually under the right area and topic.
+
+1. Record a six-week analysis deadline and Tuesday status meetings. Check “Organizacja analizy”.
+2. Send five separate process statements covering response time (two working days), email channel, complaint recipient, KPI pause and KPI restart. Check the source, area and status of each card before saving. Keep one as “Wymaga potwierdzenia”.
+3. Approve a change of recipient. Reject a change to five working days. Check the two-day entry survives.
+4. Save the same topic name in both areas manually. Edit and withdraw one. Verify the other survives reload.
+5. Ask PAC for a summary by area and status. Compare the sidebar with the latest trial-decisions-v2 segment and proposal resolutions in the manual JSON export. Check pac-2.0-trial-v5 and trial-reply-v5. Record omitted cards, synonyms creating duplicate topics, and any confusion of pending claims with decisions.
+
+### DR-LIVE-07 • proposal correction and linking
+
+Use a fresh synthetic trial. Check pac-2.0-trial-v6 and trial-reply-v6.
+
+1. Record a six-week analysis deadline. Confirm the card is in “Organizacja analizy”.
+2. Record a two-working-day complaint response limit. Verify “Analizowany proces”, the source message and a factual rule separate from suggested actions. Correct “Obszar zapisu” and “Nazwa ustalenia” if necessary. Save as a declaration.
+3. Change the same limit to five days using a synonym. Record whether PAC found the existing entry unaided. If needed, use “Powiązanie z ustaleniem” to select it. Check the old value before approval.
+4. Reject a third change. Reload and request a summary by area. Check one active response rule, unchanged analysis deadline and no new summary cards.
+5. Export JSON. Verify the two accepted events share entry_id, the rejection has no memory event and trial-decisions-v3 contains only current values. Retain the trace for review.
+
+### DR-LIVE-08 • separate coach and extractor
+
+1. Before starting a new trial, export DR-LIVE-07. To repair the old synthetic trial, first add the two-day limit manually under PROCESS, then use **Historia ustaleń** and restore version 3 of Business Context. Verify both entries.
+2. Start a fresh trial. Repeat the two DR-LIVE-07 messages. Expect separate cards for the need, channel, KPI issue and analysis deadline, followed by a process rule. Record corrections and compare with a different process to check generalization.
+3. Save a new rule without selecting a target. To change one, explicitly select **Aktualizuj** in the destination list and inspect both values. Cancel once, verify the old value, then confirm **Zastąp istniejące**. Restore an earlier version and reload.
+4. Ask for a summary. Expect no new facts. Export JSON and compare coach and extractor invocations, category, model_target_id, match, selected_target_id and restored_from. A partial response may contain a usable coach reply. Check the trace before manually retrying.
+
+### DR-LIVE-09 • summaries from the register
+
+“Stan zapisanej wiedzy” shows active entries by area and a status tally. Sending “Podsumuj stan” in chat saves a snapshot of that same view. These reads use the stored register. Composite requests containing other tasks go through PAC. PAC interpretations can still contain errors in prose. The server verifies any structured references against the current entry ID, status and text.
+
+The fixed regression scenario can run unattended against a prepared localhost backend in LIVE mode using default local IDs. The runner sends three synthetic messages and a local summary, failing at the first incorrect result. It can incur up to six paid calls. It creates a separate workflow and writes a JSON trace after the workflow is created. Use a new output path and store it with restricted test material.
+
+```powershell
+uv run --locked python scripts/run_live_trial.py --live --output "$env:TEMP/ppaass-dr-live-09.json"
+```
+
+The runner checks field classifications, automatic matching and the resulting register. Review the saved coach replies for the quality of advice and generated materials.
+
+### DR-LIVE-10 • advice after rejection
+
+Seed the active two-day rule and related synthetic entries. Ask about a five-day change, reject its card, and ask for KPI guidance and a draft email. Verify both interpretive turns leave the active register unchanged and create no cards. A reply citing the unchanged active entry includes a notice from the register when the analyst rejected a proposal based on that entry version. The notice is separate from the draft and the draft remains subject to review.
+
+The synthetic LIVE trial exercised a proposal, a local summary, KPI guidance and two email drafts in one workflow. It used five provider calls. Both drafts left the register unchanged. The final draft identified the five-day proposal as rejected and reported the active two-day limit as requiring confirmation.
+
+### DR-LIVE-11 • dense notes and unavailable stakeholder meetings
+
+Synthetic follow-up used three provider calls. PAC suggested reviewing correspondence and timestamps when a supplier meeting was unavailable. The extractor included the proposed KPI change. Four cards did not cover both timing constraints in the source note. Check card coverage against the note and add missing entries separately. The source message remains available in the trace.
+
+Fresh traces distinguish the four-card limit from invalid card format. A timeout or transport failure adds a safe diagnostic and elapsed time. The provider may have processed the call. A retry is a separate analyst action.

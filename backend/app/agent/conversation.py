@@ -1,0 +1,187 @@
+"""One trial thread per workflow. Only project data contains conversational text."""
+
+from dataclasses import asdict
+from time import monotonic
+from uuid import uuid4
+
+from app.agent.artifacts import ArtifactSnapshot, now
+from app.agent.context import MAX_CONTEXT_CHARS
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.ports import CandidateSuggestions
+from app.agent.trial_coach import PROMPT, SCHEMA
+from app.agent.trial_memory import decision_context, history_segments
+from app.agent.trial_proposals import Proposal, prepare, resolve, restore, save_entry
+from app.agent.trial_register import (
+    coach_history,
+    register_summary,
+    rejection_notice,
+    summary_request,
+)
+from app.ai.gateway import AIError
+from app.config import settings
+
+
+def mock_reply(message, history):
+    """Scripted prompts for exercising the workspace without provider dispatch."""
+    query = message.casefold()
+    # Deterministic two-field fixture for exercising the same review path offline.
+    if query.startswith("ustalam:"):
+        topic, _, text = message[8:].partition("=")
+        topic, text = topic.strip(), text.strip()
+        if (topic.isprintable() and 0 < len(topic) <= 80 and 0 < len(text) <= 500):
+            proposal = Proposal(category="DECISION", area="ANALYSIS", status="DECISION",
+                                topic=topic,
+                                text=text, quote=message, conflict=False,
+                                target_id=0, recommendation="",
+                                impact="Sprawdź zależne materiały przed zmianą.")
+            return CandidateSuggestions(
+                ("Propozycja czeka na decyzję analityka.",), model="trial-script-v1",
+                prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
+                proposals=(proposal,),
+            )
+    prompts = [
+        "Najpierw ustalimy cel i źródła, potem interesariuszy i plan, a kartę analizy "
+        "przedstawimy sponsorowi. Jakie materiały masz już do dyspozycji?",
+        "Kto zna codzienny przebieg procesu i kto może zatwierdzić jego zakres?",
+        "Zaplanujmy weryfikację z uczestnikiem procesu. Jaki przykład zadania możemy "
+        "wspólnie prześledzić od początku do końca?",
+        "Przed spotkaniem ze sponsorem ustalmy miernik i termin. Jaką decyzję mają "
+        "umożliwić wyniki analizy?",
+    ]
+    if "mail" in query:
+        answer = (
+            "Temat: Weryfikacja przebiegu procesu\n\nDzień dobry,\n"
+            "czy możemy prześledzić jeden zanonimizowany przypadek i omówić wyjątki? "
+            "Proszę też o definicję miernika i przykładowy raport.\nDziękuję."
+        )
+    elif "agenda" in query:
+        answer = (
+            "Spotkanie ze sponsorem · 30 min\n5 min — cel i decyzja biznesowa\n"
+            "10 min — zakres, materiały i mierniki\n10 min — zespół i harmonogram\n"
+            "5 min — akceptacja karty analizy lub lista poprawek."
+        )
+    elif "podsum" in query:
+        accepted = [t["reply"] for t in history if t["reviews"]
+                    and t["reviews"][-1]["decision"] == "ACCEPT"]
+        answer = (f"Liczba wymian: {len(history)}. Zaakceptowane wskazówki: "
+                  f"{len(accepted)}. Sprawdź z właścicielem procesu zakres i mierniki.")
+    else:
+        answer = prompts[min(len(history), len(prompts) - 1)]
+    return CandidateSuggestions((answer,), model="trial-script-v1", prompt_version="mock-trial-v1")
+
+
+def apply_turn(service, context, workflow_id, version, operation_id, data, turn_id=None):
+    repo = service.repository
+    record = service.get(workflow_id, context)
+    memory_edit = any(key in data for key in ("topic", "proposal_id", "restore_version"))
+    payload = {"command": "trial_memory" if memory_edit else "conversation",
+               "expected_version": version,
+               "turn_id": turn_id, "data": data}
+    replay = repo.replay_record(record, operation_id, payload)
+    if replay is not None:
+        if turn_id is None and not memory_edit:
+            code = replay.snapshot["turns"][-1].get("error_code")
+            if code:
+                raise AIError(code, "Trial attempt failed. Check saved state.")
+        return replay
+    if record.state_version != version:
+        raise WorkflowConflict()
+    if record.status == "COMPLETED":
+        raise WorkflowPolicyError("Completed analyses are read-only.")
+    if record.state_version > 1 and "turns" not in record.snapshot:
+        raise WorkflowPolicyError("Start a separate trial to preserve the existing analysis.")
+    snapshot = ArtifactSnapshot(record.snapshot, context.analyst_id).snapshot
+    turns = snapshot.setdefault("turns", [])
+    failure = None
+    diagnostic = None
+    if memory_edit:
+        stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
+                 "author": context.analyst_id}
+        events = snapshot.setdefault("memory_events", [])
+        if "restore_version" in data:
+            restore(events, data["restore_version"], stamp)
+        elif "proposal_id" in data:
+            resolve(turns, events, data, stamp)
+        else:
+            save_entry(events, data, stamp)
+    elif turn_id is not None:
+        target = next((t for t in turns if t["id"] == turn_id), None)
+        if target is None or target.get("error_code"):
+            raise WorkflowPolicyError("Unknown turn.")
+        target["reviews"].append({
+            **data, "at": now(), "state_version": version + 1, "operation_id": operation_id,
+        })
+    else:
+        message = data["message"]
+        if not message.strip():
+            raise WorkflowPolicyError("Message cannot be blank.")
+        events = snapshot.get("memory_events", [])
+        local = summary_request(message)
+        history = [] if local else list(coach_history(turns, events))
+        memory = decision_context(events)
+        budget = MAX_CONTEXT_CHARS - len(message) - len(memory)
+        segments = [
+            {"project_id": context.project_id, "source_id": source,
+             "source_version": str(version), "content": content}
+            for source, content in history_segments(history, budget)
+        ]
+        if memory:
+            segments.append({
+                "project_id": context.project_id, "source_id": "trial-decisions-v3",
+                "source_version": str(version), "content": memory,
+            })
+        segments.append({
+            "project_id": context.project_id, "source_id": "analyst",
+            "source_version": str(version), "content": message,
+        })
+        task = service.context_builder.build(context, "TRIAL", segments)
+        mode = settings.ai_mode
+        if any(turn["mode"] != mode for turn in turns):
+            raise WorkflowConflict("Start a new trial after changing AI mode.")
+        started = now()
+        clock = monotonic()
+        repo.session.rollback()
+        try:
+            if local:
+                result = CandidateSuggestions(
+                    (register_summary(events),), provider="register", model="local",
+                    prompt_version="register-v1", schema_version="register-text-v1",
+                )
+            elif mode == "mock":
+                result = mock_reply(message, turns)
+            else:
+                result = service.agent.suggest_next_questions(task)
+        except AIError as exc:
+            # Persist the attempted turn for reconciliation, never raw exception text.
+            failure = exc.code
+            diagnostic = exc.diagnostic
+            result = CandidateSuggestions(
+                (), provider="openai", model=settings.ai_coach_model or settings.ai_model,
+                prompt_version=PROMPT, schema_version=SCHEMA, invocation=exc.invocation,
+            )
+        elapsed = round((monotonic() - clock) * 1000)
+        record = service.get(workflow_id, context)
+        if record.state_version != version:
+            raise WorkflowConflict()
+        reply = None if failure else (
+            rejection_notice(turns, events, result.references) + result.suggestions[0]
+        )
+        turns.append({
+            "proposals": prepare(snapshot.get("memory_events", []), result.proposals),
+            "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
+            "started_at": started, "finished_at": now(), "duration_ms": elapsed,
+            "mode": mode, "message": message, "reply": reply,
+            "error_code": failure, "diagnostic": diagnostic, "warnings": list(result.warnings),
+            "outcome": "failed" if failure else ("partial" if result.warnings else "success"),
+            "provider": result.provider, "model": result.model,
+            "prompt_version": result.prompt_version, "schema_version": result.schema_version,
+            "references": result.references,
+            "invocation": result.invocation, "extraction": result.extraction, "reviews": [],
+            "context": [asdict(segment) for segment in task.segments],
+        })
+    record.snapshot = snapshot
+    record.step = "CONVERSATION"
+    saved = repo.save(record, version, operation_id, payload, {"next_version": version + 1})
+    if failure:
+        raise AIError(failure, "Trial attempt failed. Check saved state.")
+    return saved
