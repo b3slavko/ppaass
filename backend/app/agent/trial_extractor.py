@@ -3,14 +3,14 @@ import json
 from dataclasses import asdict, replace
 from importlib.resources import files
 
-from app.agent.context import TaskContext
+from app.agent.context import FINDING_REQUEST_SOURCE, TaskContext
 from app.agent.trial_proposals import EXTRACTION_SCHEMA, validate_cards
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, TaskModel
 from app.config import settings
 
-PROMPT = "knowledge-extractor-v4"
-SCHEMA = "knowledge-cards-v1"
+PROMPT = "knowledge-extractor-v5"
+SCHEMA = "knowledge-cards-v2"
 SYSTEM = files("app.agent").joinpath("extractor.md").read_text(encoding="utf-8")
 
 
@@ -24,9 +24,16 @@ def extract(context: TaskContext):
     memory = next((json.loads(s.content) for s in context.segments
                    if s.source_id == "trial-decisions-v3"), {})
     entries = {k: v for k, v in memory.items() if k in {"ANALYSIS", "PROCESS"}}
+    activities = next((json.loads(s.content) for s in context.segments
+                       if s.source_id == "trial-activities-v1"), [])
     payload = {"current": asdict(current), "analyst_memory": entries}
+    if activities:
+        payload["activities"] = activities
+    explicit = current.source_id == FINDING_REQUEST_SOURCE
     trace = {"prompt_version": PROMPT, "schema_version": SCHEMA,
-             "sources": ["analyst"] + (["trial-decisions-v3"] if entries else [])}
+             "sources": [current.source_id] + (["trial-decisions-v3"] if entries else [])}
+    if activities:
+        trace["sources"].append("trial-activities-v1")
     try:
         task = extraction_task()
         result = AIGateway().invoke(task, SYSTEM, json.dumps(payload, ensure_ascii=False))
@@ -44,7 +51,10 @@ def extract(context: TaskContext):
             **trace, "outcome": "failed", "error_code": "INVALID_EXTRACTION",
             "invocation": result.metadata(task, "failed"),
         }
-    cards, warnings = validate_cards(obj["proposals"], current.content, entries)
+    cards, warnings = validate_cards(obj["proposals"], current.content, entries, activities)
+    if explicit:
+        cards = tuple(card for card in cards
+                      if card.area == "PROCESS" and card.category == "PROBLEM")
     outcome = "partial" if warnings else "success"
     return cards, warnings, {**trace, "outcome": outcome,
                              "invocation": result.metadata(task, outcome)}

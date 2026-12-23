@@ -486,6 +486,34 @@ class AgentWorkflowService:
             record, expected_version, operation_id, payload, outcome
         )
 
+    def resolve_artifact_source(self, project_id, data, *, with_labels=False):
+        try:
+            resolved = PdfDocumentService.from_config(self.repository.session).resolve_page(
+                project_id, data["document_id"], data["version_id"],
+                data["page_number"],
+                require_approved=True,
+            )
+        except DocumentNotFound as exc:
+            raise ApplicationError(
+                "NOT_FOUND", "Source unavailable. Check the document, version and page.", 404
+            ) from exc
+        except IntegrityFailure as exc:
+            raise ApplicationError(
+                exc.code, "Source integrity check failed. Contact the administrator.", 422
+            ) from exc
+        except StorageFailure as exc:
+            raise ApplicationError(
+                exc.code, "Source storage unavailable. Try again later.", 503
+            ) from exc
+        except DocumentPipelineError as exc:
+            raise WorkflowPolicyError("Cannot read this source. Check the PDF.") from exc
+        ref = resolved.reference
+        source = {"document_id": ref.document_id, "version_id": ref.version_id,
+                  "page_number": ref.page_number, "checksum_sha256": ref.checksum_sha256}
+        if with_labels:
+            source.update(filename=resolved.filename, version_number=resolved.version_number)
+        return source
+
     def artifact_command(self, workflow_id, context, expected_version, operation_id, command, data):
         from app.agent.artifacts import ArtifactSnapshot
 
@@ -512,31 +540,8 @@ class AgentWorkflowService:
                 domain.review_sources(data["kind"], data["id"], data["revision"],
                                       data["reviewed_link_ids"])
         elif command == "link_source":
-            try:
-                resolved = PdfDocumentService.from_config(self.repository.session).resolve_page(
-                    context.project_id, data["document_id"], data["version_id"],
-                    data["page_number"],
-                    require_approved=True,
-                )
-            except DocumentNotFound as exc:
-                raise ApplicationError(
-                    "NOT_FOUND", "Source unavailable. Check the document, version and page.", 404
-                ) from exc
-            except IntegrityFailure as exc:
-                raise ApplicationError(
-                    exc.code, "Source integrity check failed. Contact the administrator.", 422
-                ) from exc
-            except StorageFailure as exc:
-                raise ApplicationError(
-                    exc.code, "Source storage unavailable. Try again later.", 503
-                ) from exc
-            except DocumentPipelineError as exc:
-                raise WorkflowPolicyError("Cannot read this source. Check the PDF.") from exc
-            ref = resolved.reference
-            domain.change_source(data["kind"], data["id"], data["revision"], source={
-                "document_id": ref.document_id, "version_id": ref.version_id,
-                "page_number": ref.page_number, "checksum_sha256": ref.checksum_sha256,
-            })
+            source = self.resolve_artifact_source(context.project_id, data)
+            domain.change_source(data["kind"], data["id"], data["revision"], source=source)
         elif command == "unlink_source":
             domain.change_source(data["kind"], data["id"], data["revision"],
                                  link_id=data["link_id"], reason=data["reason"])

@@ -159,3 +159,9 @@ Trial reply v8 includes structured references containing the entry ID, status an
 Trial reply v9 includes a boolean `extract_knowledge`. The backend calls the extractor only when the coach classifies the current message as containing an addition or change to the register and the reply references pass validation. A question, interpretation or request for a draft alone uses the coach only. The extractor still validates proposed entries and every write requires an explicit analyst action.
 
 For a relevant rejected proposal, the coach should identify the rejection and use the active entry with its recorded status. A rejected value cannot become the basis for measurement or IT requirements. Structured references are verified against the register. Assessment of generated advice remains part of dry runs.
+
+### A05 • business finding from a trial proposal
+
+A trial can add an AS-IS draft through `POST /conversation/activities`. The current message may explicitly request a finding proposal. Extraction v5 receives bounded active AS-IS identifiers, revisions and labels. It may return an activity ID for a PROCESS/PROBLEM card. The server resolves this hint from the same authorized snapshot. PDF page text stays in the source preview.
+
+`POST /conversation/proposals/{proposal_id}/finding` accepts edited problem text, a selected AS-IS ID and revision and one source page. Under existing scope, state-version and replay controls it atomically saves a DRAFT business finding with a checksum-bound source link and records SAVE_FINDING on the proposal. Invalid or stale references leave the proposal unresolved. Confirmation remains a separate artifact decision. This slice does not change A06 or the quality gate.

@@ -11,7 +11,7 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v10"
+PROMPT = "pac-2.0-trial-v11"
 SCHEMA = "trial-reply-v9"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
@@ -24,7 +24,9 @@ wiadomość zawiera też nowe ustalenie. Samo odwołanie do wcześniejszej warto
 jest nową informacją. Nie twórz ustaleń z pytań i projektów materiałów.
 W references
 dla każdego przywołanego ustalenia skopiuj entry_id, text i status z analyst_memory.content
-bez zmian. Gdy nie cytujesz rejestru, zwróć []. W reply oddziel interpretację i sugestie
+bez zmian. Gdy nie cytujesz rejestru albo analyst_memory jest null, zwróć [].
+Kroki AS-IS służą orientacji. Nie umieszczaj ich w references i nie przypisuj
+statusu wiedzy wpisom, których nie ma w rejestrze. W reply oddziel interpretację i sugestie
 od stanu rejestru. Nie wyliczaj bilansu statusów, jest dostępny w widoku rejestru.
 Rejestr wyznacza stan. Gdy temat odpowiedzi dotyczy karty z action=REJECT, napisz,
 że propozycję odrzucono. Obowiązuje aktualny wpis wskazany przez current_entry_id

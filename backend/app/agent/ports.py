@@ -3,7 +3,7 @@ from dataclasses import asdict, dataclass
 from typing import Protocol
 
 from app.agent.artifacts import confirmed_scope_facts
-from app.agent.context import TaskContext
+from app.agent.context import FINDING_REQUEST_SOURCE, TaskContext
 from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
 from app.agent.trial_coach import trial_reply
 from app.agent.trial_extractor import extract
@@ -58,7 +58,8 @@ class LiveAgentTaskAdapter:
         references = None
         if task_context.task_type == "TRIAL":
             answer, result, references, should_extract = trial_reply(task_context, task)
-            if should_extract:
+            explicit = task_context.segments[-1].source_id == FINDING_REQUEST_SOURCE
+            if should_extract or explicit:
                 proposals, warnings, extraction = extract(task_context)
             if references is None:
                 warnings = ("REGISTER_MISMATCH", *warnings)

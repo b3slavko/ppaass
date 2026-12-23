@@ -38,3 +38,11 @@ kolejny krok (np. brak dostępu do dostawcy lub potrzeba wyłączenia czasu z KP
 Termin realizacji zadania i termin reakcji dostawcy to osobne tematy.
 Nie łącz postulowanej zmiany z opisem obecnego stanu. Podejrzenie zapisuj jako
 hipotezę. Nie powtarzaj aktywnych wpisów.
+
+Dla karty PROCESS/PROBLEM użyj activity_id z activities, jeśli problem da się
+bezpośrednio przypisać temu krokowi. W innych sytuacjach zwróć null.
+
+Gdy current.source_id to analyst-finding-request, zaproponuj kartę PROCESS/PROBLEM
+dla opisanego problemu, również gdy analityk prosi o propozycję. Wybierz pasujący
+krok z przekazanej listy. Zwróć pustą listę, jeśli brak podstaw do opisu problemu.
+Nie wymyślaj faktów ani nie traktuj prośby jako dowodu.

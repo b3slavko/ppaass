@@ -126,7 +126,7 @@ class ArtifactSnapshot:
                 raise WorkflowPolicyError("Record unknown transition conditions.")
         ref = values.get("artifact_ref")
         if ref:
-            self._revision(ref["kind"], ref["id"], ref["revision"])
+            self.require_revision(ref["kind"], ref["id"], ref["revision"])
             self._active(ref["kind"], ref["id"])
         return values
 
@@ -165,7 +165,7 @@ class ArtifactSnapshot:
         self._stale()
         return item
 
-    def _revision(self, kind, item_id, revision):
+    def require_revision(self, kind, item_id, revision):
         item = self.get(kind, item_id)
         if item["revision"] != revision:
             raise WorkflowConflict("Stale artifact revision.")
@@ -175,7 +175,7 @@ class ArtifactSnapshot:
         self.snapshot["artifact_history"].append({"kind": kind, **deepcopy(item)})
 
     def edit(self, kind, item_id, revision, data):
-        item = self._revision(kind, item_id, revision)
+        item = self.require_revision(kind, item_id, revision)
         values = self._validate(kind, data)
         self._archive(kind, item)
         self._invalidate_dependents(kind, item_id)
@@ -191,7 +191,7 @@ class ArtifactSnapshot:
         return item
 
     def decide(self, kind, item_id, revision, decision, reason=None):
-        item = self._revision(kind, item_id, revision)
+        item = self.require_revision(kind, item_id, revision)
         if kind == "OPEN_QUESTION":
             if decision not in {"CONFIRM", "DEFER"} or not reason or not reason.strip():
                 raise WorkflowPolicyError("Question requires answer or deferral reason.")
@@ -281,7 +281,7 @@ class ArtifactSnapshot:
     def change_source(self, kind, item_id, revision, source=None, link_id=None, reason=None):
         if kind != "BUSINESS_FINDING":
             raise WorkflowPolicyError("Sources are supported only for business findings.")
-        item = self._revision(kind, item_id, revision)
+        item = self.require_revision(kind, item_id, revision)
         self._active(kind, item_id)
         links = deepcopy(item["source_refs"])
         if source is not None:
@@ -308,7 +308,7 @@ class ArtifactSnapshot:
         return item
 
     def review_sources(self, kind, item_id, revision, reviewed_ids):
-        item = self._revision(kind, item_id, revision)
+        item = self.require_revision(kind, item_id, revision)
         if kind != "BUSINESS_FINDING":
             raise WorkflowPolicyError("Only business finding sources can be reviewed.")
         links = item["source_refs"]
