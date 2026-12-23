@@ -7,7 +7,7 @@ test('synthetic analyst journey, keyboard, error and reload', async ({ page, req
   });
   expect(response.ok()).toBeTruthy();
   const evidence = await response.json();
-  await page.goto('http://127.0.0.1:5173');
+  await page.goto('http://127.0.0.1:5173/legacy');
   await page.getByLabel('Analysis identifier').fill("browser-" + Date.now());
   await page.getByRole('button', { name: 'Start analysis', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -418,4 +418,12 @@ test('quality gate keeps confirmed blockers until resolved and closes v2 read-on
   await expect(panel.getByText('Analiza zamknięta · tylko do odczytu')).toBeVisible();
   await expect(panel.getByText('Uruchom ocenę jakości',{exact:true})).toBeDisabled();
   await expect(page.getByText('Dodaj krok AS-IS',{exact:true})).toBeDisabled();
+});
+
+
+test('primary workspace exposes session context and navigation', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/');
+  await expect(page.getByRole('navigation', {name:'Nawigacja workspace'})).toBeVisible();
+  await expect(page.getByLabel('Kontekst analizy')).toBeVisible();
+  await expect(page.getByRole('log', {name:'Rozmowa'})).toBeVisible();
 });
