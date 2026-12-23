@@ -35,3 +35,19 @@ class NextBestActionSelector:
             "More process context is required.",
             True,
         )
+
+    def select_v2(self, snapshot: dict, status: str) -> NextAction:
+        """Project the current workflow without introducing new quality rules."""
+        from app.agent.artifacts import confirmed_scope_facts
+
+        if status == "COMPLETED":
+            return NextAction("ANALYSIS_COMPLETED", "Analiza zakończona.", False)
+        facts = confirmed_scope_facts(snapshot)
+        if not {"trigger", "outcome", "roles", "scope"} <= facts.keys():
+            return NextAction("CONFIRM_SCOPE", "Uzupełnij i potwierdź wymagany zakres.", True)
+        if not snapshot.get("quality_assessment") or not snapshot.get("quality_gate"):
+            return NextAction("REVIEW_QUALITY", "Potrzebna jest aktualna ocena jakości.", True)
+        gate = snapshot["quality_gate"]
+        if not gate["allowed"]:
+            return NextAction("RESOLVE_QUALITY_BLOCKER", gate["reason"], True)
+        return NextAction("COMPLETE_ANALYSIS", "Aktualna bramka pozwala zakończyć analizę.", True)

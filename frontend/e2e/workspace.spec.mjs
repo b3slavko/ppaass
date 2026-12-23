@@ -58,7 +58,7 @@ test('synthetic analyst journey, keyboard, error and reload', async ({ page, req
 
 test('coach trial keeps decisions and exports the context after reload', async ({page}) => {
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByLabel('Wiadomość').fill('Proces testowy A');
   await page.getByText('Wyślij').click();
   await page.getByText('Oceń odpowiedź').click();
@@ -102,7 +102,7 @@ test('incomplete LIVE configuration prevents starting a trial', async ({page}) =
   await page.route('**/trial/mode', route=>route.fulfill({json:{mode:'live',configuration:'missing_key'}}));
   await page.goto('http://127.0.0.1:5173/coach');
   await expect(page.getByRole('alert')).toContainText('PPAASS_OPENAI_API_KEY');
-  await expect(page.getByText('Rozpocznij próbę')).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Rozpocznij próbę',exact:true})).toBeDisabled();
 });
 
 test('coach renders Markdown without active content', async ({page}) => {
@@ -113,7 +113,7 @@ test('coach renders Markdown without active content', async ({page}) => {
     await route.fulfill({response,json});
   });
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByLabel('Wiadomość').fill('Agenda');
   await page.getByText('Wyślij').click();
   const reply = page.locator('.trial-reply');
@@ -125,7 +125,7 @@ test('coach renders Markdown without active content', async ({page}) => {
 
 test('long trial retains all messages and marks summarized context after reload', async ({page}) => {
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   for (let i = 1; i <= 4; i++) {
     await page.getByLabel('Wiadomość').fill('Test ' + i + ' ' + 'x'.repeat(3490));
     await page.getByText('Wyślij').click();
@@ -139,7 +139,7 @@ test('long trial retains all messages and marks summarized context after reload'
 
 test('analyst controls current decisions across reloads without a coach turn', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.locator('aside').getByText('Dodaj ustalenie',{exact:true}).click();
   await page.getByLabel('Treść ustalenia').fill('12 tygodni');
   await page.getByText('Zapisz ustalenie').click();
@@ -166,7 +166,7 @@ test('analyst controls current decisions across reloads without a coach turn', a
 
 test('proposal cards require approval and preserve revisions and rejection', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   async function send(text) {
     await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = '+text);
     await page.getByText('Wyślij').click();
@@ -210,7 +210,7 @@ test('partial reply stays visible and retry only restores the editable draft', a
     await route.fulfill({response,json});
   });
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   const draft = page.getByLabel('Wiadomość');
   await draft.fill('Termin 6 tygodni');
   await page.getByRole('button',{name:'Wyślij',exact:true}).click();
@@ -229,7 +229,7 @@ test('partial reply stays visible and retry only restores the editable draft', a
 
 test('analysis and process keep independent deadlines and statuses', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByLabel('Wiadomość').fill('Ustalam: Termin i harmonogram = 6 tygodni');
   await page.getByText('Wyślij').click();
   await page.getByLabel('Status biznesowy').selectOption('DECLARED');
@@ -252,7 +252,7 @@ test('analysis and process keep independent deadlines and statuses', async ({pag
 
 test('correct area and update a single process rule under a different name', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   async function propose(message){
     await page.getByLabel('Wiadomość').fill('Ustalam: '+message);
     await page.getByText('Wyślij').click();
@@ -285,7 +285,7 @@ test('correct area and update a single process rule under a different name', asy
 
 test('register summary shows the active rule after rejection', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   async function send(text) {
     await page.getByLabel('Wiadomość').fill(text);
     await page.getByText('Wyślij',{exact:true}).click();
@@ -312,7 +312,7 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
   });
   expect(response.ok()).toBeTruthy();
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByRole('button',{name:'Model procesu',exact:true}).click();
   await page.getByLabel('Nazwa kroku AS-IS').fill('Ewidencja sieci');
   await page.getByText('Dodaj krok AS-IS',{exact:true}).click();
@@ -380,7 +380,7 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
 
 test('quality gate keeps confirmed blockers until resolved and closes v2 read-only', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByRole('button',{name:'Model procesu',exact:true}).click();
   await page.getByLabel('Nazwa kroku AS-IS').fill('Ewidencja sieci');
   await page.getByText('Dodaj krok AS-IS',{exact:true}).click();
@@ -388,6 +388,8 @@ test('quality gate keeps confirmed blockers until resolved and closes v2 read-on
   const panel = page.getByRole('region',{name:'Ocena jakości'});
   await expect(panel.getByText('Zamknij analizę',{exact:true})).toBeDisabled();
 
+  const nba=page.getByRole('region',{name:'Kolejny krok'});
+  await expect(nba).toContainText('Uzupełnij i potwierdź zakres');
   async function scope(label,text){
     await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
     await panel.getByText('Uzupełnij · '+label,{exact:true}).click();
@@ -409,20 +411,24 @@ test('quality gate keeps confirmed blockers until resolved and closes v2 read-on
   await expect(panel.getByRole('heading',{name:'Potwierdzone blokady'})).toBeVisible();
 
   await scope('Rezultat procesu','Zaktualizowana ewidencja sieci');
+  await expect(nba).toContainText('Uruchom aktualną ocenę jakości');
   await expect(panel.getByText('Poprzednia ocena jest nieaktualna.',{exact:false})).toBeVisible();
   await expect(panel.getByText('Zamknij analizę',{exact:true})).toBeDisabled();
   await panel.getByText('Uruchom ocenę jakości',{exact:true}).click();
   await expect(panel.getByText('Rozstrzygnij potwierdzoną blokadę')).toBeVisible();
   await expect(panel.getByText('Zamknij analizę',{exact:true})).toBeDisabled();
+  await expect(nba).toContainText('Rozstrzygnij formalną blokadę');
   const blocker = panel.getByRole('listitem').filter({hasText:'Potwierdzona blokada'});
   await blocker.getByLabel('Uzasadnienie decyzji').fill('Odpowiedzialność potwierdzona przez właściciela');
   await blocker.getByText('Oznacz blokadę jako rozwiązaną').click();
   await expect(panel.getByText('Można zamknąć analizę')).toBeVisible();
+  await expect(nba).toContainText('Podejmij decyzję o zakończeniu');
   await panel.getByText('Zamknij analizę',{exact:true}).click();
   await expect(panel.getByText('Analiza zamknięta · tylko do odczytu')).toBeVisible();
   await page.reload();
   await page.getByRole('button',{name:'Jakość i dalsze kroki',exact:true}).click();
   await expect(panel.getByText('Analiza zamknięta · tylko do odczytu')).toBeVisible();
+  await expect(nba).toContainText('Analiza zakończona');
   await expect(panel.getByText('Uruchom ocenę jakości',{exact:true})).toBeDisabled();
   await expect(page.getByText('Dodaj krok AS-IS',{exact:true})).toBeDisabled();
 });
@@ -438,7 +444,7 @@ test('primary workspace exposes session context and navigation', async ({page}) 
 
 test('artifact navigation preserves unsent conversation draft', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/');
-  await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByLabel('Wiadomość').fill('Niewysłany szkic');
   for(const name of ['Model procesu','Ustalenia i źródła','Jakość i dalsze kroki','Kontekst analizy']){
     await page.getByRole('button',{name,exact:true}).click();
