@@ -305,7 +305,7 @@ test('register summary shows the active rule after rejection', async ({page})=>{
   await expect(page.locator('aside .trial-register')).toContainText('Aktywne ustalenia (1)');
 });
 
-test('PAC problem becomes a draft linked to a named PDF and process step', async ({page,request})=>{
+test('a PDF-backed PAC finding supports a recommendation that reopens after revision', async ({page,request})=>{
   const response = await request.post('http://127.0.0.1:5173/api/v1/projects/project-local/documents/ingest', {
     headers:{'X-Analyst-ID':'analyst-local','X-Project-ID':'project-local'},
     data:{filename:'approved.pdf'},
@@ -335,11 +335,43 @@ test('PAC problem becomes a draft linked to a named PDF and process step', async
   await expect(findings).toContainText('Korekta obniża terminowość ewidencji · Szkic');
   await expect(findings).toContainText('approved.pdf · wersja 1');
   await findings.getByText('Odczytaj stronę 1').click();
-  await expect(findings.locator('pre')).not.toBeEmpty();
+  await expect(findings.locator('pre')).toContainText('Synthetic');
   await findings.getByText('Historia wersji').click();
   await expect(findings).toContainText('Wersja 1 · Korekta obniża terminowość ewidencji');
   await expect(findings.getByText('Potwierdź ustalenie')).toBeDisabled();
   await findings.getByText('Sprawdziłem źródła').click();
   await findings.getByText('Potwierdź ustalenie').click();
   await expect(findings).toContainText('Korekta obniża terminowość ewidencji · Potwierdzone');
+  const recommendations = page.getByRole('region',{name:'Rekomendacje'});
+  await recommendations.getByText('Dodaj rekomendację',{exact:true}).click();
+  await recommendations.getByLabel('Potwierdzone ustalenie').selectOption({label:'Korekta obniża terminowość ewidencji'});
+  await recommendations.getByLabel('Proponowana zmiana').fill('Wyłącz czas korekty z pomiaru KPI');
+  await recommendations.getByLabel('Oczekiwana korzyść').fill('Porównywalny pomiar czasu ewidencji');
+  await recommendations.getByLabel('Warunki wdrożenia i kompromisy').fill('Zapisuj początek i koniec oczekiwania');
+  await recommendations.getByText('Zapisz szkic rekomendacji').click();
+  await expect(recommendations).toContainText('Wyłącz czas korekty z pomiaru KPI · Szkic');
+  await page.reload();
+  await recommendations.getByText('Wyłącz czas korekty z pomiaru KPI · Szkic',{exact:true}).click();
+  await expect(recommendations).toContainText('Porównywalny pomiar czasu ewidencji');
+  await expect(recommendations).toContainText('Zapisuj początek i koniec oczekiwania');
+  await recommendations.getByText('Otwórz ustalenie · Korekta obniża terminowość ewidencji').click();
+  await expect(findings).toContainText('Krok AS-IS · Ewidencja sieci');
+  await findings.getByText('Odczytaj stronę 1').click();
+  await expect(findings.locator('pre')).toContainText('Synthetic');
+  await recommendations.getByText('Potwierdź rekomendację').click();
+  await expect(recommendations).toContainText('Wyłącz czas korekty z pomiaru KPI · Potwierdzona');
+  await findings.getByText('Edytuj ustalenie biznesowe').click();
+  await findings.getByLabel('Nowa treść ustalenia').fill('Korekta obniża terminowość wybranych zadań ewidencji');
+  await findings.getByText('Zapisz nową wersję ustalenia').click();
+  await expect(recommendations).toContainText('Do ponownego przeglądu');
+  await expect(recommendations.getByText('Potwierdź rekomendację')).toBeDisabled();
+  await findings.getByText('Korekta obniża terminowość wybranych zadań ewidencji · Szkic',{exact:true}).click();
+  await findings.getByText('Sprawdziłem źródła').click();
+  await findings.getByText('Potwierdź ustalenie').click();
+  await expect(recommendations.getByText('Potwierdź rekomendację')).toBeEnabled();
+  await expect(recommendations).toContainText('Do ponownego przeglądu');
+  await recommendations.getByText('Historia rekomendacji').click();
+  await expect(recommendations).toContainText('Wersja 1 · Potwierdzona');
+  await recommendations.getByText('Potwierdź rekomendację').click();
+  await expect(recommendations).toContainText('Wyłącz czas korekty z pomiaru KPI · Potwierdzona');
 });

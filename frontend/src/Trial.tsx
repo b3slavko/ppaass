@@ -7,6 +7,7 @@ import {
 } from "./api/client";
 import {TrialDecisions, ProposalCard} from "./TrialDecisions";
 import {FindingForm, FindingsPanel} from "./TrialFindings";
+import {RecommendationsPanel} from "./TrialRecommendations";
 import "./trial.css";
 
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
@@ -161,7 +162,14 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             history={(record.snapshot.artifact_history ?? []).filter(item=>item.kind==="BUSINESS_FINDING")}
             disabled={locked} read={api.page}
             add={(label,done)=>void update(()=>api.activities(record,label),done)}
-            confirm={item=>void update(()=>api.confirmFinding(record,item),()=>{})}/>
+            confirm={item=>void update(()=>api.confirmFinding(record,item),()=>{})}
+            edit={(item,problem,done)=>void update(()=>api.editFinding(record,item,problem),done)}/>
+          <RecommendationsPanel key={record.workflow_id} findings={record.snapshot.business_findings ?? []}
+            items={record.snapshot.recommendations ?? []}
+            history={(record.snapshot.artifact_history ?? []).filter(item=>item.kind==="RECOMMENDATION")}
+            disabled={locked}
+            save={(data,item,done)=>void update(()=>api.saveRecommendation(record,data,item),done)}
+            confirm={item=>void update(()=>api.confirmRecommendation(record,item),()=>{})}/>
           <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             restore={version=>void update(()=>api.restore(record,version),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
