@@ -1,21 +1,51 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import type {
   BusinessFinding, CatalogueDocument, FindingDraft, Proposal, TrialActivity, TrialSource,
 } from "./api/client";
 
 type PageReader = (source:TrialSource)=>Promise<{text:string}>;
 
-function PagePreview({source, read}: {source:TrialSource; read:PageReader}) {
-  const [text,setText] = useState<string>();
+function PagePreview({source, read, context}: {source:TrialSource; read:PageReader; context?:string}) {
+  const [result,setResult] = useState<{text:string}|{error:true}>();
+  const [open,setOpen] = useState(false);
   const [busy,setBusy] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const generation = useRef(0);
+  useEffect(()=>()=>{generation.current++;},[]);
+  useEffect(()=>{if(open)heading.current?.focus();},[open]);
+  function close(){
+    generation.current++;
+    setOpen(false);setBusy(false);setResult(undefined);
+    trigger.current?.focus();
+  }
+  async function inspect(){
+    const token=++generation.current;
+    setOpen(true);setBusy(true);setResult(undefined);
+    try {
+      const page=await read({document_id:source.document_id,version_id:source.version_id,page_number:source.page_number});
+      if(token===generation.current)setResult({text:page.text});
+    } catch {
+      if(token===generation.current)setResult({error:true});
+    } finally {
+      if(token===generation.current)setBusy(false);
+    }
+  }
   return <>
-    <button type="button" disabled={busy} onClick={async ()=>{
-      setBusy(true);
-      try {setText((await read(source)).text);}
-      catch {setText("Nie udało się odczytać tej strony.");}
-      finally {setBusy(false);}
-    }}>Odczytaj stronę {source.page_number}</button>
-    {text!==undefined && <pre className="trial-register">{text}</pre>}
+    <button ref={trigger} type="button" aria-expanded={open} disabled={busy} onClick={()=>void inspect()}>
+      Odczytaj stronę {source.page_number}
+    </button>
+    {open && <section className="evidence-inspector" aria-label="Podgląd źródła">
+      <h3 ref={heading} tabIndex={-1}>Podgląd źródła</h3>
+      {context && <p>{context}</p>}
+      <dl><dt>Dokument</dt><dd>{source.document_id}</dd>
+        <dt>Identyfikator wersji</dt><dd>{source.version_id}</dd>
+        <dt>Strona</dt><dd>{source.page_number}</dd></dl>
+      {busy && <p role="status">Odczyt wskazanej wersji…</p>}
+      {result && ("error" in result ? <p role="alert">Źródło niedostępne. Nie zastąpiono go inną wersją.</p> :
+        <pre className="trial-register">{result.text}</pre>)}
+      <button type="button" onClick={close}>Wróć do artefaktu</button>
+    </section>}
   </>;
 }
 
@@ -78,7 +108,7 @@ export function FindingForm({card,activities,load,read,disabled,save}: {
       <label>Strona PDF<input type="number" min={1} max={selected?.page_count ?? 1}
         value={Number.isNaN(page) ? "" : page} onChange={event=>setPage(event.target.valueAsNumber)}
         required/></label>
-      {source && <PagePreview key={`${version}/${page}`} source={source} read={read}/>}
+      {source && <PagePreview key={`${doc}/${version}/${page}`} source={source} read={read} context="Szkic ustalenia biznesowego"/>}
       <button type="submit" className="send" disabled={!activeStep || !source || !problem.trim() || stale}>
         Zapisz szkic ze źródłem
       </button>
@@ -126,7 +156,7 @@ function FindingView({item,activities,history,disabled,read,confirm,edit}: {
       item.source_refs.length ? "Źródło podpięte" : "Brak źródła"}</p>
     {item.source_refs.map(source=><div key={source.link_id}>
       <p>{source.filename ?? source.document_id} · wersja {source.version_number ?? source.version_id}</p>
-      <PagePreview source={source} read={read}/>
+      <PagePreview key={`${source.document_id}/${source.version_id}/${source.page_number}`} source={source} read={read} context={`Ustalenie · wersja ${item.revision}`}/>
     </div>)}
     {item.status==="DRAFT" && item.source_refs.length>0 && <>
       <label><input type="checkbox" checked={reviewed} disabled={disabled}

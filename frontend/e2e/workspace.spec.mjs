@@ -337,6 +337,11 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
   await expect(findings).toContainText('approved.pdf · wersja 1');
   await findings.getByText('Odczytaj stronę 1').click();
   await expect(findings.locator('pre')).toContainText('Synthetic');
+  const inspector=findings.getByRole('region',{name:'Podgląd źródła'});
+  await expect(inspector).toContainText('Identyfikator wersji');
+  await inspector.getByRole('button',{name:'Wróć do artefaktu'}).click();
+  await expect(findings.getByRole('button',{name:'Odczytaj stronę 1'})).toBeFocused();
+  await expect(inspector).toHaveCount(0);
   await findings.getByText('Historia wersji').click();
   await expect(findings).toContainText('Wersja 1 · Korekta obniża terminowość ewidencji');
   await expect(findings.getByText('Potwierdź ustalenie')).toBeDisabled();
