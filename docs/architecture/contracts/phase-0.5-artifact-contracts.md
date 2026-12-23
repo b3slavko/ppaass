@@ -153,3 +153,9 @@ POST `/{workflow_id}/conversation/memory/restore` takes operation_id, expected_v
 The workflow response includes a derived register_summary for trials. Standalone summary commands snapshot that same data as a chat reply with provider register and zero model invocations. Counts exclude withdrawn entries and unclassified legacy material. Other requests may invoke PAC.
 
 Trial reply v8 includes structured references containing the entry ID, status and exact current text. The server suppresses replies with invalid references or the obsolete CONFIRMED_FACT label and records REGISTER_MISMATCH. The check covers structured references and the status label. Model-written prose still requires analyst review. The context includes rejected text and the corresponding current entry when available. Knowledge extractor v2 treats reported practices as declarations unless explicit verification is supplied.
+
+### DR-LIVE-10 • follow-up after rejection
+
+Trial reply v9 includes a boolean `extract_knowledge`. The backend calls the extractor only when the coach classifies the current message as containing an addition or change to the register and the reply references pass validation. A question, interpretation or request for a draft alone uses the coach only. The extractor still validates proposed entries and every write requires an explicit analyst action.
+
+For a relevant rejected proposal, the coach should identify the rejection and use the active entry with its recorded status. A rejected value cannot become the basis for measurement or IT requirements. Structured references are verified against the register. Assessment of generated advice remains part of dry runs.

@@ -9,7 +9,7 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, TaskModel
 from app.config import settings
 
-PROMPT = "knowledge-extractor-v2"
+PROMPT = "knowledge-extractor-v3"
 SCHEMA = "knowledge-cards-v1"
 SYSTEM = files("app.agent").joinpath("extractor.md").read_text(encoding="utf-8")
 

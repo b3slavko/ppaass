@@ -84,14 +84,14 @@ def test_only_trial_requests_use_strict_schema(urlopen):
 
     urlopen.return_value = FakeResponse({
         "choices": [{"finish_reason": "stop", "message": {
-            "content": '{"reply":"ok","proposals":[]}'}}]})
+            "content": '{"reply":"ok","references":[],"extract_knowledge":false}'}}]})
     coach = replace(task(), model="gpt-4.1-mini", task_type="COACH")
     context = TaskContext("p", "a", "TRIAL", (ContextSegment("analyst", "1", "m"),), "c")
     trial_reply(context, coach)
     fmt = json.loads(urlopen.call_args.args[0].data)["response_format"]
     assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True
     schema = fmt["json_schema"]["schema"]
-    assert schema["required"] == ["reply", "references"]
+    assert schema["required"] == ["reply", "extract_knowledge", "references"]
     from app.agent.trial_proposals import EXTRACTION_SCHEMA
     extractor = replace(coach, task_type="EXTRACTOR", output_schema=EXTRACTION_SCHEMA,
                         versions=("knowledge-extractor-v1", "knowledge-cards-v1"))

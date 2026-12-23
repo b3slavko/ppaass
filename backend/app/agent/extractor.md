@@ -27,3 +27,7 @@ Jedna karta na temat. text to wyłącznie treść ustalenia (1–500 znaków),
 np. „Odpowiedź na reklamację następuje w ciągu 5 dni roboczych”.
 W recommendation umieść osobno proponowane działanie (do 500 znaków lub pusty ciąg),
 w impact skutki zmiany (1–500 znaków). Nie wpisuj zaleceń ani historii zmian do text.
+
+Nie twórz kart o znaczeniu samej prośby, o tym, czego trzeba się dowiedzieć, ani
+z treści projektu materiału. Przy mieszanej wiadomości analizuj tylko nowe
+twierdzenia analityka. Odesłanie do dawniejszej wartości nie jest twierdzeniem.

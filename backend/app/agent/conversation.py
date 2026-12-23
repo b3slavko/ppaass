@@ -11,7 +11,12 @@ from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_memory import decision_context, history_segments
 from app.agent.trial_proposals import Proposal, prepare, resolve, restore, save_entry
-from app.agent.trial_register import coach_history, register_summary, summary_request
+from app.agent.trial_register import (
+    coach_history,
+    register_summary,
+    rejection_notice,
+    summary_request,
+)
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -158,11 +163,14 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         record = service.get(workflow_id, context)
         if record.state_version != version:
             raise WorkflowConflict()
+        reply = None if failure else (
+            rejection_notice(turns, events, result.references) + result.suggestions[0]
+        )
         turns.append({
             "proposals": prepare(snapshot.get("memory_events", []), result.proposals),
             "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
             "started_at": started, "finished_at": now(), "duration_ms": elapsed,
-            "mode": mode, "message": message, "reply": None if failure else result.suggestions[0],
+            "mode": mode, "message": message, "reply": reply,
             "error_code": failure, "diagnostic": diagnostic, "warnings": list(result.warnings),
             "outcome": "failed" if failure else ("partial" if result.warnings else "success"),
             "provider": result.provider, "model": result.model,

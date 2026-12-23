@@ -48,3 +48,17 @@ def test_references_require_current_text_and_status():
     assert not valid_references([{**ref, "text": "5 dni"}], memory)
     assert not valid_references([{**ref, "status": "DECISION"}], memory)
     assert not valid_references([ref], {"LEGACY": memory["PROCESS"]})
+
+
+def test_rejection_notice_applies_to_the_cited_unchanged_entry():
+    from app.agent.trial_register import rejection_notice
+
+    events = [{"topic": "Limit", "area": "PROCESS", "state_version": 2,
+               "status": "OPEN", "text": "2 dni"}]
+    ref = {"entry_id": 2}
+    turns = [{"proposals": [{"target_id": 2, "base_version": 2,
+                             "resolution": {"action": "REJECT"}}]}]
+    assert "odrzucił proponowaną zmianę" in rejection_notice(turns, events, [ref])
+    assert not rejection_notice(turns, events, [])
+    updated = [*events, {**events[0], "state_version": 4}]
+    assert not rejection_notice(turns, updated, [ref])

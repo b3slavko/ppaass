@@ -81,3 +81,22 @@ def valid_references(refs, memory):
         if not entry or ref != {key: entry[key] for key in ("entry_id", "text", "status")}:
             return False
     return True
+
+
+def rejection_notice(turns, events, references):
+    """Show an unresolved entry's rejection using recorded decisions."""
+    cited = {ref["entry_id"] for ref in references or ()}
+    if not cited:
+        return ""
+    active = {e["entry_id"]: e for e in register(events).values()
+              if e["status"] != "WITHDRAWN" and e["entry_id"] in cited}
+    for turn in reversed(turns):
+        for card in turn.get("proposals", []):
+            decision = card.get("resolution") or {}
+            entry = active.get(card.get("target_id"))
+            if (decision.get("action") == "REJECT" and entry
+                    and entry["state_version"] == card["base_version"]):
+                return ("**Decyzja w rejestrze.** Analityk odrzucił proponowaną zmianę "
+                        "przywołanego ustalenia. Odrzucona wartość nie wchodzi do wymagań. "
+                        "Aktualny wpis zachowuje wartość i status z rejestru.\n\n")
+    return ""

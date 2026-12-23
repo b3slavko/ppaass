@@ -239,7 +239,8 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
   - DR-LIVE-06 (#82, PR #89). Owner selected B with separate analysis and process registers, source validation, conflict checks and independent business status. LIVE exposed two names for one complaint rule and wrong classification.
   - DR-LIVE-07 (#82, PR #89). Owner selected B. Stable entry IDs, editable destination, source from the analyst turn and separate recommendations. LIVE exposed accidental replacement of the business context by a response rule.
   - DR-LIVE-08 (#82, PR #89). Owner selected C, separate extraction and deliberate replacement with history restoration. Windows launch uses root .env and Uvicorn reload. Live verified extraction and stored rejection. Coach misreported the current rule.
-  - DR-LIVE-09 (#82, PR #89). Owner selected B. Direct register summaries, reference validation and a bounded synthetic LIVE runner. LIVE verification pending.
+  - DR-LIVE-09 (#82, PR #89). Owner selected B. Direct register summaries, reference validation and a bounded synthetic LIVE runner. LIVE passed the register summary. Follow-up found extra cards and ambiguous rejection wording.
+  - DR-LIVE-10 (#82, PR #89). Synthetic LIVE rejection regression passed in five calls in one workflow. No cards for KPI advice or email drafts. The active two-day rule survived and the final reply explained the five-day rejection. Ready for PR review.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 

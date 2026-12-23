@@ -149,3 +149,9 @@ uv run --locked python scripts/run_live_trial.py --live --output "$env:TEMP/ppaa
 ```
 
 The runner checks field classifications, automatic matching and the resulting register. Review the saved coach replies for the quality of advice and generated materials.
+
+### DR-LIVE-10 • advice after rejection
+
+Seed the active two-day rule and related synthetic entries. Ask about a five-day change, reject its card, and ask for KPI guidance and a draft email. Verify both interpretive turns leave the active register unchanged and create no cards. A reply citing the unchanged active entry includes a notice from the register when the analyst rejected a proposal based on that entry version. The notice is separate from the draft and the draft remains subject to review.
+
+The synthetic LIVE trial exercised a proposal, a local summary, KPI guidance and two email drafts in one workflow. It used five provider calls. Both drafts left the register unchanged. The final draft identified the five-day proposal as rejected and reported the active two-day limit as requiring confirmation.

@@ -57,8 +57,9 @@ class LiveAgentTaskAdapter:
         extraction = None
         references = None
         if task_context.task_type == "TRIAL":
-            answer, result, references = trial_reply(task_context, task)
-            proposals, warnings, extraction = extract(task_context)
+            answer, result, references, should_extract = trial_reply(task_context, task)
+            if should_extract:
+                proposals, warnings, extraction = extract(task_context)
             if references is None:
                 warnings = ("REGISTER_MISMATCH", *warnings)
         else:
