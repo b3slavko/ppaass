@@ -254,4 +254,20 @@ Owner accepted variant A: A01–A05 in 82.3.3; A06 (v2 completion and current qu
 
 ### PR #92 review follow-up
 
-R01: persist contextual AI coverage counts, expose partial coverage in the workspace and retain it in assessment history/export. Formal mandatory rule policy is unchanged. Regression verification passed all four CI jobs ([run 51434815730](https://github.com/b3slavko/ppaass/actions/runs/51434815730)). Owner accepted PR #92 and squash merged it on 2026-12-23 (efb52b7). 82.3.5 complete. Next active step: 82.4 — authorized synthetic LIVE functional dry-run, local regression retests and readiness evidence. Participant sessions remain blocked pending readiness decision.
+R01: persist contextual AI coverage counts, expose partial coverage in the workspace and retain it in assessment history/export. Formal mandatory rule policy is unchanged. Regression verification passed all four CI jobs ([run 51434815730](https://github.com/b3slavko/ppaass/actions/runs/51434815730)). Owner accepted PR #92 and squash merged it on 2026-12-23 (efb52b7). 82.3.5 complete. Next active step: 82.3.6 — workspace UX consolidation (#93), before 82.4 authorized synthetic LIVE functional dry-run, local regression retests and readiness evidence. Participant sessions remain blocked pending readiness decision.
+
+
+### 82.3.6 — Workspace UX consolidation (owner-approved variant B)
+
+Owner approved variant B on 2026-12-23. Track execution in [Issue #93](https://github.com/b3slavko/ppaass/issues/93), under #82. 82.3.5 remains complete. 82.3.6 is a prerequisite for 82.4 and participant readiness.
+
+| Package | Scope | Status |
+|---|---|---|
+| UX-A | Shared shell, primary entry and navigation | Ready |
+| UX-B | Artifact host and four dedicated views | Pending |
+| UX-C | Authoritative next action and status | Pending |
+| UX-D | Contextual version-pinned evidence inspector | Pending |
+| UX-E | Responsive layout, keyboard access and Polish UI | Pending |
+| UX-F | Regression E2E and documentation | Pending |
+
+Acceptance criteria and focused PR boundaries are recorded in #93. Estimated 34–56 engineering hours. Preserve current v2 workflow, explicit analyst decisions, drafts, history, source provenance, completion lock, export, formal quality policy and mock-only CI. No new business capabilities or paid calls. Separate approval required for domain/API changes if authoritative next-action data is insufficient. Exactly three participant sessions remain blocked until 82.4 readiness and applicable approvals. Empirical UX validation remains pending.
