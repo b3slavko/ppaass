@@ -140,9 +140,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   return <main className="trial">
     <header><strong><span>P</span> Process Analysis Coach</strong>
       <b>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</b>
-      <a href="/">Widok procesu</a></header>
+      <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
+    <nav className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation">Rozmowa</a><a href="#workspace-artifacts">Artefakty analizy</a></nav>
     <div className="trial-body">
-      <aside>
+      <aside id="workspace-artifacts" aria-label="Artefakty analizy">
         <small>SESJA TESTOWA</small>
         <h2>{record ? "Próba " + record.workflow_id.slice(0,8) : "Nowa próba"}</h2>
         <p>{mode === "mock" ? "Symulacja • Odpowiedzi scenariuszowe bez wywołań AI." :
@@ -186,7 +187,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
         </>}
       </aside>
-      <div className="trial-chat">
+      <div className="trial-chat" id="workspace-conversation">
         <div className="trial-history" ref={thread} role="log" aria-label="Rozmowa">
           <h1>Jakie zadanie otrzymujesz?</h1>
           <p>Opisz potrzebę biznesową i dostępne materiały. Zaczniemy od ustalenia celu, planu i osób, z którymi warto go potwierdzić.</p>

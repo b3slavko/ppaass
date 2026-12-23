@@ -65,3 +65,8 @@
 .trial-findings details{overflow-wrap:anywhere}
 .trial-recommendations :is(select,textarea){display:block;width:100%;margin:4px 0 10px;padding:7px;box-sizing:border-box;font:inherit}
 .trial-recommendations fieldset{margin:8px 0;padding:12px;border:1px solid #9db1bc;border-radius:8px;min-width:0}
+
+.workspace-context{margin-left:auto;display:flex;flex-direction:column;overflow-wrap:anywhere;min-width:0}
+.workspace-nav{display:flex;gap:16px;padding:8px 3vw;border-bottom:1px solid #dfe7ea;flex-wrap:wrap}
+.trial .workspace-nav a{margin:0;padding:4px 8px}
+.trial :focus-visible{outline:2px solid #086956;outline-offset:3px}
