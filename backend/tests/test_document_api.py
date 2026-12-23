@@ -1302,3 +1302,23 @@ def test_v2_quality_timeout_is_reconciled_without_redispatch(document_api, monke
     assert snapshot["quality_assessment"] == first.json()["snapshot"]["quality_assessment"]
     assert client.post(path, headers=HEADERS, json=body).json() == failed.json()
     assert calls == ["QUALITY_REVIEW"]
+
+
+def test_v2_quality_context_coverage_is_persisted_and_exported(document_api):
+    url, record = start_workflow()
+    version = record["state_version"]
+    for field in ("purpose", "trigger", "outcome", "boundary", "roles"):
+        response = client.put(url+"/scope", headers=HEADERS, json={
+            "field": field, "text": "x" * 3900, "expected_revision": 0,
+            "expected_version": version, "operation_id": field,
+        })
+        assert response.is_success, response.text
+        version = response.json()["state_version"]
+    response = client.post(url+"/quality/review", headers=HEADERS, json={
+        "operation_id": "coverage", "expected_version": version,
+    })
+    assert response.is_success, response.text
+    coverage = response.json()["snapshot"]["quality_assessment"]["context_coverage"]
+    assert coverage == {"included_artifacts": 2, "omitted_artifacts": 3}
+    trace = client.get(url+"/conversation", headers=HEADERS).json()["quality"]
+    assert trace["quality_assessment"]["context_coverage"] == coverage

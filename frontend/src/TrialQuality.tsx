@@ -114,6 +114,11 @@ export function TrialQuality({record,locked,scope,confirmScope,review,decide,com
         " Sprawdź konfigurację dostawcy lub ponów ocenę po usunięciu błędu."}</p>}
     {current ? <>
       <p>Ocena wersji {current.assessed_state_version} · {current.provider} / {current.model}</p>
+      {!!current.context_coverage?.omitted_artifacts && <p role="alert">
+        Niepełna ocena kontekstowa AI: uwzględniono {current.context_coverage.included_artifacts},
+        pominięto {current.context_coverage.omitted_artifacts} artefaktów. Sprawdź pominięty zakres ręcznie.
+        Wynik reguł obowiązkowych jest niezależny od tej oceny.
+      </p>}
       <ul>{current.rule_outcomes?.map(rule=>{
         const field = fieldByRule[rule.rule_id];
         return <li key={rule.rule_id}>{field ? <a href={"#scope-"+field}>{scopeLabels[field]}</a>
@@ -128,6 +133,7 @@ export function TrialQuality({record,locked,scope,confirmScope,review,decide,com
       <summary>Historia ocen</summary>
       <ul>{history.map(item=><li key={item.assessment_id}>
         Wersja {item.assessed_state_version} · {item.findings.length} uwag
+        {!!item.context_coverage?.omitted_artifacts && <> · Niepełna ocena ({item.context_coverage.omitted_artifacts} pominiętych)</>}
       </li>)}</ul>
     </details>}
     {!completed && <button className="send" disabled={locked || !current || !gate?.allowed}

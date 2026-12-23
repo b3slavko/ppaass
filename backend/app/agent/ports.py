@@ -153,6 +153,12 @@ class QualityEngineAssessmentAdapter:
             context_text or "No structured process facts.", evidence,
         )
         payload = asdict(assessment)
+        if workflow_snapshot.get("schema_version") == 2:
+            context = json.loads(context_text)
+            payload["context_coverage"] = {
+                "included_artifacts": len(context["artifacts"]),
+                "omitted_artifacts": context["omitted_artifacts"],
+            }
         for finding in payload["findings"]:
             for ref in finding["evidence_refs"]:
                 key = (ref["source_id"], ref["source_version"])

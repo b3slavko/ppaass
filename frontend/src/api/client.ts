@@ -105,6 +105,7 @@ export type QualityFinding = {
 };
 export type QualityAssessment = {
   assessment_id:string; assessed_state_version?:number; provider:string; model:string;
+  context_coverage?:{included_artifacts:number; omitted_artifacts:number};
   prompt_version:string; schema_version:string; findings:QualityFinding[];
   rule_outcomes?:Array<{rule_id:string; status:string; rationale:string}>;
 };
