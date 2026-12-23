@@ -264,8 +264,8 @@ Owner approved variant B on 2026-12-23. Track execution in [Issue #93](https://g
 | Package | Scope | Status |
 |---|---|---|
 | UX-A | Shared shell, primary entry and navigation | Complete — PR #94 merged; CI 51440471334 passed |
-| UX-B | Artifact host and four dedicated views | Active |
-| UX-C | Authoritative next action and status | Pending |
+| UX-B | Artifact host and four dedicated views | Complete — PR #95 merged; CI 51455189728 passed |
+| UX-C | Authoritative next action and status | Active |
 | UX-D | Contextual version-pinned evidence inspector | Pending |
 | UX-E | Responsive layout, keyboard access and Polish UI | Pending |
 | UX-F | Regression E2E and documentation | Pending |
