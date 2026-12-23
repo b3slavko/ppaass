@@ -74,3 +74,6 @@
 .trial [hidden]{display:none!important}
 .workspace-nav button[aria-pressed=true]{background:#086956;color:white;border-color:#086956}
 .trial-body{grid-template-columns:clamp(300px,38vw,600px) minmax(0,1fr)}
+
+.workspace-next{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 3vw;border-bottom:1px solid #dfe7ea}
+.workspace-next small{flex-basis:100%}

@@ -143,6 +143,15 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       <b>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</b>
       <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
     <nav className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation">Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><button key={kind} type="button" aria-pressed={view===kind} onClick={()=>setView(kind)}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</button>)}</nav>
+    <section className="workspace-next" aria-label="Kolejny krok">
+      <strong>Kolejny krok</strong>
+      {blocked ? <p>Sprawdź stan po niepewnym wyniku operacji.</p> : !record ? <p>Rozpocznij próbę.</p> : (()=>{
+        const action=record.snapshot.next_action?.action;
+        const labels:Record<string,string>={CONFIRM_SCOPE:"Uzupełnij i potwierdź zakres",REVIEW_QUALITY:"Uruchom aktualną ocenę jakości",RESOLVE_QUALITY_BLOCKER:"Rozstrzygnij formalną blokadę",COMPLETE_ANALYSIS:"Podejmij decyzję o zakończeniu",ANALYSIS_COMPLETED:"Analiza zakończona"};
+        return action && labels[action] ? <><span>{labels[action]}</span>{action!=="ANALYSIS_COMPLETED" && <button type="button" onClick={()=>setView(action==="CONFIRM_SCOPE"?"context":"quality")}>Przejdź do kroku</button>}</> : <span>Brak aktualnej rekomendacji. Kontynuuj rozmowę.</span>;
+      })()}
+      {record?.snapshot.quality_gate && !record.snapshot.quality_gate.allowed && <small>Formalna bramka: niespełniona. Szczegóły w widoku jakości.</small>}
+    </section>
     <div className="trial-body">
       <aside id="workspace-artifacts" aria-label="Artefakty analizy" onClick={event=>{
         const link=(event.target as HTMLElement).closest("a[href^='#']");

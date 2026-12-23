@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation, ToBe
 from app.agent.conversation import apply_turn
+from app.agent.next_best_action import NextBestActionSelector
 from app.agent.service import AgentWorkflowService
 from app.agent.trial_coach import readiness
 from app.agent.trial_proposals import Area, BusinessStatus, Category, Topic
@@ -94,6 +96,10 @@ def serialize(record):
     if "turns" in snapshot:
         summary = register_summary(snapshot.get("memory_events", []))
         snapshot = {**snapshot, "register_summary": summary}
+    if snapshot.get("schema_version") == 2:
+        snapshot = {**snapshot, "next_action": asdict(
+            NextBestActionSelector().select_v2(snapshot, record.status)
+        )}
     return {
         "workflow_id": record.id,
         "analysis_id": record.analysis_id,
