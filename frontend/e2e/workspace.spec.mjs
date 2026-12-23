@@ -313,6 +313,7 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
   expect(response.ok()).toBeTruthy();
   await page.goto('http://127.0.0.1:5173/coach');
   await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Model procesu',exact:true}).click();
   await page.getByLabel('Nazwa kroku AS-IS').fill('Ewidencja sieci');
   await page.getByText('Dodaj krok AS-IS',{exact:true}).click();
   await expect(page.locator('aside')).toContainText('Ewidencja sieci');
@@ -351,6 +352,7 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
   await recommendations.getByText('Zapisz szkic rekomendacji').click();
   await expect(recommendations).toContainText('Wyłącz czas korekty z pomiaru KPI · Szkic');
   await page.reload();
+  await page.getByRole('button',{name:'Ustalenia i źródła',exact:true}).click();
   await recommendations.getByText('Wyłącz czas korekty z pomiaru KPI · Szkic',{exact:true}).click();
   await expect(recommendations).toContainText('Porównywalny pomiar czasu ewidencji');
   await expect(recommendations).toContainText('Zapisuj początek i koniec oczekiwania');
@@ -379,17 +381,21 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
 test('quality gate keeps confirmed blockers until resolved and closes v2 read-only', async ({page})=>{
   await page.goto('http://127.0.0.1:5173/coach');
   await page.getByText('Rozpocznij próbę').click();
+  await page.getByRole('button',{name:'Model procesu',exact:true}).click();
   await page.getByLabel('Nazwa kroku AS-IS').fill('Ewidencja sieci');
   await page.getByText('Dodaj krok AS-IS',{exact:true}).click();
+  await page.getByRole('button',{name:'Jakość i dalsze kroki',exact:true}).click();
   const panel = page.getByRole('region',{name:'Ocena jakości'});
   await expect(panel.getByText('Zamknij analizę',{exact:true})).toBeDisabled();
 
   async function scope(label,text){
+    await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
     await panel.getByText('Uzupełnij · '+label,{exact:true}).click();
     await panel.getByLabel(label,{exact:true}).fill(text);
     await panel.getByText('Zapisz zakres',{exact:true}).click();
     await panel.getByText('Potwierdź · '+label,{exact:true}).click();
     await expect(panel.getByText(text+' · Potwierdzone',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Jakość i dalsze kroki',exact:true}).click();
   }
   await scope('Zdarzenie uruchamiające','Zgłoszenie z instalacji');
   await scope('Role odpowiedzialne','Pracownik ewidencji');
@@ -415,6 +421,7 @@ test('quality gate keeps confirmed blockers until resolved and closes v2 read-on
   await panel.getByText('Zamknij analizę',{exact:true}).click();
   await expect(panel.getByText('Analiza zamknięta · tylko do odczytu')).toBeVisible();
   await page.reload();
+  await page.getByRole('button',{name:'Jakość i dalsze kroki',exact:true}).click();
   await expect(panel.getByText('Analiza zamknięta · tylko do odczytu')).toBeVisible();
   await expect(panel.getByText('Uruchom ocenę jakości',{exact:true})).toBeDisabled();
   await expect(page.getByText('Dodaj krok AS-IS',{exact:true})).toBeDisabled();
@@ -426,4 +433,15 @@ test('primary workspace exposes session context and navigation', async ({page}) 
   await expect(page.getByRole('navigation', {name:'Nawigacja workspace'})).toBeVisible();
   await expect(page.getByLabel('Kontekst analizy')).toBeVisible();
   await expect(page.getByRole('log', {name:'Rozmowa'})).toBeVisible();
+});
+
+
+test('artifact navigation preserves unsent conversation draft', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Wiadomość').fill('Niewysłany szkic');
+  for(const name of ['Model procesu','Ustalenia i źródła','Jakość i dalsze kroki','Kontekst analizy']){
+    await page.getByRole('button',{name,exact:true}).click();
+    await expect(page.getByLabel('Wiadomość')).toHaveValue('Niewysłany szkic');
+  }
 });

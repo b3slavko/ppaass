@@ -70,3 +70,7 @@
 .workspace-nav{display:flex;gap:16px;padding:8px 3vw;border-bottom:1px solid #dfe7ea;flex-wrap:wrap}
 .trial .workspace-nav a{margin:0;padding:4px 8px}
 .trial :focus-visible{outline:2px solid #086956;outline-offset:3px}
+
+.trial [hidden]{display:none!important}
+.workspace-nav button[aria-pressed=true]{background:#086956;color:white;border-color:#086956}
+.trial-body{grid-template-columns:clamp(300px,38vw,600px) minmax(0,1fr)}

@@ -46,6 +46,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const [configuration, setConfiguration] = useState("");
   const [mode, setMode] = useState("");
   const [record, setRecord] = useState<WorkflowRecord>();
+  const [view,setView] = useState<"context"|"process"|"findings"|"quality">("context");
   const [draft, setDraft] = useState("");
   const [requestFinding,setRequestFinding] = useState(false);
   const [notes, setNotes] = useState<Record<string,string>>({});
@@ -141,9 +142,14 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     <header><strong><span>P</span> Process Analysis Coach</strong>
       <b>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</b>
       <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
-    <nav className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation">Rozmowa</a><a href="#workspace-artifacts">Artefakty analizy</a></nav>
+    <nav className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation">Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><button key={kind} type="button" aria-pressed={view===kind} onClick={()=>setView(kind)}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</button>)}</nav>
     <div className="trial-body">
-      <aside id="workspace-artifacts" aria-label="Artefakty analizy">
+      <aside id="workspace-artifacts" aria-label="Artefakty analizy" onClick={event=>{
+        const link=(event.target as HTMLElement).closest("a[href^='#']");
+        const anchor=link?.getAttribute("href")?.slice(1);
+        if(anchor){const target=anchor.startsWith("scope-")?"context":anchor.startsWith("activity-")?"process":anchor.startsWith("finding-")||anchor.startsWith("recommendation-")?"findings":undefined;
+          if(target){event.preventDefault();setView(target);requestAnimationFrame(()=>{const el=document.getElementById(anchor);if(el instanceof HTMLDetailsElement)el.open=true;el?.scrollIntoView({block:"nearest"});});}}
+      }}>
         <small>SESJA TESTOWA</small>
         <h2>{record ? "Próba " + record.workflow_id.slice(0,8) : "Nowa próba"}</h2>
         <p>{mode === "mock" ? "Symulacja • Odpowiedzi scenariuszowe bez wywołań AI." :
@@ -158,11 +164,15 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           <button disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</button>
+          <div hidden={view!=="context"}>
           {record.snapshot.register_summary && <details>
             <summary>Stan zapisanej wiedzy</summary>
             <pre className="trial-register">{record.snapshot.register_summary}</pre>
           </details>}
-          <FindingsPanel key={record.workflow_id} activities={activities}
+          </div>
+          <div hidden={view!=="process"}><FindingsPanel section="process" key={record.workflow_id} activities={activities} findings={[]} history={[]} disabled={locked} read={api.page} add={(label,done)=>void update(()=>api.activities(record,label),done)} confirm={()=>{}} edit={()=>{}}/></div>
+          <div hidden={view!=="findings"}>
+          <FindingsPanel section="findings" key={record.workflow_id} activities={activities}
             findings={record.snapshot.business_findings ?? []}
             history={(record.snapshot.artifact_history ?? []).filter(item=>item.kind==="BUSINESS_FINDING")}
             disabled={locked} read={api.page}
@@ -175,16 +185,17 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             disabled={locked}
             save={(data,item,done)=>void update(()=>api.saveRecommendation(record,data,item),done)}
             confirm={item=>void update(()=>api.confirmRecommendation(record,item),()=>{})}/>
-          {record.snapshot.turns && <TrialQuality key={record.workflow_id} record={record} locked={locked}
+          </div>
+          {record.snapshot.turns && <TrialQuality view={view} key={record.workflow_id} record={record} locked={locked}
             scope={(field,value,revision,done)=>void update(()=>api.scope(record,field,value,revision),done)}
             confirmScope={(field,revision)=>void update(()=>api.confirmScope(record,field,revision),()=>{})}
             review={()=>void update(()=>api.assess(record),()=>{})}
             decide={(id,assessment,choice,reason,done)=>void update(
               ()=>api.decideQuality(record,id,assessment,choice,reason),done)}
             complete={()=>void update(()=>api.complete(record),()=>{})}/>}
-          <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
+          <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             restore={version=>void update(()=>api.restore(record,version),()=>{})}
-            disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
+            disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>
         </>}
       </aside>
       <div className="trial-chat" id="workspace-conversation">
@@ -229,6 +240,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               {t.proposals?.map(card=><React.Fragment key={card.id}>
                 {card.resolution?.action === "SAVE_FINDING" ?
                   <a href={"#finding-"+card.resolution.finding_id} onClick={()=>{
+                    setView("findings");
                     const panel = document.getElementById("finding-"+card.resolution?.finding_id);
                     if (panel instanceof HTMLDetailsElement) panel.open = true;
                   }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}

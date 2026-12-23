@@ -86,15 +86,15 @@ export function FindingForm({card,activities,load,read,disabled,save}: {
   </form>;
 }
 
-export function FindingsPanel({activities,findings,history,disabled,add,read,confirm,edit}: {
-  activities:TrialActivity[]; findings:BusinessFinding[]; history:BusinessFinding[];
+export function FindingsPanel({section,activities,findings,history,disabled,add,read,confirm,edit}: {
+  section?:"process"|"findings"; activities:TrialActivity[]; findings:BusinessFinding[]; history:BusinessFinding[];
   disabled:boolean; add:(label:string, done:()=>void)=>void; read:PageReader;
   confirm:(item:BusinessFinding)=>void;
   edit:(item:BusinessFinding, problem:string, done:()=>void)=>void;
 }) {
   const [label,setLabel] = useState("");
-  return <section className="trial-findings" aria-label="Kroki i ustalenia biznesowe">
-    <h2>Kroki AS-IS</h2>
+  return <section className="trial-findings" aria-label={section==="process"?"Model procesu":"Kroki i ustalenia biznesowe"}>
+    {section!=="findings" && <><h2>Kroki AS-IS</h2>
     {activities.length>0 && <ul>{activities.map(item=><li key={item.id} id={"activity-"+item.id}>{item.label}</li>)}</ul>}
     <form onSubmit={event=>{
       event.preventDefault();
@@ -103,8 +103,8 @@ export function FindingsPanel({activities,findings,history,disabled,add,read,con
       <label>Nazwa kroku AS-IS<input maxLength={120} value={label}
         onChange={event=>setLabel(event.target.value)} disabled={disabled}/></label>
       <button disabled={disabled || !label.trim()}>Dodaj krok AS-IS</button>
-    </form>
-    {findings.length>0 && <h2>Ustalenia biznesowe</h2>}
+    </form></>}
+    {section!=="process" && findings.length>0 && <h2>Ustalenia biznesowe</h2>}
     {findings.map(item=><FindingView key={item.id+"/"+item.revision} item={item}
       activities={activities} history={history.filter(old=>old.id===item.id)}
       disabled={disabled} read={read} confirm={confirm} edit={edit}/>)}
