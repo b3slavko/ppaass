@@ -244,9 +244,14 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
   - DR-LIVE-11 (#82, PR #89). Owner trial exposed partial extraction and an unknown provider outcome. Added diagnostics and guidance for unavailable stakeholder meetings. Synthetic replay used three calls and confirmed an alternative based on correspondence. Dense notes still require a coverage check.
   - A05 follow-up. Integrate a PAC process problem with a versioned AS-IS step, a PDF page and a business finding draft. Review and confirmation remain analyst actions.
   - Recommendation follow-up. Link one confirmed finding to a recommendation draft, reopen it after a change to the finding, and navigate back to the exact source page. A06 remains separate.
+  - A06 follow-up. Contextual review and completion of versioned analyses with explicit blocker decisions. Synthetic MOCK acceptance covers stale assessments, carry-forward and read-only state. The end-to-end LIVE readiness run remains 82.4.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 
 ### PR #87 audit follow-up
 
 Owner accepted variant A: A01–A05 in 82.3.3; A06 (v2 completion and current quality gate) explicitly deferred to 82.3.5. PR #87 accepted and merged; CI 50803905536 passed.
+
+### PR #92 review follow-up
+
+R01: persist contextual AI coverage counts, expose partial coverage in the workspace and retain it in assessment history/export. Formal mandatory rule policy is unchanged. Regression verification pending CI; owner acceptance and 82.4 remain pending.

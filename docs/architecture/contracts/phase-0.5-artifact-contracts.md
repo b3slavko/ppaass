@@ -165,3 +165,11 @@ For a relevant rejected proposal, the coach should identify the rejection and us
 A trial can add an AS-IS draft through `POST /conversation/activities`. The current message may explicitly request a finding proposal. Extraction v5 receives bounded active AS-IS identifiers, revisions and labels. It may return an activity ID for a PROCESS/PROBLEM card. The server resolves this hint from the same authorized snapshot. PDF page text stays in the source preview.
 
 `POST /conversation/proposals/{proposal_id}/finding` accepts edited problem text, a selected AS-IS ID and revision and one source page. Under existing scope, state-version and replay controls it atomically saves a DRAFT business finding with a checksum-bound source link and records SAVE_FINDING on the proposal. Invalid or stale references leave the proposal unresolved. Confirmation remains a separate artifact decision. This slice does not change A06 or the quality gate.
+
+### A06 • versioned quality review and completion
+
+POST `/{workflow_id}/quality/review` reviews a versioned snapshot with the existing mandatory rules and a bounded projection of scoped artifact text and exact revisions. The contextual task uses prompt version `quality-artifact-v2`. Artifact references must resolve against this projection. PDF content stays outside the projection. Untrusted observations are nonblocking until analyst confirmation.
+
+POST `/{workflow_id}/quality/findings/{finding_id}/decision` requires the current assessment ID, an expected workflow version, a decision and a reason. CONFIRM applies to a pending blocker candidate. DISMISS declines a candidate or withdraws a confirmed blocker. RESOLVE records closure of an existing confirmed blocker. Confirmed blockers retain stable IDs across re-reviews, including when a later model result omits them. Decisions retain actor, reason, assessment ID and workflow version.
+
+Domain changes archive the previously current assessment and invalidate the gate. POST `/{workflow_id}/complete` requires a current passing v2 assessment and an explicit analyst request. It uses no implicit provider request. A failed review attempt keeps the preceding valid review and records a safe error in the saved response for idempotent reconciliation. Completed analyses are read-only. The legacy completion path is preserved.

@@ -1201,3 +1201,124 @@ def test_explicit_trial_finding_request_extracts(document_api, monkeypatch, vali
     })
     assert rejected.status_code == 409 and "Suggested activity changed" in rejected.text
     assert client.get(url, headers=HEADERS).json() == revised.json()
+
+
+def test_v2_quality_review_completion_and_blocker_carry_forward(document_api, monkeypatch):
+
+    reference = {}
+    calls = []
+
+    def fixture(self, task, system, user):
+        calls.append(task.task_type)
+        values = json.loads(user)
+        assert any(item["kind"] == "AS_IS" for item in values["artifacts"])
+        findings = []
+        if len(calls) == 1:
+            findings = [{"description": "Check KPI responsibility", "rationale": "Synthetic gap",
+                         "severity": "BLOCKER", "evidence_refs": [reference]}]
+        return AIResult(json.dumps({"findings": findings}), "fake", task.model,
+                        *task.versions, "review", 1, {})
+
+    monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", fixture)
+    url, record = start_workflow()
+    version = record["state_version"]
+
+    def post(path, status=200, method="POST", **body):
+        nonlocal version
+        response = client.request(method, url+path, headers=HEADERS, json={
+            "expected_version": version, "operation_id": f"{path}-{version}", **body,
+        })
+        assert response.status_code == status, response.text
+        if status == 200:
+            version = response.json()["state_version"]
+        return response
+
+    step = post("/conversation/activities", label="Ewidencja").json()["snapshot"]["as_is"][0]
+    reference.update(source_id=step["id"], source_version="1")
+    post("/complete", 422)
+    for field in ("trigger", "roles", "boundary"):
+        post("/scope", method="PUT", field=field, expected_revision=0, text="Confirmed details")
+        post(f"/artifacts/SCOPE/{field}/decision", expected_revision=1, decision="CONFIRM")
+    review = post("/quality/review").json()["snapshot"]
+    assert review["quality_gate"]["blocking_rule_ids"] == ["PROC-002"]
+    finding, = review["quality_assessment"]["findings"]
+    assert finding["artifact_ref"] == {"kind": "AS_IS", "id": step["id"], "revision": 1}
+    post("/quality/findings/"+finding["finding_id"]+"/decision", decision="CONFIRM",
+         reason="KPI reporting has no accountable role",
+         assessment_id=review["quality_assessment"]["assessment_id"])
+    blocked = post("/complete", 422)
+    assert blocked.json()["error"]["message"] == "INSUFFICIENT_EVIDENCE"
+
+    post("/scope", method="PUT", field="outcome", expected_revision=0, text="Records updated")
+    post("/artifacts/SCOPE/outcome/decision", expected_revision=1, decision="CONFIRM")
+    stale = post("/complete", 422)
+    assert stale.json()["error"]["message"] == "CURRENT_ASSESSMENT_REQUIRED"
+    fresh = post("/quality/review").json()["snapshot"]
+    assert not fresh["quality_assessment"]["findings"]
+    assert fresh["quality_assessments"][0]["stale"]
+    assert fresh["quality_gate"]["blocking_finding_ids"] == [finding["finding_id"]]
+    stale_decision = post("/quality/findings/"+finding["finding_id"]+"/decision", 409,
+                          decision="RESOLVE", reason="Revised role",
+                          assessment_id=review["quality_assessment"]["assessment_id"])
+    assert "Stale quality assessment" in stale_decision.text
+    assert post("/complete", 422).json()["error"]["message"] == "ANALYST_CONFIRMED_BLOCKER"
+    post("/quality/findings/"+finding["finding_id"]+"/decision", decision="RESOLVE",
+         reason="Role confirmed by the analyst",
+         assessment_id=fresh["quality_assessment"]["assessment_id"])
+    completed = post("/complete").json()
+    assert completed["status"] == "COMPLETED"
+    assert completed["snapshot"]["quality_gate"]["allowed"]
+    assert client.get(url, headers=HEADERS).json() == completed
+    post("/conversation/activities", 422, label="Late edit")
+    post("/quality/review", 422)
+    assert len(calls) == 2
+    trace = client.get(url+"/conversation", headers=HEADERS).json()["quality"]
+    assert trace["quality_gate"]["allowed"]
+    assert [item["disposition"] for item in trace["quality_decisions"]] == ["CONFIRM", "RESOLVE"]
+
+
+def test_v2_quality_timeout_is_reconciled_without_redispatch(document_api, monkeypatch):
+    url, _ = start_workflow()
+    response = client.post(url+"/conversation/activities", headers=HEADERS, json={
+        "operation_id": "step", "expected_version": 1, "label": "Ewidencja",
+    })
+    assert response.is_success
+    path = url+"/quality/review"
+    first = client.post(path, headers=HEADERS,
+                        json={"operation_id": "first", "expected_version": 2})
+    assert first.is_success
+    calls = []
+
+    def fixture(self, task, system, user):
+        calls.append(task.task_type)
+        raise AIError("AI_UNKNOWN_OUTCOME", "private", diagnostic="PROVIDER_TIMEOUT")
+
+    monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", fixture)
+    body = {"operation_id": "failed", "expected_version": 3}
+    failed = client.post(path, headers=HEADERS, json=body)
+    assert failed.is_success and "private" not in failed.text
+    snapshot = failed.json()["snapshot"]
+    assert snapshot["quality_error"]["diagnostic"] == "PROVIDER_TIMEOUT"
+    assert snapshot["quality_assessment"] == first.json()["snapshot"]["quality_assessment"]
+    assert client.post(path, headers=HEADERS, json=body).json() == failed.json()
+    assert calls == ["QUALITY_REVIEW"]
+
+
+def test_v2_quality_context_coverage_is_persisted_and_exported(document_api):
+    url, record = start_workflow()
+    version = record["state_version"]
+    for field in ("purpose", "trigger", "outcome", "boundary", "roles"):
+        response = client.put(url+"/scope", headers=HEADERS, json={
+            "field": field, "text": "x" * 3900, "expected_revision": 0,
+            "expected_version": version, "operation_id": field,
+        })
+        assert response.is_success, response.text
+        version = response.json()["state_version"]
+    response = client.post(url+"/quality/review", headers=HEADERS, json={
+        "operation_id": "coverage", "expected_version": version,
+    })
+    assert response.is_success, response.text
+    coverage = response.json()["snapshot"]["quality_assessment"]["context_coverage"]
+    assert coverage == {"included_artifacts": 2, "omitted_artifacts": 3}
+    trace = client.get(url+"/conversation", headers=HEADERS).json()["quality"]
+    assert trace["quality_assessment"]["context_coverage"] == coverage

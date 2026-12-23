@@ -25,7 +25,11 @@ export interface WorkflowRecord {
     messages?: Array<{ role: string; content: string; decision?: string; checkpoint_id?: string }>;
     candidate_suggestions?: string[];
     confirmed_facts?: Array<{ text: string; confirmed_by?: string; checkpoint_id?: string }>;
-    quality_assessment?: { provider: string; model: string; prompt_version: string; schema_version: string; findings: Array<{finding_id: string; description: string; severity: string; rationale: string; verification_status: string; disposition?: string}> };
+    scope?: Partial<Record<ScopeField,ScopeItem>>;
+    quality_assessment?: QualityAssessment;
+    quality_assessments?: QualityAssessment[];
+    quality_blockers?: QualityFinding[];
+    quality_error?: {code:string; diagnostic?:string|null};
     quality_gate?: { allowed: boolean; reason: string; blocking_rule_ids: string[]; blocking_finding_ids: string[] };
     next_action?: { action: string; rationale: string; requires_analyst: boolean };
     ai_provenance?: { provider?: string; model?: string; prompt_version?: string; schema_version?: string; trusted?: boolean };
@@ -50,6 +54,7 @@ async function request<T>(url: string, context: LocalAnalystContext, init: Reque
     const detail = payload?.error ?? payload?.detail;
     const message = typeof detail === "string" ? detail : detail?.message;
     const gateMessages: Record<string, string> = {
+      CURRENT_ASSESSMENT_REQUIRED: "Uruchom aktualną ocenę jakości przed zamknięciem analizy.",
       INSUFFICIENT_EVIDENCE: "Required process information is missing. Review the blocking rules and clarify the process scope. This prototype cannot complete until structured mandatory facts are available.",
       MANDATORY_RULE_FAILED: "A mandatory rule failed. Review the blocking rules and correct the process information.",
       ANALYST_CONFIRMED_BLOCKER: "A confirmed quality issue blocks completion. Review the finding and resolve the issue before continuing.",
@@ -91,6 +96,20 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/findings/${encodeURIComponent(findingId)}/${decision}`, context, {method: "POST", body: JSON.stringify(body)});
 }
 
+export type ScopeField = components["schemas"]["ScopeRequest"]["field"];
+export type ScopeItem = {text:string; revision:number; status:string};
+export type QualityFinding = {
+  finding_id:string; description:string; severity:string; rationale:string;
+  verification_status:string; disposition?:string; reason?:string; next_action?:string|null;
+  artifact_ref?:{kind:string; id:string; revision:number};
+};
+export type QualityAssessment = {
+  assessment_id:string; assessed_state_version?:number; provider:string; model:string;
+  context_coverage?:{included_artifacts:number; omitted_artifacts:number};
+  prompt_version:string; schema_version:string; findings:QualityFinding[];
+  rule_outcomes?:Array<{rule_id:string; status:string; rationale:string}>;
+};
+export type QualityDecision = components["schemas"]["QualityDecisionRequest"]["decision"];
 export type TrialActivity = {id:string; revision:number; label:string; status:string};
 export type TrialSource = components["schemas"]["TrialSource"];
 export type CatalogueDocument = components["schemas"]["CatalogueDocument"];
@@ -146,6 +165,11 @@ export function trialClient(context: LocalAnalystContext) {
       context, {method, body:JSON.stringify({
         operation_id:crypto.randomUUID(), expected_version:w.state_version, ...data,
       })});
+  const quality = (w:WorkflowRecord, path:string, data:object) =>
+    request<WorkflowRecord>(root+"/"+encodeURIComponent(w.workflow_id)+"/quality"+path,context,{
+      method:"POST",body:JSON.stringify({...data,expected_version:w.state_version,
+        operation_id:crypto.randomUUID()}),
+    });
   const documents = `/api/v1/projects/${encodeURIComponent(context.projectId)}/documents`;
   return {
     activities: (w:WorkflowRecord, label:string) => send(w, "/activities", {label}),
@@ -173,6 +197,21 @@ export function trialClient(context: LocalAnalystContext) {
     confirmRecommendation: (w:WorkflowRecord, item:Recommendation) =>
       artifact(w, "/RECOMMENDATION/" + encodeURIComponent(item.id) + "/decision",
         {expected_revision:item.revision,decision:"CONFIRM"}),
+    scope: (w:WorkflowRecord, field:ScopeField, text:string, revision:number) =>
+      request<WorkflowRecord>(root+"/"+encodeURIComponent(w.workflow_id)+"/scope",context,{
+        method:"PUT",body:JSON.stringify({field,text,expected_revision:revision,
+          expected_version:w.state_version,operation_id:crypto.randomUUID()}),
+      }),
+    confirmScope: (w:WorkflowRecord, field:ScopeField, revision:number) =>
+      artifact(w,"/SCOPE/"+field+"/decision",{expected_revision:revision,decision:"CONFIRM"}),
+    assess: (w:WorkflowRecord) => quality(w, "/review", {}),
+    decideQuality: (w:WorkflowRecord, findingId:string, assessmentId:string,
+      decision:QualityDecision, reason:string) => quality(w,
+      "/findings/"+encodeURIComponent(findingId)+"/decision",
+      {assessment_id:assessmentId,decision,reason}),
+    complete: (w:WorkflowRecord) => completeAnalysis(context,w.workflow_id,{
+      expected_version:w.state_version,operation_id:crypto.randomUUID(),
+    }),
     mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
     resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
       send(w, "/proposals/" + encodeURIComponent(id), action),

@@ -95,7 +95,7 @@ export function FindingsPanel({activities,findings,history,disabled,add,read,con
   const [label,setLabel] = useState("");
   return <section className="trial-findings" aria-label="Kroki i ustalenia biznesowe">
     <h2>Kroki AS-IS</h2>
-    {activities.length>0 && <ul>{activities.map(item=><li key={item.id}>{item.label}</li>)}</ul>}
+    {activities.length>0 && <ul>{activities.map(item=><li key={item.id} id={"activity-"+item.id}>{item.label}</li>)}</ul>}
     <form onSubmit={event=>{
       event.preventDefault();
       if(label.trim())add(label.trim(),()=>setLabel(""));

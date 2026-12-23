@@ -311,6 +311,40 @@ export interface paths {
         patch: operations["update_process_fact_api_v1_projects__project_id__analyses__workflow_id__process_facts__fact_id__patch"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/quality/findings/{finding_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Quality Finding */
+        post: operations["decide_quality_finding_api_v1_projects__project_id__analyses__workflow_id__quality_findings__finding_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/quality/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Quality */
+        post: operations["review_quality_api_v1_projects__project_id__analyses__workflow_id__quality_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/responses": {
         parameters: {
             query?: never;
@@ -480,6 +514,13 @@ export interface components {
             transitions?: components["schemas"]["Transition"][];
             /** Unknowns */
             unknowns?: string[];
+        };
+        /** ArtifactCommandRequest */
+        ArtifactCommandRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
         };
         /** ArtifactCreateRequest */
         ArtifactCreateRequest: {
@@ -663,6 +704,22 @@ export interface components {
             /** Project Id */
             project_id: string;
         };
+        /** QualityDecisionRequest */
+        QualityDecisionRequest: {
+            /** Assessment Id */
+            assessment_id: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "CONFIRM" | "DISMISS" | "RESOLVE";
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Reason */
+            reason: string;
+        };
         /** Recommendation */
         Recommendation: {
             /** Change */
@@ -834,6 +891,10 @@ export interface components {
             memory_events?: {
                 [key: string]: unknown;
             }[];
+            /** Quality */
+            quality?: {
+                [key: string]: unknown;
+            } | null;
             /** State Version */
             state_version: number;
             /** Turns */
@@ -1676,6 +1737,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_quality_finding_api_v1_projects__project_id__analyses__workflow_id__quality_findings__finding_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                finding_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QualityDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_quality_api_v1_projects__project_id__analyses__workflow_id__quality_review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
                 };
             };
             /** @description Validation Error */

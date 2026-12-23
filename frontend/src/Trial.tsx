@@ -8,6 +8,7 @@ import {
 import {TrialDecisions, ProposalCard} from "./TrialDecisions";
 import {FindingForm, FindingsPanel} from "./TrialFindings";
 import {RecommendationsPanel} from "./TrialRecommendations";
+import {TrialQuality} from "./TrialQuality";
 import "./trial.css";
 
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
@@ -90,7 +91,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           "Ustalenia przekraczają 4000 znaków po zakodowaniu. Skróć wpis lub wycofaj nieaktualny." :
           e.message.includes("12000") ?
           "Limit kontekstu 12 000 znaków. Pobierz ślad przed rozpoczęciem nowej próby." :
-          "Nie zapisano zmiany. Sprawdź treść i długość wiadomości.");
+          e.message === "Use versioned artifact commands for this analysis." ?
+          "Ta operacja wymaga analizy z wersjonowanymi artefaktami." : e.message);
       } else {
         setBlocked(true);
         const hint = e instanceof ApiError && e.code ? failureHints[e.code] : undefined;
@@ -149,7 +151,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
-          <button disabled={busy || (!turns.length && !record.snapshot.memory_events?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</button>
+          <button disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
+                !record.snapshot.quality_assessment && !record.snapshot.quality_error &&
+                !record.snapshot.quality_assessments?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</button>
           <button disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</button>
@@ -170,6 +174,13 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             disabled={locked}
             save={(data,item,done)=>void update(()=>api.saveRecommendation(record,data,item),done)}
             confirm={item=>void update(()=>api.confirmRecommendation(record,item),()=>{})}/>
+          {record.snapshot.turns && <TrialQuality key={record.workflow_id} record={record} locked={locked}
+            scope={(field,value,revision,done)=>void update(()=>api.scope(record,field,value,revision),done)}
+            confirmScope={(field,revision)=>void update(()=>api.confirmScope(record,field,revision),()=>{})}
+            review={()=>void update(()=>api.assess(record),()=>{})}
+            decide={(id,assessment,choice,reason,done)=>void update(
+              ()=>api.decideQuality(record,id,assessment,choice,reason),done)}
+            complete={()=>void update(()=>api.complete(record),()=>{})}/>}
           <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             restore={version=>void update(()=>api.restore(record,version),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
@@ -232,7 +243,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
               {!t.error_code && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
                 <input aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
-                  value={notes[t.id] ?? ""} onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>
+                  disabled={locked} value={notes[t.id] ?? ""} onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>
                 {(Object.keys(decisions) as ReviewChoice[]).map(d=>
                   <button disabled={locked} key={d} onClick={e=>{
                     const panel = e.currentTarget.closest("details");
@@ -258,7 +269,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             if(fresh.state_version > record.state_version && last?.message === draft) setDraft("");
             return fresh;
           },()=>{})}>Sprawdź stan</button>}</div>}
-        {record && <form onSubmit={e=>{
+        {record && record.status!=="COMPLETED" && <form onSubmit={e=>{
           e.preventDefault();
           if (mode === "live" && !turns.length && !confirm("Wysłać syntetyczną rozmowę do OpenAI w trybie LIVE?")) return;
           if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft,requestFinding),()=>{setDraft("");setRequestFinding(false);});

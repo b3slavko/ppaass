@@ -139,7 +139,7 @@ class ArtifactSnapshot:
     def _provenance(self):
         return {"origin": "ANALYST", "actor_id": self.analyst, "created_at": now()}
 
-    def _stale(self):
+    def invalidate_quality(self):
         for assessment in self.snapshot["quality_assessments"]:
             assessment["stale"] = True
         self.snapshot.pop("quality_gate", None)
@@ -162,7 +162,7 @@ class ArtifactSnapshot:
         if kind == "OPEN_QUESTION":
             item["status"] = "OPEN"
         collection.append(item)
-        self._stale()
+        self.invalidate_quality()
         return item
 
     def require_revision(self, kind, item_id, revision):
@@ -187,7 +187,7 @@ class ArtifactSnapshot:
             item.pop("answer_or_reason", None)
         if kind == "BUSINESS_FINDING":
             self._reset_review(item)
-        self._stale()
+        self.invalidate_quality()
         return item
 
     def decide(self, kind, item_id, revision, decision, reason=None):
@@ -197,7 +197,7 @@ class ArtifactSnapshot:
                 raise WorkflowPolicyError("Question requires answer or deferral reason.")
             item.update(status="ANSWERED" if decision == "CONFIRM" else "DEFERRED",
                         answer_or_reason=reason)
-            self._stale()
+            self.invalidate_quality()
             return item
         if decision == "CONFIRM":
             if kind == "RECOMMENDATION" and not any(
@@ -224,7 +224,7 @@ class ArtifactSnapshot:
             item["decision_reason"] = reason
         else:
             raise WorkflowPolicyError("Invalid artifact decision or missing reason.")
-        self._stale()
+        self.invalidate_quality()
         return item
 
     def _dependents(self, kind, item_id):
@@ -304,7 +304,7 @@ class ArtifactSnapshot:
         item.pop("decision_reason", None)
         if source is None:
             item["source_removal_reason"] = reason
-        self._stale()
+        self.invalidate_quality()
         return item
 
     def review_sources(self, kind, item_id, revision, reviewed_ids):
@@ -323,7 +323,7 @@ class ArtifactSnapshot:
             "REVIEWED" if links and all(link.get("reviewed_by") for link in links)
             else "LINKED" if links else "UNSUPPORTED"
         )
-        self._stale()
+        self.invalidate_quality()
 
     def disposition(self, decision, reason=None):
         if decision == "DEFER" and reason and reason.strip() and len(reason) <= 4000:
@@ -332,7 +332,7 @@ class ArtifactSnapshot:
             self.snapshot["to_be_disposition"] = {"status": "DRAFT"}
         else:
             raise WorkflowPolicyError("Invalid TO-BE disposition or missing reason.")
-        self._stale()
+        self.invalidate_quality()
 
     def put_scope(self, field, text, revision):
         if field not in {"purpose", "trigger", "outcome", "boundary", "roles"}:
@@ -347,7 +347,7 @@ class ArtifactSnapshot:
         item = {"id": field, "text": text.strip(), "revision": revision + 1,
                 "status": "DRAFT", "provenance": self._provenance()}
         self.snapshot["scope"][field] = item
-        self._stale()
+        self.invalidate_quality()
         return item
 
 
