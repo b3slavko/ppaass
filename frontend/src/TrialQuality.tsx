@@ -77,8 +77,8 @@ function QualityObservation({finding,active,locked,decide}: {
   </li>;
 }
 
-export function TrialQuality({record,locked,scope,confirmScope,review,decide,complete}: {
-  record:WorkflowRecord; locked:boolean;
+export function TrialQuality({view,record,locked,scope,confirmScope,review,decide,complete}: {
+  view?:"context"|"process"|"findings"|"quality"; record:WorkflowRecord; locked:boolean;
   scope:(field:ScopeField,text:string,revision:number,done:()=>void)=>void;
   confirmScope:(field:ScopeField, revision:number)=>void;
   review:()=>void;
@@ -95,8 +95,8 @@ export function TrialQuality({record,locked,scope,confirmScope,review,decide,com
     decide={(choice,reason,done)=>{if(current)decide(finding.finding_id,current.assessment_id,
       choice,reason,done);}}/>;
   return <section className="trial-findings trial-recommendations trial-quality" aria-label="Ocena jakości">
-    <h2>Ocena jakości</h2>
-    {completed && <p role="status">Analiza zamknięta · tylko do odczytu</p>}
+    <div hidden={view!==undefined && view!=="context"}>
+
     <details open>
       <summary>Zakres procesu</summary>
       {(Object.keys(scopeLabels) as ScopeField[]).map(field=>{
@@ -105,7 +105,9 @@ export function TrialQuality({record,locked,scope,confirmScope,review,decide,com
           locked={locked} save={(text,done)=>scope(field,text,item?.revision ?? 0,done)}
           confirm={()=>{if(item)confirmScope(field,item.revision);}}/>;
       })}
-    </details>
+    </details></div>
+    <div hidden={view!==undefined && view!=="quality"}><h2>Ocena jakości</h2>
+    {completed && <p role="status">Analiza zamknięta · tylko do odczytu</p>}
     <button disabled={locked || (!record.snapshot.scope && !record.snapshot.turns)}
       onClick={review}>Uruchom ocenę jakości</button>
     {failure && <p role="alert">Nie zapisano nowej oceny · {failure.diagnostic ?? failure.code}.
@@ -138,5 +140,5 @@ export function TrialQuality({record,locked,scope,confirmScope,review,decide,com
     </details>}
     {!completed && <button className="send" disabled={locked || !current || !gate?.allowed}
       onClick={complete}>Zamknij analizę</button>}
-  </section>;
+  </div></section>;
 }
