@@ -1,14 +1,16 @@
 """One trial thread per workflow. Only project data contains conversational text."""
 
+import json
 from dataclasses import asdict
 from time import monotonic
 from uuid import uuid4
 
 from app.agent.artifacts import ArtifactSnapshot, now
-from app.agent.context import MAX_CONTEXT_CHARS
+from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
+from app.agent.trial_findings import activity_context, save_trial_finding
 from app.agent.trial_memory import decision_context, history_segments
 from app.agent.trial_proposals import Proposal, prepare, resolve, restore, save_entry
 from app.agent.trial_register import (
@@ -21,19 +23,24 @@ from app.ai.gateway import AIError
 from app.config import settings
 
 
-def mock_reply(message, history):
+def mock_reply(message, history, activities=()):
     """Scripted prompts for exercising the workspace without provider dispatch."""
     query = message.casefold()
     # Deterministic two-field fixture for exercising the same review path offline.
-    if query.startswith("ustalam:"):
+    if query.startswith(("ustalam:", "problem:")):
+        problem = query.startswith("problem:")
         topic, _, text = message[8:].partition("=")
         topic, text = topic.strip(), text.strip()
         if (topic.isprintable() and 0 < len(topic) <= 80 and 0 < len(text) <= 500):
-            proposal = Proposal(category="DECISION", area="ANALYSIS", status="DECISION",
-                                topic=topic,
-                                text=text, quote=message, conflict=False,
-                                target_id=0, recommendation="",
-                                impact="Sprawdź zależne materiały przed zmianą.")
+            activity = activities[0] if problem and len(activities) == 1 else None
+            proposal = Proposal(
+                category="PROBLEM" if problem else "DECISION",
+                area="PROCESS" if problem else "ANALYSIS",
+                status="OPEN" if problem else "DECISION",
+                activity=activity, topic=topic, text=text, quote=message,
+                conflict=False, target_id=0, recommendation="",
+                impact="Sprawdź zależne materiały przed zmianą.",
+            )
             return CandidateSuggestions(
                 ("Propozycja czeka na decyzję analityka.",), model="trial-script-v1",
                 prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
@@ -73,7 +80,9 @@ def mock_reply(message, history):
 def apply_turn(service, context, workflow_id, version, operation_id, data, turn_id=None):
     repo = service.repository
     record = service.get(workflow_id, context)
-    memory_edit = any(key in data for key in ("topic", "proposal_id", "restore_version"))
+    memory_edit = any(
+        key in data for key in ("topic", "proposal_id", "restore_version", "activity_label")
+    )
     payload = {"command": "trial_memory" if memory_edit else "conversation",
                "expected_version": version,
                "turn_id": turn_id, "data": data}
@@ -90,7 +99,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         raise WorkflowPolicyError("Completed analyses are read-only.")
     if record.state_version > 1 and "turns" not in record.snapshot:
         raise WorkflowPolicyError("Start a separate trial to preserve the existing analysis.")
-    snapshot = ArtifactSnapshot(record.snapshot, context.analyst_id).snapshot
+    domain = ArtifactSnapshot(record.snapshot, context.analyst_id)
+    snapshot = domain.snapshot
     turns = snapshot.setdefault("turns", [])
     failure = None
     diagnostic = None
@@ -98,7 +108,12 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                  "author": context.analyst_id}
         events = snapshot.setdefault("memory_events", [])
-        if "restore_version" in data:
+        if "activity_label" in data:
+            order = max((a["order"] for a in snapshot["as_is"]), default=0) + 1
+            domain.create("AS_IS", {"label": data["activity_label"].strip(), "order": order})
+        elif "finding" in data:
+            save_trial_finding(service, context.project_id, domain, turns, data, stamp)
+        elif "restore_version" in data:
             restore(events, data["restore_version"], stamp)
         elif "proposal_id" in data:
             resolve(turns, events, data, stamp)
@@ -116,22 +131,30 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         if not message.strip():
             raise WorkflowPolicyError("Message cannot be blank.")
         events = snapshot.get("memory_events", [])
-        local = summary_request(message)
+        finding_requested = data.get("request_finding", False)
+        local = not finding_requested and summary_request(message)
         history = [] if local else list(coach_history(turns, events))
         memory = decision_context(events)
-        budget = MAX_CONTEXT_CHARS - len(message) - len(memory)
+        activities = activity_context(snapshot)
+        budget = MAX_CONTEXT_CHARS - len(message) - len(memory) - len(activities)
         segments = [
             {"project_id": context.project_id, "source_id": source,
              "source_version": str(version), "content": content}
             for source, content in history_segments(history, budget)
         ]
+        if activities:
+            segments.append({
+                "project_id": context.project_id, "source_id": "trial-activities-v1",
+                "source_version": str(version), "content": activities,
+            })
         if memory:
             segments.append({
                 "project_id": context.project_id, "source_id": "trial-decisions-v3",
                 "source_version": str(version), "content": memory,
             })
         segments.append({
-            "project_id": context.project_id, "source_id": "analyst",
+            "project_id": context.project_id,
+            "source_id": FINDING_REQUEST_SOURCE if finding_requested else "analyst",
             "source_version": str(version), "content": message,
         })
         task = service.context_builder.build(context, "TRIAL", segments)
@@ -148,7 +171,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                     prompt_version="register-v1", schema_version="register-text-v1",
                 )
             elif mode == "mock":
-                result = mock_reply(message, turns)
+                result = mock_reply(message, turns, json.loads(activities) if activities else ())
             else:
                 result = service.agent.suggest_next_questions(task)
         except AIError as exc:
@@ -171,6 +194,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
             "started_at": started, "finished_at": now(), "duration_ms": elapsed,
             "mode": mode, "message": message, "reply": reply,
+            "finding_requested": finding_requested,
             "error_code": failure, "diagnostic": diagnostic, "warnings": list(result.warnings),
             "outcome": "failed" if failure else ("partial" if result.warnings else "success"),
             "provider": result.provider, "model": result.model,

@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Trial Activity */
+        post: operations["add_trial_activity_api_v1_projects__project_id__analyses__workflow_id__conversation_activities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/memory": {
         parameters: {
             query?: never;
@@ -220,6 +237,23 @@ export interface paths {
         put?: never;
         /** Resolve Proposal */
         post: operations["resolve_proposal_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/proposals/{proposal_id}/finding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Trial Finding */
+        post: operations["create_trial_finding_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__finding_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -569,6 +603,11 @@ export interface components {
             message: string;
             /** Operation Id */
             operation_id: string;
+            /**
+             * Request Finding
+             * @default false
+             */
+            request_finding: boolean;
         };
         /** EvidencePageRequest */
         EvidencePageRequest: {
@@ -774,6 +813,15 @@ export interface components {
             /** Target Id */
             target_id: string;
         };
+        /** TrialActivityRequest */
+        TrialActivityRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Label */
+            label: string;
+            /** Operation Id */
+            operation_id: string;
+        };
         /** TrialExport */
         TrialExport: {
             /**
@@ -795,6 +843,20 @@ export interface components {
             /** Workflow Id */
             workflow_id: string;
         };
+        /** TrialFindingRequest */
+        TrialFindingRequest: {
+            /** Activity Id */
+            activity_id: string;
+            /** Activity Revision */
+            activity_revision: number;
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Problem */
+            problem: string;
+            source: components["schemas"]["TrialSource"];
+        };
         /** TrialMemoryRequest */
         TrialMemoryRequest: {
             /**
@@ -813,6 +875,15 @@ export interface components {
             text: string;
             /** Topic */
             topic: string;
+        };
+        /** TrialSource */
+        TrialSource: {
+            /** Document Id */
+            document_id: string;
+            /** Page Number */
+            page_number: number;
+            /** Version Id */
+            version_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1292,6 +1363,46 @@ export interface operations {
             };
         };
     };
+    add_trial_activity_api_v1_projects__project_id__analyses__workflow_id__conversation_activities_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_post: {
         parameters: {
             query?: never;
@@ -1390,6 +1501,47 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ResolveProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_trial_finding_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__finding_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                proposal_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialFindingRequest"];
             };
         };
         responses: {

@@ -44,6 +44,8 @@ class Proposal(BaseModel):
     recommendation: str = Field(max_length=500)
     conflict: bool
     impact: str = Field(min_length=1, max_length=500)
+    activity_id: str | None = Field(default=None, max_length=36)
+    activity: dict | None = None
 
 
 # Restrict the wire schema to the provider's common subset. Local limits and
@@ -62,11 +64,13 @@ EXTRACTION_SCHEMA = closed_object({
         "target_id": {"type": "integer"}, "recommendation": {"type": "string"},
         "conflict": {"type": "boolean"},
         "impact": {"type": "string"},
+        "activity_id": {"type": ["string", "null"]},
     })},
 })
 
 
-def validate_cards(raw, message: str, memory=None):
+def validate_cards(raw, message: str, memory=None, activities=()):
+    active_steps = {step["id"]: step for step in activities}
     targets = {value["entry_id"]: (area, topic)
                for area, entries in (memory or {}).items() if area != "LEGACY"
                for topic, value in entries.items()}
@@ -77,6 +81,9 @@ def validate_cards(raw, message: str, memory=None):
     if len(raw) > 4:
         warnings.append("PROPOSAL_LIMIT_EXCEEDED")
     for entry in raw[:4]:
+        if isinstance(entry, dict) and "activity" in entry:
+            warnings.append("INVALID_PROPOSAL_SCHEMA")
+            continue
         try:
             # Evidence comes only from the analyst turn. The model cannot supply it.
             item = Proposal(quote=message, **entry)
@@ -92,6 +99,13 @@ def validate_cards(raw, message: str, memory=None):
             if not target or target[0] != item.area:
                 warnings.append("INVALID_TARGET")
                 continue
+        if item.activity_id:
+            if item.area != "PROCESS" or item.category != "PROBLEM" or (
+                item.activity_id not in active_steps
+            ):
+                warnings.append("INVALID_ACTIVITY_TARGET")
+            else:
+                item.activity = active_steps[item.activity_id]
         topic = targets[item.target_id][1] if item.target_id else item.topic
         key = (item.area, topic.casefold())
         if key[1] == "analyst_memory":

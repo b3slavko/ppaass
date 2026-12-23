@@ -5,6 +5,7 @@ from app.agent.errors import WorkflowPolicyError
 from app.auth.context import RequestContext
 
 MAX_CONTEXT_CHARS = 12_000
+FINDING_REQUEST_SOURCE = "analyst-finding-request"
 
 
 @dataclass(frozen=True)

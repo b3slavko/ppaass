@@ -14,6 +14,9 @@ export interface WorkflowRecord {
   state_version: number;
   snapshot: {
     register_summary?: string;
+    as_is?: TrialActivity[];
+    business_findings?: BusinessFinding[];
+    artifact_history?: Array<BusinessFinding & {kind:string}>;
     turns?: TrialTurn[];
     memory_events?: (MemoryEdit & {state_version:number})[];
     checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
@@ -86,20 +89,31 @@ export function disposeFinding(context: LocalAnalystContext, workflowId: string,
   return request<WorkflowRecord>(`${base(context.projectId)}/${encodeURIComponent(workflowId)}/findings/${encodeURIComponent(findingId)}/${decision}`, context, {method: "POST", body: JSON.stringify(body)});
 }
 
+export type TrialActivity = {id:string; revision:number; label:string; status:string};
+export type TrialSource = components["schemas"]["TrialSource"];
+export type CatalogueDocument = components["schemas"]["CatalogueDocument"];
+export type FindingDraft = Omit<components["schemas"]["TrialFindingRequest"],
+  "expected_version" | "operation_id">;
+export type BusinessFinding = {
+  id:string; revision:number; status:string; problem:string; activity_ids:string[];
+  support_status:string; source_refs: Array<TrialSource & {link_id:string; filename?:string; version_number?:number}>;
+};
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic">;
 export type Proposal = {
   category?:NonNullable<ProposalAction["category"]>;
   target_id?:number; recommendation?:string;
+  activity?: Pick<TrialActivity,"id"|"revision"|"label"> | null;
   area?:MemoryEdit["area"]; status?:NonNullable<ProposalAction["status"]>;
   id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;
-  resolution: {action:ProposalAction["action"]; state_version:number} | null;
+  resolution: {action:ProposalAction["action"] | "SAVE_FINDING"; state_version:number; finding_id?:string} | null;
 };
 export type TrialTurn = {
   provider?: string;
+  finding_requested?: boolean;
   warnings?: string[];
   diagnostic?: string | null;
   proposals?: Proposal[];
@@ -122,14 +136,30 @@ export function trialClient(context: LocalAnalystContext) {
       method: "POST",
       body: JSON.stringify({expected_version:w.state_version, operation_id:crypto.randomUUID(), ...data}),
     });
+  const documents = `/api/v1/projects/${encodeURIComponent(context.projectId)}/documents`;
   return {
+    activities: (w:WorkflowRecord, label:string) => send(w, "/activities", {label}),
+    catalogue: () => request<CatalogueDocument[]>(documents, context),
+    page: (source:TrialSource) => request<{text:string}>(
+      `${documents}/${encodeURIComponent(source.document_id)}/versions/${encodeURIComponent(source.version_id)}/pages/${source.page_number}`,
+      context),
+    finding: (w:WorkflowRecord, id:string, draft:FindingDraft) =>
+      send(w, "/proposals/" + encodeURIComponent(id) + "/finding", draft),
+    confirmFinding: (w:WorkflowRecord, item:BusinessFinding) => request<WorkflowRecord>(
+      root + "/" + w.workflow_id + "/artifacts/BUSINESS_FINDING/" + encodeURIComponent(item.id) + "/decision",
+      context, {method:"POST", body:JSON.stringify({
+        operation_id:crypto.randomUUID(), expected_version:w.state_version,
+        expected_revision:item.revision, decision:"CONFIRM",
+        reviewed_link_ids:item.source_refs.map(source=>source.link_id),
+      })}),
     mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
     resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
       send(w, "/proposals/" + encodeURIComponent(id), action),
     restore: (w: WorkflowRecord, restore_version: number) =>
       send(w, "/memory/restore", {restore_version}),
     memory: (w: WorkflowRecord, edit: MemoryEdit) => send(w, "/memory", edit),
-    message: (w: WorkflowRecord, message: string) => send(w, "", {message}),
+    message: (w: WorkflowRecord, message: string, request_finding = false) =>
+      send(w, "", {message, request_finding}),
     review: (w: WorkflowRecord, id: string, decision: ReviewChoice, note: string) =>
       send(w, "/" + id + "/review", {decision, note}),
     trace: (w: WorkflowRecord) => request<components["schemas"]["TrialExport"]>(thread(w), context),

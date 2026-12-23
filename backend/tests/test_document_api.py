@@ -747,7 +747,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
             assert set(json.loads(user)) == {"current", "analyst_memory"}
             return AIResult('{"proposals":[]}', "openai", task.model,
                             *task.versions, "extract", 1, {})
-        assert task.versions == ("pac-2.0-trial-v10", "trial-reply-v9")
+        assert task.versions == ("pac-2.0-trial-v11", "trial-reply-v9")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult(
@@ -889,7 +889,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v4"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v5"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
@@ -1089,3 +1089,115 @@ def test_trial_coach_only_request_does_not_dispatch_extractor(document_api, monk
     turn = response.json()["snapshot"]["turns"][-1]
     assert turn["reply"] == "Projekt maila"
     assert turn["extraction"] is None and not turn["proposals"]
+
+
+def test_trial_finding_atomic_with_source_revision_and_replay(document_api):
+    from app.documents.service import PdfDocumentService
+
+    docs = "/api/v1/projects/project-local/documents"
+    pdf = client.post(docs + "/ingest", headers=HEADERS, json={"filename": "approved.pdf"}).json()
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+
+    def post(path, version, **fields):
+        return client.post(thread + path, headers=HEADERS, json={
+            "expected_version": version, "operation_id": f"trial-{version}", **fields,
+        })
+
+    step = post("/activities", 1, label="Ewidencja sieci").json()["snapshot"]["as_is"][0]
+    state = post("", 2, message="Problem: KPI = Oczekiwanie na korektę obniża terminowość").json()
+    card = state["snapshot"]["turns"][0]["proposals"][0]
+    assert card["activity"]["id"] == step["id"]
+    path = "/proposals/" + card["id"] + "/finding"
+    ref = {k: pdf[k] for k in ("document_id", "version_id")}
+    ref["page_number"] = 1
+    fields = {"problem": "Korekta obniża terminowość ewidencji",
+              "activity_id": step["id"], "activity_revision": 1, "source": ref}
+    assert post(path, 3, **{**fields, "activity_revision": 2}).status_code == 409
+    assert post(path, 3, **{**fields, "source": {**ref, "page_number": 2}}).status_code == 404
+    session_generator = app.dependency_overrides[get_session]()
+    session = next(session_generator)
+    try:
+        service = PdfDocumentService.from_config(session)
+        foreign = service.ingest_corpus_file("other", "approved.pdf")
+        session.commit()
+    finally:
+        session_generator.close()
+    assert post(path, 3, **{**fields, "source": {
+        "document_id": foreign.document_id, "version_id": foreign.version_id, "page_number": 1,
+    }}).status_code == 404
+    assert client.get(url, headers=HEADERS).json() == state
+    saved = post(path, 3, **fields)
+    assert saved.status_code == 200, saved.text
+    assert post(path, 3, **fields).json() == saved.json()
+    snapshot = saved.json()["snapshot"]
+    item, = snapshot["business_findings"]
+    source, = item["source_refs"]
+    assert item["status"] == "DRAFT" and item["support_status"] == "LINKED"
+    assert item["activity_ids"] == [step["id"]] and item["problem"] == fields["problem"]
+    assert source["filename"] == "approved.pdf"
+    assert source["checksum_sha256"] == pdf["checksum_sha256"]
+    assert snapshot["turns"][0]["proposals"][0]["resolution"]["finding_id"] == item["id"]
+    assert snapshot.get("memory_events") == []
+    assert client.get(url, headers=HEADERS).json() == saved.json()
+
+    state = post("", 4, message="Problem: Zasoby = Dane niepełne").json()
+    rejected = state["snapshot"]["turns"][-1]["proposals"][0]["id"]
+    assert post("/proposals/"+rejected, 5, action="REJECT").is_success
+    assert post("/proposals/"+rejected+"/finding", 6, **fields).status_code == 409
+
+
+@pytest.mark.parametrize("valid_refs", [True, False])
+def test_explicit_trial_finding_request_extracts(document_api, monkeypatch, valid_refs):
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(task.task_type)
+        request = json.loads(user)
+        assert request["current"]["source_id"] == "analyst-finding-request"
+        if task.task_type == "COACH":
+            refs = [] if valid_refs else [{"entry_id": 99, "text": "Missing", "status": "OPEN"}]
+            result = {"reply": "Projekt.", "references": refs, "extract_knowledge": False}
+        else:
+            activity, = request["activities"]
+            assert activity["label"] == "Ewidencja sieci"
+            proposal = {"topic": "KPI", "text": "Opóźnienia", "area": "PROCESS",
+                        "category": "PROBLEM", "status": "OPEN", "target_id": 0,
+                        "recommendation": "", "impact": "KPI", "conflict": False,
+                        "activity_id": activity["id"]}
+            result = {"proposals": [proposal]}
+        return AIResult(json.dumps(result), "openai", task.model, *task.versions, "test", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    assert client.post(thread+"/activities", headers=HEADERS, json={
+        "operation_id": "step", "expected_version": 1, "label": "Ewidencja sieci",
+    }).is_success
+    result = client.post(thread, headers=HEADERS, json={
+        "message": "Odnotuj opóźnienie ewidencji", "request_finding": True,
+        "operation_id": "message", "expected_version": 2,
+    })
+    snapshot = result.json()["snapshot"]
+    step, = snapshot["as_is"]
+    card, = snapshot["turns"][-1]["proposals"]
+    assert card["activity"]["id"] == step["id"] and card["activity"]["revision"] == 1
+    assert calls == ["COACH", "EXTRACTOR"]
+    assert snapshot["turns"][-1]["warnings"] == ([] if valid_refs else ["REGISTER_MISMATCH"])
+    # A new workflow version alone must not make an old suggestion current.
+    revised = client.patch(url+"/artifacts/AS_IS/"+step["id"], headers=HEADERS, json={
+        "operation_id": "revision", "expected_version": 3, "expected_revision": 1,
+        "data": {"label": "Zmieniony krok ewidencji", "order": 1},
+    })
+    assert revised.is_success
+    rejected = client.post(thread+"/proposals/"+card["id"]+"/finding", headers=HEADERS, json={
+        "operation_id": "save", "expected_version": 4, "activity_revision": 2,
+        "activity_id": step["id"], "problem": card["text"],
+        "source": {"document_id": "x", "version_id": "y", "page_number": 1},
+    })
+    assert rejected.status_code == 409 and "Suggested activity changed" in rejected.text
+    assert client.get(url, headers=HEADERS).json() == revised.json()

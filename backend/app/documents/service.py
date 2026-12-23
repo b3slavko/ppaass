@@ -28,6 +28,8 @@ class EvidenceReference:
 class ResolvedEvidence:
     reference: EvidenceReference
     text: str
+    filename: str | None = None
+    version_number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -183,7 +185,8 @@ class PdfDocumentService:
             page_number=page_number,
             excerpt=page.text,
         )
-        return ResolvedEvidence(reference=reference, text=page.text)
+        return ResolvedEvidence(reference=reference, text=page.text, filename=document.filename,
+                                version_number=version.version_number)
 
     def resolve_evidence(self, project_id: str, reference: EvidenceReference) -> ResolvedEvidence:
         document = self.repository.get_document(reference.document_id)
@@ -203,4 +206,5 @@ class PdfDocumentService:
         page = extraction.pages[reference.page_number - 1]
         if page.text != reference.excerpt:
             raise DocumentNotFound("Evidence excerpt no longer matches its immutable source page")
-        return ResolvedEvidence(reference=reference, text=page.text)
+        return ResolvedEvidence(reference=reference, text=page.text, filename=document.filename,
+                                version_number=version.version_number)

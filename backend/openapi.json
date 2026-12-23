@@ -432,6 +432,11 @@
             "minLength": 1,
             "title": "Operation Id",
             "type": "string"
+          },
+          "request_finding": {
+            "default": false,
+            "title": "Request Finding",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1168,6 +1173,35 @@
         "title": "Transition",
         "type": "object"
       },
+      "TrialActivityRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "operation_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Operation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "operation_id",
+          "label"
+        ],
+        "title": "TrialActivityRequest",
+        "type": "object"
+      },
       "TrialExport": {
         "properties": {
           "format": {
@@ -1207,6 +1241,52 @@
           "turns"
         ],
         "title": "TrialExport",
+        "type": "object"
+      },
+      "TrialFindingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "activity_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Activity Id",
+            "type": "string"
+          },
+          "activity_revision": {
+            "minimum": 1.0,
+            "title": "Activity Revision",
+            "type": "integer"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "operation_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "problem": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Problem",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TrialSource"
+          }
+        },
+        "required": [
+          "expected_version",
+          "operation_id",
+          "problem",
+          "activity_id",
+          "activity_revision",
+          "source"
+        ],
+        "title": "TrialFindingRequest",
         "type": "object"
       },
       "TrialMemoryRequest": {
@@ -1273,6 +1353,35 @@
           "text"
         ],
         "title": "TrialMemoryRequest",
+        "type": "object"
+      },
+      "TrialSource": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Document Id",
+            "type": "string"
+          },
+          "page_number": {
+            "minimum": 1.0,
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "version_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "version_id",
+          "page_number"
+        ],
+        "title": "TrialSource",
         "type": "object"
       },
       "ValidationError": {
@@ -2591,6 +2700,115 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/activities": {
+      "post": {
+        "operationId": "add_trial_activity_api_v1_projects__project_id__analyses__workflow_id__conversation_activities_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-analyst-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Analyst-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-project-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Project-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-correlation-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Correlation-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Trial Activity",
+        "tags": [
+          "agent-workflow"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/memory": {
       "post": {
         "operationId": "change_trial_memory_api_v1_projects__project_id__analyses__workflow_id__conversation_memory_post",
@@ -2922,6 +3140,124 @@
           }
         },
         "summary": "Resolve Proposal",
+        "tags": [
+          "agent-workflow"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/conversation/proposals/{proposal_id}/finding": {
+      "post": {
+        "operationId": "create_trial_finding_api_v1_projects__project_id__analyses__workflow_id__conversation_proposals__proposal_id__finding_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-analyst-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Analyst-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-project-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Project-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-correlation-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Correlation-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialFindingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Trial Finding",
         "tags": [
           "agent-workflow"
         ]

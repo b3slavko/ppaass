@@ -6,6 +6,7 @@ import {
   type LocalAnalystContext, type ReviewChoice, type WorkflowRecord,
 } from "./api/client";
 import {TrialDecisions, ProposalCard} from "./TrialDecisions";
+import {FindingForm, FindingsPanel} from "./TrialFindings";
 import "./trial.css";
 
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
@@ -23,6 +24,7 @@ const diagnosticHints: Record<string,string> = {
   INVALID_SOURCE_QUOTE: "Cytatu nie znaleziono w Twojej wiadomości.",
   EXTRACTION_FAILED: "Nie udało się wyodrębnić ustaleń. Odpowiedź PAC jest dostępna.",
   REGISTER_MISMATCH: "Odwołania PAC są niezgodne z bieżącym rejestrem.",
+  INVALID_ACTIVITY_TARGET: "PAC nie wskazał dostępnego kroku AS-IS. Wybierz krok ręcznie.",
   INVALID_TARGET: "PAC wskazał niedostępny wpis lub niewłaściwy obszar.",
   DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
   PROVIDER_TIMEOUT: "Upłynął limit oczekiwania na odpowiedź dostawcy.",
@@ -43,6 +45,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const [mode, setMode] = useState("");
   const [record, setRecord] = useState<WorkflowRecord>();
   const [draft, setDraft] = useState("");
+  const [requestFinding,setRequestFinding] = useState(false);
   const [notes, setNotes] = useState<Record<string,string>>({});
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -96,7 +99,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   }
   function newTrial() {
     void update(() => startAnalysis(context, crypto.randomUUID()), () => {
-      setDraft(""); setNotes({});
+      setDraft(""); setNotes({}); setRequestFinding(false);
     });
   }
   const [file, setFile] = useState<{name:string, json:string, url:string} | null>(null);
@@ -126,7 +129,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     finally {setBusy(false);}
   }
   const unavailable = configuration !== "ready";
-  const locked = busy || blocked;
+  const locked = busy || blocked || record?.status==="COMPLETED";
+  const activities = (record?.snapshot.as_is ?? []).filter(
+    item=>item.status!=="REJECTED" && item.status!=="SUPERSEDED");
   const cannotSend = locked || unavailable;
 
   return <main className="trial">
@@ -151,6 +156,12 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             <summary>Stan zapisanej wiedzy</summary>
             <pre className="trial-register">{record.snapshot.register_summary}</pre>
           </details>}
+          <FindingsPanel key={record.workflow_id} activities={activities}
+            findings={record.snapshot.business_findings ?? []}
+            history={(record.snapshot.artifact_history ?? []).filter(item=>item.kind==="BUSINESS_FINDING")}
+            disabled={locked} read={api.page}
+            add={(label,done)=>void update(()=>api.activities(record,label),done)}
+            confirm={item=>void update(()=>api.confirmFinding(record,item),()=>{})}/>
           <TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             restore={version=>void update(()=>api.restore(record,version),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/>
@@ -186,15 +197,30 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               {(t.error_code || !!t.warnings?.length) && <div>
                 <button disabled={cannotSend || !!draft} onClick={()=>{
                   setDraft(t.message);
+                  setRequestFinding(!!t.finding_requested);
                   input.current?.focus();
                 }}>Wstaw do ponowienia</button>
                 <small>Wiadomość możesz edytować. Dopiero „Wyślij” uruchamia kolejne zapytanie.</small>
               </div>}
+              {t.finding_requested && !t.error_code && !t.proposals?.length &&
+                <p>Brak propozycji ustalenia biznesowego. Opisz problem i krok procesu.</p>}
               {t.proposals?.length === 4 && !t.warnings?.includes("PROPOSAL_LIMIT_EXCEEDED") &&
                 <p>Wyświetlono cztery karty. Porównaj je z notatką i dodaj osobno brakujące ustalenia.</p>}
-              {t.proposals?.map(card=><ProposalCard key={card.id} card={card}
-                events={record?.snapshot.memory_events ?? []} disabled={locked}
-                resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>)}
+              {t.proposals?.map(card=><React.Fragment key={card.id}>
+                {card.resolution?.action === "SAVE_FINDING" ?
+                  <a href={"#finding-"+card.resolution.finding_id} onClick={()=>{
+                    const panel = document.getElementById("finding-"+card.resolution?.finding_id);
+                    if (panel instanceof HTMLDetailsElement) panel.open = true;
+                  }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
+                    events={record?.snapshot.memory_events ?? []} disabled={locked}
+                    resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>}
+                {!card.resolution && card.area==="PROCESS" && card.category==="PROBLEM" &&
+                  <details><summary>Przygotuj szkic ze źródłem</summary>
+                    <FindingForm card={card} activities={activities} load={api.catalogue}
+                      read={api.page} disabled={locked}
+                      save={draft=>void update(()=>api.finding(record!,card.id,draft),()=>{})}/>
+                  </details>}
+              </React.Fragment>)}
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
               {!t.error_code && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
                 <input aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
@@ -227,10 +253,12 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         {record && <form onSubmit={e=>{
           e.preventDefault();
           if (mode === "live" && !turns.length && !confirm("Wysłać syntetyczną rozmowę do OpenAI w trybie LIVE?")) return;
-          if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft),()=>setDraft(""));
+          if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft,requestFinding),()=>{setDraft("");setRequestFinding(false);});
         }}>
           <div>{actions.map(text=><button type="button" key={text} disabled={cannotSend || !!draft}
             onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</button>)}</div>
+          <label><input type="checkbox" checked={requestFinding} disabled={busy}
+            onChange={event=>setRequestFinding(event.target.checked)}/> Poproś o propozycję ustalenia biznesowego</label>
           <div className="trial-entry">
             <textarea aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
               disabled={busy} placeholder="Napisz do coacha…" onChange={e=>setDraft(e.target.value)}

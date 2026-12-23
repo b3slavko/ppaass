@@ -1,0 +1,137 @@
+import {useEffect, useState} from "react";
+import type {
+  BusinessFinding, CatalogueDocument, FindingDraft, Proposal, TrialActivity, TrialSource,
+} from "./api/client";
+
+type PageReader = (source:TrialSource)=>Promise<{text:string}>;
+
+function PagePreview({source, read}: {source:TrialSource; read:PageReader}) {
+  const [text,setText] = useState<string>();
+  const [busy,setBusy] = useState(false);
+  return <>
+    <button type="button" disabled={busy} onClick={async ()=>{
+      setBusy(true);
+      try {setText((await read(source)).text);}
+      catch {setText("Nie udało się odczytać tej strony.");}
+      finally {setBusy(false);}
+    }}>Odczytaj stronę {source.page_number}</button>
+    {text!==undefined && <pre className="trial-register">{text}</pre>}
+  </>;
+}
+
+export function FindingForm({card,activities,load,read,disabled,save}: {
+  card:Proposal; activities:TrialActivity[]; load:()=>Promise<CatalogueDocument[]>;
+  read:PageReader; disabled:boolean; save:(draft:FindingDraft)=>void;
+}) {
+  const [problem,setProblem] = useState(card.text);
+  const [step,setStep] = useState(card.activity?.id ?? "");
+  const [documents,setDocuments] = useState<CatalogueDocument[]>();
+  const [error,setError] = useState(false);
+  const [doc,setDoc] = useState("");
+  const [version,setVersion] = useState("");
+  const [page,setPage] = useState(1);
+  useEffect(()=>{
+    let active = true;
+    load().then(items=>{if(active)setDocuments(items);},()=>{if(active)setError(true);});
+    return ()=>{active=false;};
+  },[load]);
+  const activeStep = activities.find(item=>item.id===step);
+  const stale = activeStep?.id===card.activity?.id && activeStep?.revision!==card.activity?.revision;
+  const versions = documents?.find(item=>item.document_id===doc)?.versions ?? [];
+  const selected = versions.find(item=>item.version_id===version);
+  const source = selected && Number.isInteger(page) && page>=1 && page<=selected.page_count
+    ? {document_id:doc,version_id:version,page_number:page} : undefined;
+
+  return <form className="trial-finding-form" onSubmit={event=>{
+    event.preventDefault();
+    if (activeStep && source && problem.trim() && !stale) save({
+      problem:problem.trim(),activity_id:step,activity_revision:activeStep.revision,source,
+    });
+  }}>
+    <fieldset disabled={disabled}>
+      <legend>Szkic ustalenia biznesowego</legend>
+      <label>Treść ustalenia<textarea maxLength={4000} value={problem}
+        onChange={event=>setProblem(event.target.value)} required/></label>
+      <label>Krok AS-IS<select value={step} onChange={event=>setStep(event.target.value)} required>
+        <option value="">Wybierz krok</option>
+        {activities.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+      </select></label>
+      {stale && <p role="alert">Krok zmienił się od czasu propozycji PAC. Poproś o aktualną propozycję.</p>}
+      <label>Dokument<select value={doc} onChange={event=>{
+        setDoc(event.target.value); setVersion(""); setPage(1);
+      }} required>
+        <option value="">Wybierz PDF</option>
+        {documents?.map(item=><option key={item.document_id} value={item.document_id}>
+          {item.filename}
+        </option>)}
+      </select></label>
+      {error && <p role="alert">Nie udało się odczytać katalogu źródeł.</p>}
+      {documents?.length===0 && <p>W katalogu brak zaimportowanych, zatwierdzonych PDF-ów.</p>}
+      <label>Wersja PDF<select value={version} onChange={event=>{
+        setVersion(event.target.value); setPage(1);
+      }} required>
+        <option value="">Wybierz wersję</option>
+        {versions.map(item=><option key={item.version_id} value={item.version_id}>
+          Wersja {item.version_number}
+        </option>)}
+      </select></label>
+      <label>Strona PDF<input type="number" min={1} max={selected?.page_count ?? 1}
+        value={Number.isNaN(page) ? "" : page} onChange={event=>setPage(event.target.valueAsNumber)}
+        required/></label>
+      {source && <PagePreview key={`${version}/${page}`} source={source} read={read}/>}
+      <button type="submit" className="send" disabled={!activeStep || !source || !problem.trim() || stale}>
+        Zapisz szkic ze źródłem
+      </button>
+    </fieldset>
+  </form>;
+}
+
+export function FindingsPanel({activities,findings,history,disabled,add,read,confirm}: {
+  activities:TrialActivity[]; findings:BusinessFinding[]; history:BusinessFinding[];
+  disabled:boolean; add:(label:string, done:()=>void)=>void; read:PageReader;
+  confirm:(item:BusinessFinding)=>void;
+}) {
+  const [label,setLabel] = useState("");
+  return <section className="trial-findings" aria-label="Kroki i ustalenia biznesowe">
+    <h2>Kroki AS-IS</h2>
+    {activities.length>0 && <ul>{activities.map(item=><li key={item.id}>{item.label}</li>)}</ul>}
+    <form onSubmit={event=>{
+      event.preventDefault();
+      if(label.trim())add(label.trim(),()=>setLabel(""));
+    }}>
+      <label>Nazwa kroku AS-IS<input maxLength={120} value={label}
+        onChange={event=>setLabel(event.target.value)} disabled={disabled}/></label>
+      <button disabled={disabled || !label.trim()}>Dodaj krok AS-IS</button>
+    </form>
+    {findings.length>0 && <h2>Ustalenia biznesowe</h2>}
+    {findings.map(item=><FindingView key={item.id+"/"+item.revision} item={item}
+      activities={activities} history={history.filter(old=>old.id===item.id)}
+      disabled={disabled} read={read} confirm={confirm}/>)}
+  </section>;
+}
+
+function FindingView({item,activities,history,disabled,read,confirm}: {
+  item:BusinessFinding; activities:TrialActivity[]; history:BusinessFinding[];
+  disabled:boolean; read:PageReader; confirm:(item:BusinessFinding)=>void;
+}) {
+  const [reviewed,setReviewed] = useState(false);
+  return <details id={"finding-"+item.id}>
+    <summary>{item.problem} · {item.status==="DRAFT" ? "Szkic" :
+      item.status==="CONFIRMED" ? "Potwierdzone" : item.status}</summary>
+    <p>Krok AS-IS · {item.activity_ids.map(id=>activities.find(step=>step.id===id)?.label ?? id).join(", ")}</p>
+    <p>Wersja ustalenia {item.revision} · {item.support_status==="REVIEWED" ? "Źródło przejrzane" :
+      item.source_refs.length ? "Źródło podpięte" : "Brak źródła"}</p>
+    {item.source_refs.map(source=><div key={source.link_id}>
+      <p>{source.filename ?? source.document_id} · wersja {source.version_number ?? source.version_id}</p>
+      <PagePreview source={source} read={read}/>
+    </div>)}
+    {item.status==="DRAFT" && item.source_refs.length>0 && <>
+      <label><input type="checkbox" checked={reviewed} disabled={disabled}
+        onChange={event=>setReviewed(event.target.checked)}/> Sprawdziłem źródła</label>
+      <button disabled={disabled || !reviewed} onClick={()=>confirm(item)}>Potwierdź ustalenie</button>
+    </>}
+    {history.length>0 && <details><summary>Historia wersji</summary>
+      <ul>{history.map(old=><li key={old.revision}>Wersja {old.revision} · {old.problem}</li>)}</ul>
+    </details>}
+  </details>;
+}

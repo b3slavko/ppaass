@@ -60,3 +60,6 @@
 .trial-proposal details p{white-space:pre-wrap}
 
 .trial-register{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.55}
+.trial-finding-form fieldset{margin:8px 0;padding:12px;border:1px solid #9db1bc;border-radius:8px;min-width:0}
+.trial-finding-form :is(select,textarea,input),.trial-findings input:not([type=checkbox]){display:block;width:100%;margin:4px 0 10px;padding:7px;box-sizing:border-box;font:inherit}
+.trial-findings details{overflow-wrap:anywhere}

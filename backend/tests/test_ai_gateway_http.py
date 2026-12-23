@@ -109,7 +109,7 @@ def test_only_trial_requests_use_strict_schema(urlopen):
         assert set(obj["required"]) == set(obj["properties"])
     assert set(card["required"]) == {
         "category", "topic", "text", "target_id", "recommendation", "conflict",
-        "impact", "area", "status"
+        "impact", "area", "status", "activity_id"
     }
     OpenAICompatibleAdapter().complete(coach, "system", "test")
     assert json.loads(urlopen.call_args.args[0].data)["response_format"] == {"type": "json_object"}

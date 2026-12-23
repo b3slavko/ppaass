@@ -304,3 +304,42 @@ test('register summary shows the active rule after rejection', async ({page})=>{
   await page.getByText('Stan zapisanej wiedzy').click();
   await expect(page.locator('aside .trial-register')).toContainText('Aktywne ustalenia (1)');
 });
+
+test('PAC problem becomes a draft linked to a named PDF and process step', async ({page,request})=>{
+  const response = await request.post('http://127.0.0.1:5173/api/v1/projects/project-local/documents/ingest', {
+    headers:{'X-Analyst-ID':'analyst-local','X-Project-ID':'project-local'},
+    data:{filename:'approved.pdf'},
+  });
+  expect(response.ok()).toBeTruthy();
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Nazwa kroku AS-IS').fill('Ewidencja sieci');
+  await page.getByText('Dodaj krok AS-IS',{exact:true}).click();
+  await expect(page.locator('aside')).toContainText('Ewidencja sieci');
+  await page.getByLabel('Wiadomość').fill('Problem: KPI = Oczekiwanie na korektę obniża terminowość');
+  await page.getByLabel('Poproś o propozycję ustalenia biznesowego').check();
+  await page.getByText('Wyślij',{exact:true}).click();
+  await page.getByText('Przygotuj szkic ze źródłem').click();
+  const draft = page.getByRole('group',{name:'Szkic ustalenia biznesowego'});
+  await expect(draft.getByLabel('Krok AS-IS')).toHaveValue(/^[0-9a-f-]{36}$/);
+  await draft.getByLabel('Treść ustalenia').fill('Korekta obniża terminowość ewidencji');
+  await draft.getByLabel('Dokument').selectOption({label:'approved.pdf'});
+  await draft.getByLabel('Wersja PDF').selectOption({label:'Wersja 1'});
+  await draft.getByText('Odczytaj stronę 1').click();
+  await expect(draft.locator('pre')).not.toBeEmpty();
+  await draft.getByText('Zapisz szkic ze źródłem').click();
+  await expect(page.getByText('Otwórz zapisane ustalenie biznesowe')).toBeVisible();
+  await page.reload();
+  await page.getByText('Otwórz zapisane ustalenie biznesowe').click();
+  const findings = page.getByRole('region',{name:'Kroki i ustalenia biznesowe'});
+  await expect(findings).toContainText('Korekta obniża terminowość ewidencji · Szkic');
+  await expect(findings).toContainText('approved.pdf · wersja 1');
+  await findings.getByText('Odczytaj stronę 1').click();
+  await expect(findings.locator('pre')).not.toBeEmpty();
+  await findings.getByText('Historia wersji').click();
+  await expect(findings).toContainText('Wersja 1 · Korekta obniża terminowość ewidencji');
+  await expect(findings.getByText('Potwierdź ustalenie')).toBeDisabled();
+  await findings.getByText('Sprawdziłem źródła').click();
+  await findings.getByText('Potwierdź ustalenie').click();
+  await expect(findings).toContainText('Korekta obniża terminowość ewidencji · Potwierdzone');
+});

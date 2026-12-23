@@ -161,3 +161,11 @@ The synthetic LIVE trial exercised a proposal, a local summary, KPI guidance and
 Synthetic follow-up used three provider calls. PAC suggested reviewing correspondence and timestamps when a supplier meeting was unavailable. The extractor included the proposed KPI change. Four cards did not cover both timing constraints in the source note. Check card coverage against the note and add missing entries separately. The source message remains available in the trace.
 
 Fresh traces distinguish the four-card limit from invalid card format. A timeout or transport failure adds a safe diagnostic and elapsed time. The provider may have processed the call. A retry is a separate analyst action.
+
+### A05 • PAC business finding with a PDF source
+
+In a synthetic trial, add the AS-IS step “Ewidencja sieci” in the sidebar. Import the approved synthetic KPI PDF through the existing corpus ingest endpoint. Enter the problem observed at this step and select **Poproś o propozycję ustalenia biznesowego**. This explicitly requests extraction even if the coach classified the message as a request for advice. The extractor gets a bounded list of active step labels and references. PDF contents remain in the page preview and are excluded from model input.
+
+On the problem card, open **Przygotuj szkic ze źródłem**. Review or edit the draft text, select the step, then choose the PDF, version and page from the catalogue. Preview the page if needed. **Zapisz szkic ze źródłem** records the finding and source together. Confirming the finding requires a separate action. Use the resulting conversation link to reopen the finding, its exact PDF page and revision history after reload.
+
+The first slice supports one step and one approved PDF page per new finding. The backend checks the selected revision, the proposal state, the approved manifest and project ownership. It rejects stale references before saving. Existing knowledge approvals continue to use the trial register.

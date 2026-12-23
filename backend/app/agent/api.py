@@ -347,6 +347,7 @@ def unlink_source(
 
 class ConversationRequest(ArtifactCommandRequest):
     message: str = Field(min_length=1, max_length=4000)
+    request_finding: bool = Field(default=False, strict=True)
 
 
 class ReviewRequest(ArtifactCommandRequest):
@@ -362,7 +363,8 @@ def converse(
 ):
     return serialize(apply_turn(
         AgentWorkflowService(session), context, workflow_id, body.expected_version,
-        body.operation_id, {"message": body.message},
+        body.operation_id, {"message": body.message,
+                            **({"request_finding": True} if body.request_finding else {})},
     ))
 
 
@@ -411,6 +413,51 @@ def restore_trial_memory(
     return serialize(apply_turn(
         AgentWorkflowService(session), context, workflow_id, body.expected_version,
         body.operation_id, {"restore_version": body.restore_version},
+    ))
+
+
+class TrialActivityRequest(ArtifactCommandRequest):
+    label: str = Field(min_length=1, max_length=120)
+
+
+@router.post("/{workflow_id}/conversation/activities", response_model=WorkflowResponse)
+def add_trial_activity(
+    workflow_id: str, body: TrialActivityRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"activity_label": body.label},
+    ))
+
+
+class TrialSource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    document_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+    page_number: int = Field(ge=1, strict=True)
+
+
+class TrialFindingRequest(ArtifactCommandRequest):
+    problem: str = Field(min_length=1, max_length=4000)
+    activity_id: str = Field(min_length=1, max_length=36)
+    activity_revision: int = Field(ge=1, strict=True)
+    source: TrialSource
+
+
+@router.post("/{workflow_id}/conversation/proposals/{proposal_id}/finding",
+             response_model=WorkflowResponse)
+def create_trial_finding(
+    workflow_id: str, proposal_id: str, body: TrialFindingRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_turn(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, {"proposal_id": proposal_id, "finding": body.model_dump(
+            exclude={"expected_version", "operation_id"}
+        )},
     ))
 
 
