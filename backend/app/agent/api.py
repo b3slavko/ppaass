@@ -12,6 +12,7 @@ from app.agent.service import AgentWorkflowService
 from app.agent.trial_coach import readiness
 from app.agent.trial_proposals import Area, BusinessStatus, Category, Topic
 from app.agent.trial_register import register_summary
+from app.agent.versioned_quality import apply_quality
 from app.auth.context import (
     LocalProjectMembershipResolver,
     RequestContext,
@@ -210,6 +211,39 @@ class WorkflowResponse(BaseModel):
 
 class ArtifactCommandRequest(CompleteAnalysisRequest):
     expected_version: int = Field(ge=1, strict=True)
+
+
+class QualityDecisionRequest(ArtifactCommandRequest):
+    assessment_id: str = Field(min_length=1, max_length=36)
+    decision: Literal["CONFIRM", "DISMISS", "RESOLVE"]
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/{workflow_id}/quality/review", response_model=WorkflowResponse)
+def review_quality(
+    workflow_id: str, body: ArtifactCommandRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_quality(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, "quality_review",
+    ))
+
+
+@router.post("/{workflow_id}/quality/findings/{finding_id}/decision",
+             response_model=WorkflowResponse)
+def decide_quality_finding(
+    workflow_id: str, finding_id: str, body: QualityDecisionRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    return serialize(apply_quality(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, "quality_decision", {"finding_id": finding_id,
+                                                "assessment_id": body.assessment_id,
+                                                "decision": body.decision, "reason": body.reason},
+    ))
 
 
 class ScopeRequest(ArtifactCommandRequest):
@@ -492,6 +526,7 @@ class TrialExport(BaseModel):
     workflow_id: str
     state_version: int
     turns: list[dict[str, object]]
+    quality: dict[str, object] | None = None
 
 
 @router.get("/{workflow_id}/conversation")
@@ -502,9 +537,14 @@ def export_trial(
 ) -> TrialExport:
     record = AgentWorkflowService(session).get(workflow_id, context)
     response.headers["Cache-Control"] = "no-store"
+    snapshot = record.snapshot
+    quality = {key: snapshot[key] for key in (
+        "quality_assessment", "quality_assessments", "quality_gate",
+        "quality_decisions", "quality_error",
+    ) if snapshot.get(key)}
     return TrialExport(workflow_id=record.id, state_version=record.state_version,
-                       memory_events=record.snapshot.get("memory_events", []),
-                       turns=record.snapshot.get("turns", []))
+                       memory_events=snapshot.get("memory_events", []),
+                       turns=snapshot.get("turns", []), quality=quality or None)
 
 
 @router.get("/trial/mode")

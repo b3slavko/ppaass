@@ -62,7 +62,7 @@ export function RecommendationsPanel({findings,items,history,disabled,save,confi
       const needsReview = item.status==="DRAFT" && prior.some(old=>old.status==="CONFIRMED");
       const links = item.finding_ids ?? [];
       const canConfirm = confirmed.some(finding=>links.includes(finding.id));
-      return <details key={item.id}>
+      return <details key={item.id} id={"recommendation-"+item.id}>
         <summary>{item.change} · {needsReview ? "Do ponownego przeglądu" :
           labels[item.status] ?? item.status}</summary>
         <p>Wersja {item.revision}</p>

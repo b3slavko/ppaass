@@ -1,5 +1,5 @@
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Protocol
 
 from app.agent.artifacts import confirmed_scope_facts
@@ -8,6 +8,7 @@ from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGat
 from app.agent.trial_coach import trial_reply
 from app.agent.trial_extractor import extract
 from app.agent.trial_proposals import Proposal
+from app.agent.versioned_quality import quality_context
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, TaskModel
 from app.config import settings
@@ -103,6 +104,14 @@ class FakeQualityGatewayAdapter:
     """Fixed offline fixture; never performs provider network I/O."""
 
     def complete(self, task, system, user):
+        evidence = []
+        if task.versions:
+            artifacts = json.loads(user).get("artifacts", [])
+            for item in artifacts:
+                if item["kind"] in {"AS_IS", "BUSINESS_FINDING"}:
+                    evidence = [{k: item[k] for k in ("source_id", "source_version")}]
+                    break
+        prompt, schema = task.versions or ("quality-review-v1", "quality-findings-v1")
         return AIResult(
             json.dumps({"findings": [{
                 "description": "Verify the process approval responsibility.",
@@ -110,10 +119,9 @@ class FakeQualityGatewayAdapter:
                 "severity": "BLOCKER",
                 "rationale": "Synthetic candidate for analyst review.",
                 "confidence": 0.5,
-                "evidence_refs": [],
+                "evidence_refs": evidence,
             }]}),
-            task.provider, task.model, "quality-review-v1",
-            "quality-findings-v1", None, 0, {},
+            task.provider, task.model, prompt, schema, None, 0, {},
         )
 
 
@@ -133,12 +141,24 @@ class QualityEngineAssessmentAdapter:
             task = TaskModel("QUALITY_REVIEW", "fake", "fixture-v1", "", None)
         else:
             raise AIError("AI_NOT_CONFIGURED", "Unknown AI mode.")
+        refs = {}
+        evidence = {(ref["source_id"], ref["source_version"])
+                    for ref in workflow_snapshot.get("evidence_refs", [])}
+        if workflow_snapshot.get("schema_version") == 2:
+            task = replace(task, versions=("quality-artifact-v2", "quality-findings-v1"))
+            context_text, refs = quality_context(workflow_snapshot)
+            evidence = set(refs)
         assessment = QualityAnalysisService(gateway, task).assess(
             confirmed_scope_facts(workflow_snapshot),
-            context_text or "No structured process facts.",
-            {(ref["source_id"], ref["source_version"])
-             for ref in workflow_snapshot.get("evidence_refs", [])},
+            context_text or "No structured process facts.", evidence,
         )
+        payload = asdict(assessment)
+        for finding in payload["findings"]:
+            for ref in finding["evidence_refs"]:
+                key = (ref["source_id"], ref["source_version"])
+                if key in refs:
+                    finding["artifact_ref"] = refs[key]
+                    break
         outcomes = tuple(
             MandatoryRuleOutcome(item.rule_id, item.status)
             for item in assessment.rule_outcomes
@@ -148,7 +168,7 @@ class QualityEngineAssessmentAdapter:
             for item in assessment.findings
         )
         return QualityGateFacts(
-            outcomes, candidate_findings=candidates, assessment=asdict(assessment)
+            outcomes, candidate_findings=candidates, assessment=payload
         )
 
 

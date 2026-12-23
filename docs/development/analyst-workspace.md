@@ -177,3 +177,11 @@ Confirm a business finding after reviewing its source. In **Rekomendacje**, choo
 The saved recommendation links to the finding. Follow that link to the current AS-IS step and the exact source version and page. Editing the finding creates a new revision and sends a confirmed recommendation back to review. After reviewing the source and confirming the new finding revision, review and confirm the recommendation separately. Its earlier confirmed revision remains in history.
 
 The workspace uses the existing artifact create, edit and decision commands. It stores implementation conditions in the existing trade-off field. Drafting and reviewing these recommendations uses no provider requests.
+
+### A06 • contextual quality and completion
+
+Open the quality section in an active v2 conversation. Enter the process trigger, outcome, responsible roles and boundaries, then confirm each field. Run a quality review. Rule results link to the corresponding scope fields. A contextual observation that cites an artifact shows its evaluated revision and links to the artifact when the workspace has a panel for it.
+
+For the synthetic complaint test, leave the outcome blank on the first review and check the missing outcome indication. Confirm the synthetic blocker, then enter and confirm the outcome. The prior assessment is now historical. Run review again, inspect the carried blocker and resolve it with a reason. Verify that only a current passing assessment permits explicit completion. Reload the completed analysis and verify that the final result and history remain visible while editing is disabled.
+
+A failed provider attempt records sanitized details and preserves the last valid assessment. Check the result before explicitly trying again. Manual trace export includes quality review and decision history when present.

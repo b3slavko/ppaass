@@ -19,7 +19,9 @@ Return JSON only with this shape:
 {"findings":[{"description":"text","category":"AMBIGUITY","severity":"MEDIUM",
 "rationale":"text","confidence":0.0,"evidence_refs":[{"source_id":"id",
 "source_version":"version","location":"optional"}],"next_action":"text"}]}.
-Findings are unverified candidates; do not claim facts beyond supplied evidence."""
+Findings are unverified candidates; do not claim facts beyond supplied evidence.
+For structured artifacts cite their supplied source_id and exact source_version.
+If there is no applicable reference, return an empty evidence_refs array."""
 
 
 class QualityAnalysisService:

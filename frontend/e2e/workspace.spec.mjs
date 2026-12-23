@@ -375,3 +375,47 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
   await recommendations.getByText('Potwierdź rekomendację').click();
   await expect(recommendations).toContainText('Wyłącz czas korekty z pomiaru KPI · Potwierdzona');
 });
+
+test('quality gate keeps confirmed blockers until resolved and closes v2 read-only', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByText('Rozpocznij próbę').click();
+  await page.getByLabel('Nazwa kroku AS-IS').fill('Ewidencja sieci');
+  await page.getByText('Dodaj krok AS-IS',{exact:true}).click();
+  const panel = page.getByRole('region',{name:'Ocena jakości'});
+  await expect(panel.getByText('Zamknij analizę',{exact:true})).toBeDisabled();
+
+  async function scope(label,text){
+    await panel.getByText('Uzupełnij · '+label,{exact:true}).click();
+    await panel.getByLabel(label,{exact:true}).fill(text);
+    await panel.getByText('Zapisz zakres',{exact:true}).click();
+    await panel.getByText('Potwierdź · '+label,{exact:true}).click();
+    await expect(panel.getByText(text+' · Potwierdzone',{exact:true})).toBeVisible();
+  }
+  await scope('Zdarzenie uruchamiające','Zgłoszenie z instalacji');
+  await scope('Role odpowiedzialne','Pracownik ewidencji');
+  await scope('Granice procesu','Od zgłoszenia do aktualizacji zasobów');
+  await panel.getByText('Uruchom ocenę jakości',{exact:true}).click();
+  await expect(panel.getByText('Uzupełnij i potwierdź wymagane pola zakresu')).toBeVisible();
+  await expect(panel.getByRole('link',{name:'Rezultat procesu'})).toHaveAttribute('href','#scope-outcome');
+  await expect(panel.getByRole('link',{name:'Przejdź do artefaktu'})).toHaveCount(1);
+  await panel.getByLabel('Uzasadnienie decyzji').fill('Raport nie wskazuje odpowiedzialności');
+  await panel.getByText('Potwierdź jako blokadę',{exact:true}).click();
+  await expect(panel.getByRole('heading',{name:'Potwierdzone blokady'})).toBeVisible();
+
+  await scope('Rezultat procesu','Zaktualizowana ewidencja sieci');
+  await expect(panel.getByText('Poprzednia ocena jest nieaktualna.',{exact:false})).toBeVisible();
+  await expect(panel.getByText('Zamknij analizę',{exact:true})).toBeDisabled();
+  await panel.getByText('Uruchom ocenę jakości',{exact:true}).click();
+  await expect(panel.getByText('Rozstrzygnij potwierdzoną blokadę')).toBeVisible();
+  await expect(panel.getByText('Zamknij analizę',{exact:true})).toBeDisabled();
+  const blocker = panel.getByRole('listitem').filter({hasText:'Potwierdzona blokada'});
+  await blocker.getByLabel('Uzasadnienie decyzji').fill('Odpowiedzialność potwierdzona przez właściciela');
+  await blocker.getByText('Oznacz blokadę jako rozwiązaną').click();
+  await expect(panel.getByText('Można zamknąć analizę')).toBeVisible();
+  await panel.getByText('Zamknij analizę',{exact:true}).click();
+  await expect(panel.getByText('Analiza zamknięta · tylko do odczytu')).toBeVisible();
+  await page.reload();
+  await expect(panel.getByText('Analiza zamknięta · tylko do odczytu')).toBeVisible();
+  await expect(panel.getByText('Uruchom ocenę jakości',{exact:true})).toBeDisabled();
+  await expect(page.getByText('Dodaj krok AS-IS',{exact:true})).toBeDisabled();
+});

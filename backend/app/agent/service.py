@@ -17,6 +17,7 @@ from app.agent.ports import (
 )
 from app.agent.quality import MandatoryRuleOutcome, QualityGateCoordinator, QualityGateFacts
 from app.agent.repository import WorkflowRepository
+from app.agent.versioned_quality import apply_quality
 from app.auth.context import RequestContext
 from app.common.errors import ApplicationError
 from app.documents.errors import (
@@ -377,7 +378,8 @@ class AgentWorkflowService:
     ) -> WorkflowRecord:
         record = self.get(workflow_id, context)
         if record.snapshot.get("schema_version", 1) != 1:
-            raise WorkflowConflict("Use versioned artifact commands for this analysis.")
+            return apply_quality(self, context, workflow_id, expected_version, operation_id,
+                                 "complete_v2")
         payload = {"command": "complete", "expected_version": expected_version}
         if self.repository.replay(record.id, operation_id, payload):
             return record
