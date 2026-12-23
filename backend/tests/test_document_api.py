@@ -747,7 +747,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
             assert set(json.loads(user)) == {"current", "analyst_memory"}
             return AIResult('{"proposals":[]}', "openai", task.model,
                             *task.versions, "extract", 1, {})
-        assert task.versions == ("pac-2.0-trial-v9", "trial-reply-v9")
+        assert task.versions == ("pac-2.0-trial-v10", "trial-reply-v9")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult(
@@ -889,7 +889,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v3"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v4"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",

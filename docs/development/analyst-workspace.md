@@ -155,3 +155,9 @@ The runner checks field classifications, automatic matching and the resulting re
 Seed the active two-day rule and related synthetic entries. Ask about a five-day change, reject its card, and ask for KPI guidance and a draft email. Verify both interpretive turns leave the active register unchanged and create no cards. A reply citing the unchanged active entry includes a notice from the register when the analyst rejected a proposal based on that entry version. The notice is separate from the draft and the draft remains subject to review.
 
 The synthetic LIVE trial exercised a proposal, a local summary, KPI guidance and two email drafts in one workflow. It used five provider calls. Both drafts left the register unchanged. The final draft identified the five-day proposal as rejected and reported the active two-day limit as requiring confirmation.
+
+### DR-LIVE-11 • dense notes and unavailable stakeholder meetings
+
+Synthetic follow-up used three provider calls. PAC suggested reviewing correspondence and timestamps when a supplier meeting was unavailable. The extractor included the proposed KPI change. Four cards did not cover both timing constraints in the source note. Check card coverage against the note and add missing entries separately. The source message remains available in the trace.
+
+Fresh traces distinguish the four-card limit from invalid card format. A timeout or transport failure adds a safe diagnostic and elapsed time. The provider may have processed the call. A retry is a separate analyst action.

@@ -75,7 +75,7 @@ def validate_cards(raw, message: str, memory=None):
     cards, warnings = [], []
     topics = set()
     if len(raw) > 4:
-        warnings.append("INVALID_PROPOSAL_SCHEMA")
+        warnings.append("PROPOSAL_LIMIT_EXCEEDED")
     for entry in raw[:4]:
         try:
             # Evidence comes only from the analyst turn. The model cannot supply it.

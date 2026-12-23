@@ -62,6 +62,10 @@ def test_provider_timeout_is_unknown_outcome(urlopen):
     with pytest.raises(AIError) as error:
         OpenAICompatibleAdapter().complete(task(), "s", "u")
     assert error.value.code == "AI_UNKNOWN_OUTCOME"
+    assert error.value.diagnostic == "PROVIDER_TIMEOUT"
+    assert error.value.invocation["outcome"] == "failed"
+    assert error.value.invocation["request_id"] is None
+    assert "usage" not in error.value.invocation
 
 
 def test_live_adapter_requires_key():

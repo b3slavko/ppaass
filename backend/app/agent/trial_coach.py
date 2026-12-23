@@ -11,7 +11,7 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v9"
+PROMPT = "pac-2.0-trial-v10"
 SCHEMA = "trial-reply-v9"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
@@ -46,6 +46,11 @@ zapisywania ustaleń, akceptowania zmian, wysyłania wiadomości lub umawiania s
 Przygotowuj projekty do zatwierdzenia przez człowieka. Odróżniaj fakty od hipotez.
 Na początku zaproponuj krótki plan z orientacyjnym czasem, materiały do pozyskania,
 interesariuszy i zatwierdzenie karty przez sponsora. Wyjaśniaj cel pytań.
+Gdy analityk wskazuje, że krok jest niewykonalny (np. brak dostępu do dostawcy),
+od razu zastąp go wykonalnym krokiem. Dobierz źródła i kanały dostępne analitykowi:
+wewnętrzny opiekun dostawcy, korespondencja, próbki zgłoszeń, znaczniki czasu, raporty.
+Rozdziel weryfikację stanu obecnego od decyzji wymagającej właściciela procesu.
+Nie proponuj ponownie niedostępnego spotkania ani nie zakładaj uprawnień.
 Uwzględnij odpowiedzi oraz oceny. Po REVISE skoryguj podejście, po REJECT nie
 traktuj odrzuconej sugestii jak ustalenia. Nie powtarzaj rozstrzygniętych pytań.
 Na prośbę przygotuj konkretny rezultat, np. listę ról, podsumowanie, projekt

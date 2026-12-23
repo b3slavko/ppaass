@@ -128,3 +128,11 @@ def test_dr07_separate_facts_then_explicit_model_match():
     resolve([{"proposals": [card]}], events, {"proposal_id": card["id"], "action": "REJECT",
             "text": None}, {"state_version": 10})
     assert json.loads(decision_context(events)) == memory
+
+
+def test_extra_cards_have_distinct_limit_warning():
+    raw = {"category": "RULE", "area": "PROCESS", "status": "OPEN", "target_id": 0,
+           "recommendation": "", "text": "2 dni", "impact": "KPI", "conflict": False}
+    cards, warnings = validate_cards([dict(raw, topic=f"Temat {i}") for i in range(5)], "2 dni")
+    assert len(cards) == 4
+    assert warnings == ("PROPOSAL_LIMIT_EXCEEDED",)

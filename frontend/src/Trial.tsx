@@ -25,7 +25,10 @@ const diagnosticHints: Record<string,string> = {
   REGISTER_MISMATCH: "Odwołania PAC są niezgodne z bieżącym rejestrem.",
   INVALID_TARGET: "PAC wskazał niedostępny wpis lub niewłaściwy obszar.",
   DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
-  INVALID_PROPOSAL_SCHEMA: "Format lub liczba propozycji są nieprawidłowe.",
+  PROVIDER_TIMEOUT: "Upłynął limit oczekiwania na odpowiedź dostawcy.",
+  PROVIDER_TRANSPORT_FAILURE: "Połączenie z dostawcą zostało przerwane.",
+  PROPOSAL_LIMIT_EXCEEDED: "Limit to cztery karty. Sprawdź notatkę i zgłoś brakujące ustalenia osobno.",
+  INVALID_PROPOSAL_SCHEMA: "Co najmniej jedna propozycja ma nieprawidłowy format.",
   INVALID_JSON: "Nie udało się odczytać JSON odpowiedzi.",
   INVALID_REPLY: "Brak poprawnej treści odpowiedzi.",
   REPLY_TOO_LONG: "Odpowiedź przekroczyła 4000 znaków.",
@@ -187,6 +190,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 }}>Wstaw do ponowienia</button>
                 <small>Wiadomość możesz edytować. Dopiero „Wyślij” uruchamia kolejne zapytanie.</small>
               </div>}
+              {t.proposals?.length === 4 && !t.warnings?.includes("PROPOSAL_LIMIT_EXCEEDED") &&
+                <p>Wyświetlono cztery karty. Porównaj je z notatką i dodaj osobno brakujące ustalenia.</p>}
               {t.proposals?.map(card=><ProposalCard key={card.id} card={card}
                 events={record?.snapshot.memory_events ?? []} disabled={locked}
                 resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>)}

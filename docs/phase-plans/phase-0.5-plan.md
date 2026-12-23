@@ -241,6 +241,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
   - DR-LIVE-08 (#82, PR #89). Owner selected C, separate extraction and deliberate replacement with history restoration. Windows launch uses root .env and Uvicorn reload. Live verified extraction and stored rejection. Coach misreported the current rule.
   - DR-LIVE-09 (#82, PR #89). Owner selected B. Direct register summaries, reference validation and a bounded synthetic LIVE runner. LIVE passed the register summary. Follow-up found extra cards and ambiguous rejection wording.
   - DR-LIVE-10 (#82, PR #89). Synthetic LIVE rejection regression passed in five calls in one workflow. No cards for KPI advice or email drafts. The active two-day rule survived and the final reply explained the five-day rejection. Ready for PR review.
+  - DR-LIVE-11 (#82, PR #89). Owner trial exposed partial extraction and an unknown provider outcome. Added diagnostics and guidance for unavailable stakeholder meetings. Synthetic replay used three calls and confirmed an alternative based on correspondence. Dense notes still require a coverage check.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 

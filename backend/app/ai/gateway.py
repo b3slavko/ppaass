@@ -149,9 +149,18 @@ class OpenAICompatibleAdapter:
                 "AI_PROVIDER_FAILURE", f"AI provider returned HTTP {exc.code}."
             ) from exc
         except (TimeoutError, URLError, OSError) as exc:
+            reason = exc.reason if isinstance(exc, URLError) else exc
+            diagnostic = "PROVIDER_TIMEOUT" if isinstance(reason, TimeoutError) else (
+                "PROVIDER_TRANSPORT_FAILURE"
+            )
             raise AIError(
                 "AI_UNKNOWN_OUTCOME",
                 "AI request failed or timed out; provider outcome may be unknown.",
+                diagnostic=diagnostic,
+                invocation={"outcome": "failed", "request_id": None,
+                            "duration_ms": int((time.monotonic() - started) * 1000),
+                            "configured_model": task.model,
+                            "config_version": task.config_version},
             ) from exc
         if len(raw) > 2_000_000:
             raise AIError(

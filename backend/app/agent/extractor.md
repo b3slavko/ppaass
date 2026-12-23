@@ -31,3 +31,10 @@ w impact skutki zmiany (1–500 znaków). Nie wpisuj zaleceń ani historii zmian
 Nie twórz kart o znaczeniu samej prośby, o tym, czego trzeba się dowiedzieć, ani
 z treści projektu materiału. Przy mieszanej wiadomości analizuj tylko nowe
 twierdzenia analityka. Odesłanie do dawniejszej wartości nie jest twierdzeniem.
+
+Przy notatce z wieloma ustaleniami wybierz do czterech najważniejszych nowych wpisów.
+Pierwszeństwo mają deklarowana potrzeba zmiany i ograniczenia, które blokują
+kolejny krok (np. brak dostępu do dostawcy lub potrzeba wyłączenia czasu z KPI).
+Termin realizacji zadania i termin reakcji dostawcy to osobne tematy.
+Nie łącz postulowanej zmiany z opisem obecnego stanu. Podejrzenie zapisuj jako
+hipotezę. Nie powtarzaj aktywnych wpisów.
