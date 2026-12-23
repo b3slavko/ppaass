@@ -143,3 +143,30 @@ def test_twenty_link_limit_and_partial_review():
     assert f["support_status"] == "LINKED"
     d.review_sources(kind, f["id"], 21, ids[-1:])
     assert f["support_status"] == "REVIEWED"
+
+
+def test_revised_finding_reopens_confirmed_recommendation():
+    domain = ArtifactSnapshot({}, "analyst")
+    finding = domain.create("BUSINESS_FINDING", {"problem": "Delay in correction"})
+    domain.decide("BUSINESS_FINDING", finding["id"], 1, "CONFIRM")
+    rec = domain.create("RECOMMENDATION", {
+        "change": "Measure waiting separately", "finding_ids": [finding["id"]],
+        "expected_benefit": "Clearer KPI", "tradeoff": "Requires tagged events",
+    })
+    domain.decide("RECOMMENDATION", rec["id"], 1, "CONFIRM")
+
+    domain.edit("BUSINESS_FINDING", finding["id"], 1, {"problem": "Delay for one supplier"})
+    assert rec["status"] == "DRAFT" and rec["revision"] == 2
+    assert "confirmed_at" not in rec["provenance"]
+    previous, = [e for e in domain.snapshot["artifact_history"] if e["id"] == rec["id"]]
+    assert previous["status"] == "CONFIRMED" and previous["revision"] == 1
+    assert rec["expected_benefit"] == "Clearer KPI"
+    assert rec["tradeoff"] == "Requires tagged events"
+    with pytest.raises(WorkflowConflict):
+        domain.decide("RECOMMENDATION", rec["id"], 1, "CONFIRM")
+    with pytest.raises(WorkflowPolicyError):
+        domain.decide("RECOMMENDATION", rec["id"], 2, "CONFIRM")
+    domain.decide("BUSINESS_FINDING", finding["id"], 2, "CONFIRM")
+    assert rec["status"] == "DRAFT"
+    domain.decide("RECOMMENDATION", rec["id"], 2, "CONFIRM")
+    assert rec["status"] == "CONFIRMED"

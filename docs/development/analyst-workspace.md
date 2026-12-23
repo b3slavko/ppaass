@@ -169,3 +169,11 @@ In a synthetic trial, add the AS-IS step “Ewidencja sieci” in the sidebar. I
 On the problem card, open **Przygotuj szkic ze źródłem**. Review or edit the draft text, select the step, then choose the PDF, version and page from the catalogue. Preview the page if needed. **Zapisz szkic ze źródłem** records the finding and source together. Confirming the finding requires a separate action. Use the resulting conversation link to reopen the finding, its exact PDF page and revision history after reload.
 
 The first slice supports one step and one approved PDF page per new finding. The backend checks the selected revision, the proposal state, the approved manifest and project ownership. It rejects stale references before saving. Existing knowledge approvals continue to use the trial register.
+
+### Recommendation from a confirmed finding
+
+Confirm a business finding after reviewing its source. In **Rekomendacje**, choose **Dodaj rekomendację**, select the finding and describe the proposed change, expected benefit and implementation conditions. Saving creates a draft. Confirm the recommendation separately.
+
+The saved recommendation links to the finding. Follow that link to the current AS-IS step and the exact source version and page. Editing the finding creates a new revision and sends a confirmed recommendation back to review. After reviewing the source and confirming the new finding revision, review and confirm the recommendation separately. Its earlier confirmed revision remains in history.
+
+The workspace uses the existing artifact create, edit and decision commands. It stores implementation conditions in the existing trade-off field. Drafting and reviewing these recommendations uses no provider requests.

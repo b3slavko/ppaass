@@ -86,10 +86,11 @@ export function FindingForm({card,activities,load,read,disabled,save}: {
   </form>;
 }
 
-export function FindingsPanel({activities,findings,history,disabled,add,read,confirm}: {
+export function FindingsPanel({activities,findings,history,disabled,add,read,confirm,edit}: {
   activities:TrialActivity[]; findings:BusinessFinding[]; history:BusinessFinding[];
   disabled:boolean; add:(label:string, done:()=>void)=>void; read:PageReader;
   confirm:(item:BusinessFinding)=>void;
+  edit:(item:BusinessFinding, problem:string, done:()=>void)=>void;
 }) {
   const [label,setLabel] = useState("");
   return <section className="trial-findings" aria-label="Kroki i ustalenia biznesowe">
@@ -106,15 +107,17 @@ export function FindingsPanel({activities,findings,history,disabled,add,read,con
     {findings.length>0 && <h2>Ustalenia biznesowe</h2>}
     {findings.map(item=><FindingView key={item.id+"/"+item.revision} item={item}
       activities={activities} history={history.filter(old=>old.id===item.id)}
-      disabled={disabled} read={read} confirm={confirm}/>)}
+      disabled={disabled} read={read} confirm={confirm} edit={edit}/>)}
   </section>;
 }
 
-function FindingView({item,activities,history,disabled,read,confirm}: {
+function FindingView({item,activities,history,disabled,read,confirm,edit}: {
   item:BusinessFinding; activities:TrialActivity[]; history:BusinessFinding[];
   disabled:boolean; read:PageReader; confirm:(item:BusinessFinding)=>void;
+  edit:(item:BusinessFinding, problem:string, done:()=>void)=>void;
 }) {
   const [reviewed,setReviewed] = useState(false);
+  const [problem,setProblem] = useState<string>();
   return <details id={"finding-"+item.id}>
     <summary>{item.problem} · {item.status==="DRAFT" ? "Szkic" :
       item.status==="CONFIRMED" ? "Potwierdzone" : item.status}</summary>
@@ -130,6 +133,22 @@ function FindingView({item,activities,history,disabled,read,confirm}: {
         onChange={event=>setReviewed(event.target.checked)}/> Sprawdziłem źródła</label>
       <button disabled={disabled || !reviewed} onClick={()=>confirm(item)}>Potwierdź ustalenie</button>
     </>}
+    {(item.status==="DRAFT" || item.status==="CONFIRMED") && (problem===undefined ?
+      <button disabled={disabled} onClick={()=>setProblem(item.problem)}>Edytuj ustalenie biznesowe</button> :
+      <form onSubmit={event=>{
+        event.preventDefault();
+        if (problem.trim() && problem.trim()!==item.problem) {
+          edit(item,problem.trim(),()=>setProblem(undefined));
+        }
+      }}>
+        <label>Nowa treść ustalenia<textarea maxLength={4000} value={problem}
+          disabled={disabled} onChange={event=>setProblem(event.target.value)} required/></label>
+        <p>Nowa wersja wymaga ponownego potwierdzenia. Potwierdzone rekomendacje wrócą do przeglądu.</p>
+        <button disabled={disabled || !problem.trim() || problem.trim()===item.problem}>
+          Zapisz nową wersję ustalenia
+        </button>
+        <button type="button" disabled={disabled} onClick={()=>setProblem(undefined)}>Anuluj</button>
+      </form>)}
     {history.length>0 && <details><summary>Historia wersji</summary>
       <ul>{history.map(old=><li key={old.revision}>Wersja {old.revision} · {old.problem}</li>)}</ul>
     </details>}

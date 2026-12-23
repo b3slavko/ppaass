@@ -16,7 +16,9 @@ export interface WorkflowRecord {
     register_summary?: string;
     as_is?: TrialActivity[];
     business_findings?: BusinessFinding[];
-    artifact_history?: Array<BusinessFinding & {kind:string}>;
+    recommendations?: Recommendation[];
+    artifact_history?: Array<({kind:"BUSINESS_FINDING"} & BusinessFinding) |
+      ({kind:"RECOMMENDATION"} & Recommendation)>;
     turns?: TrialTurn[];
     memory_events?: (MemoryEdit & {state_version:number})[];
     checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
@@ -96,8 +98,11 @@ export type FindingDraft = Omit<components["schemas"]["TrialFindingRequest"],
   "expected_version" | "operation_id">;
 export type BusinessFinding = {
   id:string; revision:number; status:string; problem:string; activity_ids:string[];
+  cause_hypothesis?:string|null; impact?:string|null;
   support_status:string; source_refs: Array<TrialSource & {link_id:string; filename?:string; version_number?:number}>;
 };
+export type RecommendationDraft = components["schemas"]["Recommendation"];
+export type Recommendation = RecommendationDraft & {id:string; revision:number; status:string};
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic">;
@@ -136,6 +141,11 @@ export function trialClient(context: LocalAnalystContext) {
       method: "POST",
       body: JSON.stringify({expected_version:w.state_version, operation_id:crypto.randomUUID(), ...data}),
     });
+  const artifact = (w:WorkflowRecord, path:string, data:object, method = "POST") =>
+    request<WorkflowRecord>(root + "/" + encodeURIComponent(w.workflow_id) + "/artifacts" + path,
+      context, {method, body:JSON.stringify({
+        operation_id:crypto.randomUUID(), expected_version:w.state_version, ...data,
+      })});
   const documents = `/api/v1/projects/${encodeURIComponent(context.projectId)}/documents`;
   return {
     activities: (w:WorkflowRecord, label:string) => send(w, "/activities", {label}),
@@ -145,13 +155,24 @@ export function trialClient(context: LocalAnalystContext) {
       context),
     finding: (w:WorkflowRecord, id:string, draft:FindingDraft) =>
       send(w, "/proposals/" + encodeURIComponent(id) + "/finding", draft),
-    confirmFinding: (w:WorkflowRecord, item:BusinessFinding) => request<WorkflowRecord>(
-      root + "/" + w.workflow_id + "/artifacts/BUSINESS_FINDING/" + encodeURIComponent(item.id) + "/decision",
-      context, {method:"POST", body:JSON.stringify({
-        operation_id:crypto.randomUUID(), expected_version:w.state_version,
+    confirmFinding: (w:WorkflowRecord, item:BusinessFinding) =>
+      artifact(w, "/BUSINESS_FINDING/" + encodeURIComponent(item.id) + "/decision", {
         expected_revision:item.revision, decision:"CONFIRM",
         reviewed_link_ids:item.source_refs.map(source=>source.link_id),
-      })}),
+      }),
+    editFinding: (w:WorkflowRecord, item:BusinessFinding, problem:string) =>
+      artifact(w, "/BUSINESS_FINDING/" + encodeURIComponent(item.id), {
+        expected_revision:item.revision,
+        data:{problem,activity_ids:item.activity_ids,cause_hypothesis:item.cause_hypothesis,
+              impact:item.impact},
+      }, "PATCH"),
+    saveRecommendation: (w:WorkflowRecord, data:RecommendationDraft, item?:Recommendation) =>
+      item ? artifact(w, "/RECOMMENDATION/" + encodeURIComponent(item.id),
+        {expected_revision:item.revision,data}, "PATCH")
+        : artifact(w,"",{kind:"RECOMMENDATION",data}),
+    confirmRecommendation: (w:WorkflowRecord, item:Recommendation) =>
+      artifact(w, "/RECOMMENDATION/" + encodeURIComponent(item.id) + "/decision",
+        {expected_revision:item.revision,decision:"CONFIRM"}),
     mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
     resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
       send(w, "/proposals/" + encodeURIComponent(id), action),

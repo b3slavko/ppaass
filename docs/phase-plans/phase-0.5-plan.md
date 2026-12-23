@@ -243,6 +243,7 @@ W0.7.7.3 must integrate the real OpenAI API into the actual coaching and quality
   - DR-LIVE-10 (#82, PR #89). Synthetic LIVE rejection regression passed in five calls in one workflow. No cards for KPI advice or email drafts. The active two-day rule survived and the final reply explained the five-day rejection. Ready for PR review.
   - DR-LIVE-11 (#82, PR #89). Owner trial exposed partial extraction and an unknown provider outcome. Added diagnostics and guidance for unavailable stakeholder meetings. Synthetic replay used three calls and confirmed an alternative based on correspondence. Dense notes still require a coverage check.
   - A05 follow-up. Integrate a PAC process problem with a versioned AS-IS step, a PDF page and a business finding draft. Review and confirmation remain analyst actions.
+  - Recommendation follow-up. Link one confirmed finding to a recommendation draft, reopen it after a change to the finding, and navigate back to the exact source page. A06 remains separate.
 
 Contract review completed; 82.4 retains authorized live dry-run and local retests.
 
