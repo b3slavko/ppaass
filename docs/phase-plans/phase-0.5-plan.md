@@ -269,8 +269,14 @@ Owner approved variant B on 2026-12-23. Track execution in [Issue #93](https://g
 | UX-D | Contextual version-pinned evidence inspector | Complete — PR #97 merged; CI 51464478271 passed |
 | UX-E.1 | Bootstrap foundation, responsive shell and keyboard access | Complete — PR #98 merged; CI 51471036577 passed |
 | UX-E.2 | Migrate active workspace components and consolidate custom CSS | Complete — PR #99 merged; CI 51472629737 passed |
-| UX-F | Regression E2E and documentation | Active |
+| UX-F | Regression E2E and documentation | Complete — PR #100 merged; CI 51543303992 passed |
 
 Acceptance criteria and focused PR boundaries are recorded in #93. Estimated 34–56 engineering hours. Preserve current v2 workflow, explicit analyst decisions, drafts, history, source provenance, completion lock, export, formal quality policy and mock-only CI. No new business capabilities or paid calls. Separate approval required for domain/API changes if authoritative next-action data is insufficient. Exactly three participant sessions remain blocked until 82.4 readiness and applicable approvals. Empirical UX validation remains pending.
 
 Owner approved Bootstrap variant B on 2026-12-24. UX-E is split into UX-E.1 (PR #98) and UX-E.2 (separate PR). Additional preliminary migration effort 12–20 engineering hours; revised overall estimate 46–76 hours, subject to overlap. UX-F remains the final regression and documentation gate. No backend changes or LIVE calls.
+
+### 82.4 — Authorized synthetic LIVE functional dry-run (active)
+
+82.3.6 completed by owner acceptance of PR #100 (111ed805); CI 51543303992 passed all four jobs, including 17 browser tests. Functional scope accepted; independent visual and empirical usability validation remain pending. No LIVE dispatch authorized yet.
+
+Proposed DR-LIVE-12: one synthetic analysis, local environment, configured OpenAI-compatible provider and approved task models, no real or confidential data. Preflight configuration and record model identifiers without secrets. Exercise coaching, dense-note extraction coverage, analyst decisions, AS-IS and exact PDF evidence, finding and recommendation revisions, contextual quality and explicit blocker resolution, completion and JSON trace. Verify provider provenance, no silent fallback, actionable errors and unknown-outcome reconciliation. Stop on unknown outcome, unexpected disclosure, authorization mismatch or exhausted approved call budget; no automatic retry. Proposed maximum 12 external requests including extraction and quality; owner must approve provider/models and budget before dispatch. Record observed coverage, usage where available, deviations and readiness recommendation. Participant sessions remain blocked pending explicit readiness decision.
