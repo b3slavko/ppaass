@@ -160,7 +160,7 @@ function FindingView({item,activities,history,disabled,read,confirm,edit}: {
       <PagePreview key={`${source.document_id}/${source.version_id}/${source.page_number}`} source={source} read={read} context={`Ustalenie · wersja ${item.revision}`}/>
     </div>)}
     {item.status==="DRAFT" && item.source_refs.length>0 && <>
-      <Form.Check type="checkbox" checked={reviewed} disabled={disabled}
+      <Form.Check id={`reviewed-source-${item.id}`} type="checkbox" aria-label="Sprawdziłem źródła" checked={reviewed} disabled={disabled}
         onChange={event=>setReviewed(event.target.checked)} label="Sprawdziłem źródła"/>
       <Button variant="outline-primary" disabled={disabled || !reviewed} onClick={()=>confirm(item)}>Potwierdź ustalenie</Button>
     </>}
