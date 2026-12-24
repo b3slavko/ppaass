@@ -337,6 +337,25 @@ test('a PDF-backed PAC finding supports a recommendation that reopens after revi
   await expect(findings).toContainText('approved.pdf · wersja 1');
   await findings.getByText('Odczytaj stronę 1').click();
   await expect(findings.locator('pre')).toContainText('Synthetic');
+  const inspector=findings.getByRole('region',{name:'Podgląd źródła'});
+  await expect(inspector).toContainText('Identyfikator wersji');
+  await inspector.getByRole('button',{name:'Wróć do artefaktu'}).click();
+  await expect(findings.getByRole('button',{name:'Odczytaj stronę 1'})).toBeFocused();
+  await expect(inspector).toHaveCount(0);
+  const requestedPages=[];
+  const failPage=async route=>{
+    requestedPages.push(route.request().url());
+    await route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({detail:'Unavailable'})});
+  };
+  await page.route('**/documents/*/versions/*/pages/*',failPage);
+  await findings.getByRole('button',{name:'Odczytaj stronę 1'}).click();
+  await expect(inspector.getByRole('alert')).toContainText('Nie zastąpiono go inną wersją');
+  await expect(inspector.locator('pre')).toHaveCount(0);
+  expect(requestedPages).toHaveLength(1);
+  expect(requestedPages[0]).toMatch(/\/versions\/[^/]+\/pages\/1$/);
+  await inspector.getByRole('button',{name:'Wróć do artefaktu'}).click();
+  await page.unroute('**/documents/*/versions/*/pages/*',failPage);
+
   await findings.getByText('Historia wersji').click();
   await expect(findings).toContainText('Wersja 1 · Korekta obniża terminowość ewidencji');
   await expect(findings.getByText('Potwierdź ustalenie')).toBeDisabled();
