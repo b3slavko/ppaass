@@ -64,7 +64,7 @@ Optional PPAASS_AI_COACH_MODEL and PPAASS_AI_EXTRACTOR_MODEL independently overr
 
 ## 82.3.5 • Conversation trial and manual export (#82)
 
-Open `/coach` from the process view in a local test environment. Use a fresh browser profile per analyst, one thread per trial and synthetic data only. The local project and analyst headers are prototype context, not production authentication. Do not expose this service publicly. No real participant sessions or LIVE dispatch are authorized by this change.
+Open `/` (primary workspace) or `/coach` (alias) in a local test environment. `/legacy` is retained only for regression. Use a fresh browser profile per analyst, one thread per trial and synthetic data only. The local project and analyst headers are prototype context, not production authentication. Do not expose this service publicly. No real participant sessions or LIVE dispatch are authorized by this change.
 
 1. Check the mode before starting. MOCK uses a deterministic Polish script and no provider. LIVE uses PAC 2.0 for the conversation trial. The local configuration check does not verify provider credentials or billing.
 2. Start a trial. Describe a synthetic task, review a suggestion and enter a reason. Ask a follow-up, reload and verify that the response and decision remain available. Ratings assess advice and never confirm business facts.
@@ -73,7 +73,7 @@ Open `/coach` from the process view in a local test environment. Use a fresh bro
 
 The browser stores only the current workflow ID for this view. The authorized GET conversation endpoint exports the current saved state. Model failures record a code and attempted context without the raw provider body. Check state before retrying an uncertain outcome. Transport failures before persistence, stale requests, validation errors and unsent drafts are not committed turns. The export excludes the system prompt text, provider headers and secrets from configuration. Analyst-entered text is not anonymized automatically.
 
-The legacy process view remains separate. These trials exercise the conversation and feedback loop only. Artifact proposals, contextual quality and completion remain open under 82.3.5.
+The legacy process view remains separate. The v2 workspace now includes bounded artifact proposals, contextual quality and explicit completion (82.3.5). The earlier conversation-only trials remain historical evidence, not verification of the full workflow.
 
 ### DR-MOCK-01 export retest
 
@@ -185,3 +185,9 @@ Open the quality section in an active v2 conversation. Enter the process trigger
 For the synthetic complaint test, leave the outcome blank on the first review and check the missing outcome indication. Confirm the synthetic blocker, then enter and confirm the outcome. The prior assessment is now historical. Run review again, inspect the carried blocker and resolve it with a reason. Verify that only a current passing assessment permits explicit completion. Reload the completed analysis and verify that the final result and history remain visible while editing is disabled.
 
 A failed provider attempt records sanitized details and preserves the last valid assessment. Check the result before explicitly trying again. Manual trace export includes quality review and decision history when present.
+
+## Consolidated workspace (82.3.6)
+
+The primary workspace is conversation-first with four dedicated views: Kontekst analizy, Model procesu, Ustalenia i źródła, Jakość i dalsze kroki. Navigation preserves the mounted conversation and draft; on narrow screens use Rozmowa to return. The header shows authoritative analysis identity, state version and status. Kolejny krok uses the server v2 projection; it is not a progress percentage or a new quality rule. Evidence inspection resolves the exact source version and page, reports unavailable sources without substitution and returns focus to the artifact.
+
+UI controls use Bootstrap 5.3, React-Bootstrap and a centralized SCSS theme; Bootstrap Icons is installed locally. Custom CSS remains for conversation and artifact layout. Export uses a Bootstrap modal with explicit close controls and keyboard dismissal disabled while preparing the file. CI uses mock AI only. Browser coverage is functional, not a visual or WCAG certification. Empirical ergonomics and LIVE readiness remain separate gates.
