@@ -1,3 +1,5 @@
+import {Button, Nav, Badge} from "react-bootstrap";
+import "./workspace-theme.scss";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -144,9 +146,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
 
   return <main className="trial" data-mobile-pane={mobilePane}>
     <header><strong><span>P</span> Process Analysis Coach</strong>
-      <b>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</b>
+      <Badge bg="warning" text="dark">{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</Badge>
       <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
-    <nav className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><button key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</button>)}</nav>
+    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><Button variant={view===kind?"primary":"outline-primary"} key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</Button>)}</Nav>
     <section className="workspace-next" aria-label="Kolejny krok">
       <strong>Kolejny krok</strong>
       {blocked ? <p>Sprawdź stan po niepewnym wyniku operacji.</p> : !record ? <p>Brak aktywnej analizy.</p> : (()=>{
@@ -215,7 +217,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         <div className="trial-history" ref={thread} role="log" aria-label="Rozmowa">
           <h1>Jakie zadanie otrzymujesz?</h1>
           <p>Opisz potrzebę biznesową i dostępne materiały. Zaczniemy od ustalenia celu, planu i osób, z którymi warto go potwierdzić.</p>
-          {!record && <button className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</button>}
+          {!record && <Button variant="primary" className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</Button>}
           {turns.map((t,index)=>{
             const latest = t.reviews.at(-1);
             return <article key={t.id}>
