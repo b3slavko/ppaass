@@ -72,6 +72,7 @@ test('coach trial keeps decisions and exports the context after reload', async (
   await expect(page.getByText('Proces testowy A')).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
   await page.getByText('Pobierz ślad JSON').click();
   const dialog = page.getByRole('dialog');
   await page.route('**/conversation', route=>route.fulfill({status:503,json:{}}), {times:1});
@@ -95,6 +96,7 @@ test('coach trial keeps decisions and exports the context after reload', async (
   await expect(dialog.getByRole('status')).toBeEmpty();
   await dialog.getByText('Anuluj').click();
   await page.getByRole('button',{name:'Nowa próba'}).click();
+  await page.getByRole('link',{name:'Rozmowa',exact:true}).click();
   await expect(page.getByText('Proces testowy A')).toBeVisible();
 });
 
@@ -469,4 +471,23 @@ test('artifact navigation preserves unsent conversation draft', async ({page})=>
     await page.getByRole('button',{name,exact:true}).click();
     await expect(page.getByLabel('Wiadomość')).toHaveValue('Niewysłany szkic');
   }
+});
+
+
+test('narrow workspace prioritizes conversation and preserves draft through keyboard navigation', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:5173/coach');
+  await expect(page.locator('#workspace-artifacts')).toBeHidden();
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
+  await page.getByLabel('Wiadomość').fill('Niezapisany szkic');
+  const process=page.getByRole('button',{name:'Model procesu',exact:true});
+  await process.focus();await page.keyboard.press('Enter');
+  await expect(page.locator('#workspace-artifacts')).toBeVisible();
+  await expect(page.locator('#workspace-artifacts')).toBeFocused();
+  await expect(page.locator('#workspace-conversation')).toBeHidden();
+  const conversation=page.getByRole('link',{name:'Rozmowa',exact:true});
+  await conversation.focus();await page.keyboard.press('Enter');
+  await expect(page.locator('#workspace-conversation')).toBeFocused();
+  await expect(page.getByLabel('Wiadomość')).toHaveValue('Niezapisany szkic');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
 });

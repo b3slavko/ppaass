@@ -1,3 +1,5 @@
+import {Button, Nav, Badge} from "react-bootstrap";
+import "./workspace-theme.scss";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -46,7 +48,11 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const [configuration, setConfiguration] = useState("");
   const [mode, setMode] = useState("");
   const [record, setRecord] = useState<WorkflowRecord>();
-  const [view,setView] = useState<"context"|"process"|"findings"|"quality">("context");
+  const [mobilePane,setMobilePane] = useState<"conversation"|"artifacts">("conversation");
+  const [view,setArtifactView] = useState<"context"|"process"|"findings"|"quality">("context");
+  function setView(kind: "context"|"process"|"findings"|"quality"){
+    setArtifactView(kind);setMobilePane("artifacts");
+  }
   const [draft, setDraft] = useState("");
   const [requestFinding,setRequestFinding] = useState(false);
   const [notes, setNotes] = useState<Record<string,string>>({});
@@ -138,11 +144,11 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     item=>item.status!=="REJECTED" && item.status!=="SUPERSEDED");
   const cannotSend = locked || unavailable;
 
-  return <main className="trial">
+  return <main className="trial" data-mobile-pane={mobilePane}>
     <header><strong><span>P</span> Process Analysis Coach</strong>
-      <b>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</b>
+      <Badge bg="warning" text="dark">{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</Badge>
       <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
-    <nav className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation">Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><button key={kind} type="button" aria-pressed={view===kind} onClick={()=>setView(kind)}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</button>)}</nav>
+    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><Button variant={view===kind?"primary":"outline-primary"} key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</Button>)}</Nav>
     <section className="workspace-next" aria-label="Kolejny krok">
       <strong>Kolejny krok</strong>
       {blocked ? <p>Sprawdź stan po niepewnym wyniku operacji.</p> : !record ? <p>Brak aktywnej analizy.</p> : (()=>{
@@ -153,7 +159,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       {record?.snapshot.quality_gate && !record.snapshot.quality_gate.allowed && <small>Formalna bramka: niespełniona. Szczegóły w widoku jakości.</small>}
     </section>
     <div className="trial-body">
-      <aside id="workspace-artifacts" aria-label="Artefakty analizy" onClick={event=>{
+      <aside id="workspace-artifacts" tabIndex={-1} aria-label="Artefakty analizy" onClick={event=>{
         const link=(event.target as HTMLElement).closest("a[href^='#']");
         const anchor=link?.getAttribute("href")?.slice(1);
         if(anchor){const target=anchor.startsWith("scope-")?"context":anchor.startsWith("activity-")?"process":anchor.startsWith("finding-")||anchor.startsWith("recommendation-")?"findings":undefined;
@@ -207,16 +213,16 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>
         </>}
       </aside>
-      <div className="trial-chat" id="workspace-conversation">
+      <div className="trial-chat" id="workspace-conversation" tabIndex={-1} aria-label="Panel rozmowy">
         <div className="trial-history" ref={thread} role="log" aria-label="Rozmowa">
           <h1>Jakie zadanie otrzymujesz?</h1>
           <p>Opisz potrzebę biznesową i dostępne materiały. Zaczniemy od ustalenia celu, planu i osób, z którymi warto go potwierdzić.</p>
-          {!record && <button className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</button>}
+          {!record && <Button variant="primary" className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</Button>}
           {turns.map((t,index)=>{
             const latest = t.reviews.at(-1);
             return <article key={t.id}>
               <p className="trial-user">{t.message}</p>
-              <small>{t.provider === "register" ? "REJESTR" : "COACH"} · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
+              <small>{t.provider === "register" ? "REJESTR" : "ASYSTENT"} · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
               {t.context?.some(item=>item.source_id === "trial-summary-v1") &&
                 <details>
                   <summary>Skrót starszej rozmowy</summary>
@@ -302,7 +308,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             onChange={event=>setRequestFinding(event.target.checked)}/> Poproś o propozycję ustalenia biznesowego</label>
           <div className="trial-entry">
             <textarea aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
-              disabled={busy} placeholder="Napisz do coacha…" onChange={e=>setDraft(e.target.value)}
+              disabled={busy} placeholder="Napisz do asystenta…" onChange={e=>setDraft(e.target.value)}
               onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){
                 e.preventDefault(); e.currentTarget.form?.requestSubmit();
               }}}/>
@@ -312,7 +318,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         </form>}
       </div>
     </div>
-    {exporting && <dialog ref={d=>{if(d&&!d.open)d.showModal();}} onCancel={e=>busy ? e.preventDefault() : closeExport()}>
+    {exporting && <dialog aria-label="Eksport śladu próby" ref={d=>{if(d&&!d.open)d.showModal();}} onCancel={e=>busy ? e.preventDefault() : closeExport()}>
       <h2>Eksport śladu próby</h2>
       <p>Plik zawiera pełną treść rozmowy, kontekst, oceny i metadane. Przechowuj go w miejscu przeznaczonym dla materiałów z badań.</p>
       <div role="status">
