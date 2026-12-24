@@ -1,3 +1,4 @@
+import {Form, Alert} from "react-bootstrap";
 import {Button, Nav, Badge} from "react-bootstrap";
 import "./workspace-theme.scss";
 import Markdown from "react-markdown";
@@ -154,7 +155,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
       {blocked ? <p>Sprawdź stan po niepewnym wyniku operacji.</p> : !record ? <p>Brak aktywnej analizy.</p> : (()=>{
         const action=record.snapshot.next_action?.action;
         const labels:Record<string,string>={CONFIRM_SCOPE:"Uzupełnij i potwierdź zakres",REVIEW_QUALITY:"Uruchom aktualną ocenę jakości",RESOLVE_QUALITY_BLOCKER:"Rozstrzygnij formalną blokadę",COMPLETE_ANALYSIS:"Podejmij decyzję o zakończeniu",ANALYSIS_COMPLETED:"Analiza zakończona"};
-        return action && labels[action] ? <><span>{labels[action]}</span>{action!=="ANALYSIS_COMPLETED" && <button type="button" onClick={()=>setView(action==="CONFIRM_SCOPE"?"context":"quality")}>Przejdź do kroku</button>}</> : <span>Brak aktualnej rekomendacji. Kontynuuj rozmowę.</span>;
+        return action && labels[action] ? <><span>{labels[action]}</span>{action!=="ANALYSIS_COMPLETED" && <Button variant="outline-primary" type="button" onClick={()=>setView(action==="CONFIRM_SCOPE"?"context":"quality")}>Przejdź do kroku</Button>}</> : <span>Brak aktualnej rekomendacji. Kontynuuj rozmowę.</span>;
       })()}
       {record?.snapshot.quality_gate && !record.snapshot.quality_gate.allowed && <small>Formalna bramka: niespełniona. Szczegóły w widoku jakości.</small>}
     </section>
@@ -173,12 +174,12 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
-          <button disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
+          <Button variant="outline-primary" disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
                 !record.snapshot.quality_assessment && !record.snapshot.quality_error &&
-                !record.snapshot.quality_assessments?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</button>
-          <button disabled={busy || unavailable} onClick={()=>{
+                !record.snapshot.quality_assessments?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</Button>
+          <Button variant="outline-primary" disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
-          }}>Nowa próba</button>
+          }}>Nowa próba</Button>
           <div hidden={view!=="context"}>
           {record.snapshot.register_summary && <details>
             <summary>Stan zapisanej wiedzy</summary>
@@ -241,11 +242,11 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
               </div>}
               {(t.error_code || !!t.warnings?.length) && <div>
-                <button disabled={cannotSend || !!draft} onClick={()=>{
+                <Button variant="outline-primary" disabled={cannotSend || !!draft} onClick={()=>{
                   setDraft(t.message);
                   setRequestFinding(!!t.finding_requested);
                   input.current?.focus();
-                }}>Wstaw do ponowienia</button>
+                }}>Wstaw do ponowienia</Button>
                 <small>Wiadomość możesz edytować. Dopiero „Wyślij” uruchamia kolejne zapytanie.</small>
               </div>}
               {t.finding_requested && !t.error_code && !t.proposals?.length &&
@@ -270,52 +271,52 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               </React.Fragment>)}
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
               {!t.error_code && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
-                <input aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
+                <Form.Control aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
                   disabled={locked} value={notes[t.id] ?? ""} onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>
                 {(Object.keys(decisions) as ReviewChoice[]).map(d=>
-                  <button disabled={locked} key={d} onClick={e=>{
+                  <Button variant="outline-primary" disabled={locked} key={d} onClick={e=>{
                     const panel = e.currentTarget.closest("details");
                     void update(()=>api.review(record!,t.id,d,notes[t.id]??""),()=>{
                       if(panel) panel.open=false;
                       setNotes({...notes,[t.id]:""});
                     });
-                  }}>{decisions[d]}</button>)}
+                  }}>{decisions[d]}</Button>)}
               </details>}
             </article>;
           })}
         </div>
-        {mode && unavailable && <p role="alert">
+        {mode && unavailable && <Alert variant="warning" role="alert">
           {configuration === "missing_key" ? "Backend nie widzi klucza PPAASS_OPENAI_API_KEY." :
             configuration?.startsWith("AI_CAPABILITY") ? "Sprawdź model i jego parametry." :
             "Sprawdź tryb, zgodę na LIVE, klasę danych i adres API."}
           {" "}Popraw konfigurację backendu, uruchom go ponownie i odśwież stronę.
-        </p>}
+        </Alert>}
         {error && <div role="alert">{error} {blocked && record &&
-          <button disabled={busy} onClick={()=>void update(async ()=>{
+          <Button variant="outline-primary" disabled={busy} onClick={()=>void update(async ()=>{
             const fresh = await getAnalysis(context,record.workflow_id);
             const last = fresh.snapshot.turns?.at(-1);
             if(fresh.state_version > record.state_version && last?.message === draft) setDraft("");
             return fresh;
-          },()=>{})}>Sprawdź stan</button>}</div>}
-        {record && record.status!=="COMPLETED" && <form onSubmit={e=>{
+          },()=>{})}>Sprawdź stan</Button>}</div>}
+        {record && record.status!=="COMPLETED" && <Form onSubmit={e=>{
           e.preventDefault();
           if (mode === "live" && !turns.length && !confirm("Wysłać syntetyczną rozmowę do OpenAI w trybie LIVE?")) return;
           if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft,requestFinding),()=>{setDraft("");setRequestFinding(false);});
         }}>
-          <div>{actions.map(text=><button type="button" key={text} disabled={cannotSend || !!draft}
-            onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</button>)}</div>
+          <div>{actions.map(text=><Button variant="outline-primary" type="button" key={text} disabled={cannotSend || !!draft}
+            onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</Button>)}</div>
           <label><input type="checkbox" checked={requestFinding} disabled={busy}
             onChange={event=>setRequestFinding(event.target.checked)}/> Poproś o propozycję ustalenia biznesowego</label>
           <div className="trial-entry">
-            <textarea aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
+            <Form.Control as="textarea" aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
               disabled={busy} placeholder="Napisz do asystenta…" onChange={e=>setDraft(e.target.value)}
               onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){
                 e.preventDefault(); e.currentTarget.form?.requestSubmit();
               }}}/>
-            <button className="send" disabled={cannotSend||!draft.trim()}>Wyślij</button>
+            <Button type="submit" variant="primary" className="send" disabled={cannotSend||!draft.trim()}>Wyślij</Button>
           </div>
           <small role="status">{busy ? "Zapisywanie…" : "Wersja " + record.state_version + " · Shift + Enter dodaje wiersz"}</small>
-        </form>}
+        </Form>}
       </div>
     </div>
     {exporting && <dialog aria-label="Eksport śladu próby" ref={d=>{if(d&&!d.open)d.showModal();}} onCancel={e=>busy ? e.preventDefault() : closeExport()}>
@@ -325,18 +326,18 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         {file ? <><strong>{file.name}</strong><p>{notice || "JSON gotowy do zapisu."}</p></>
           : busy && "Przygotowuję plik…"}
       </div>
-      {exportFailed && <p role="alert">Nie udało się przygotować śladu. Spróbuj ponownie.</p>}
+      {exportFailed && <Alert variant="warning" role="alert">Nie udało się przygotować śladu. Spróbuj ponownie.</Alert>}
       {file && <>
         <p><a href={file.url} download={file.name}
           onClick={()=>setNotice("Sprawdź folder pobierania w środowisku, w którym działa przeglądarka. Aplikacja nie może potwierdzić zapisu.")}>Pobierz plik</a></p>
         <details>
           <summary>Pokaż JSON do skopiowania</summary>
           <p>W razie blokady pobierania zaznacz całość (Ctrl+A), skopiuj (Ctrl+C) i zapisz w edytorze tekstu jako plik .json.</p>
-          <textarea readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
+          <Form.Control as="textarea" readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
         </details>
       </>}
-      <button disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</button>
-      {!file && <button className="send" disabled={busy} onClick={()=>void prepareExport()}>Przygotuj JSON</button>}
+      <Button variant="outline-primary" disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</Button>
+      {!file && <Button variant="primary" className="send" disabled={busy} onClick={()=>void prepareExport()}>Przygotuj JSON</Button>}
     </dialog>}
   </main>;
 }
