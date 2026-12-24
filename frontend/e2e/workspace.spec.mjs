@@ -72,6 +72,7 @@ test('coach trial keeps decisions and exports the context after reload', async (
   await expect(page.getByText('Proces testowy A')).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
   await page.getByText('Pobierz ślad JSON').click();
   const dialog = page.getByRole('dialog');
   await page.route('**/conversation', route=>route.fulfill({status:503,json:{}}), {times:1});
