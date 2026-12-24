@@ -9,7 +9,8 @@
 |---|---|
 | Backend | Python 3.12+, FastAPI, Pydantic |
 | Persistence foundation | SQLAlchemy 2, Alembic, PostgreSQL 17, psycopg 3 |
-| Frontend | React 18, TypeScript, Vite |
+| Frontend | React (version pinned in package-lock.json), TypeScript, Vite |
+| UI | Bootstrap 5.3, React-Bootstrap, Bootstrap Icons; SCSS theme |
 | Backend tests and quality | pytest, FastAPI TestClient/HTTPX, Ruff |
 | Frontend checks | TypeScript compiler and Vite production build |
 | Local infrastructure | Docker Compose |
@@ -82,3 +83,7 @@ This endpoint is a narrow foundation check, not the final product API contract.
 - No AI Gateway implementation or live provider call in this work package; those belong to Issue #62. Provider selection and runtime policy are fixed.
 - No document ingestion, agent workflow, full authorization administration, migrations or production deployment.
 - Dependency lockfiles and local execution/CI validation remain required before Issue #59 can be considered complete.
+
+## UI standard (owner approved 2026-12-24)
+
+Use Bootstrap 5.3 and React-Bootstrap for the active v2 workspace. Prefer standard grid, navigation, buttons, forms, alerts and dialogs; centralize theme variables in SCSS. Use Bootstrap Icons where meaningful, with accessible names for icon-only controls. Keep custom CSS for conversation and domain-specific artifact layouts only. Pin compatible dependencies and commit npm-generated lockfile; no CDN. Preserve API contracts, analyst decisions, keyboard navigation, draft state and MOCK/LIVE boundaries. Legacy regression route may retain existing styles. Verify desktop and narrow viewport E2E; Bootstrap alone does not establish WCAG compliance.
