@@ -1,3 +1,4 @@
+import {Button, Form, Alert} from "react-bootstrap";
 import {useEffect, useRef, useState} from "react";
 import type {
   BusinessFinding, CatalogueDocument, FindingDraft, Proposal, TrialActivity, TrialSource,
@@ -32,9 +33,9 @@ function PagePreview({source, read, context}: {source:TrialSource; read:PageRead
     }
   }
   return <>
-    <button ref={trigger} type="button" aria-expanded={open} disabled={busy} onClick={()=>void inspect()}>
+    <Button variant="outline-primary" ref={trigger} type="button" aria-expanded={open} disabled={busy} onClick={()=>void inspect()}>
       Odczytaj stronę {source.page_number}
-    </button>
+    </Button>
     {open && <section className="evidence-inspector" aria-label="Podgląd źródła">
       <h3 ref={heading} tabIndex={-1}>Podgląd źródła</h3>
       {context && <p>{context}</p>}
@@ -42,9 +43,9 @@ function PagePreview({source, read, context}: {source:TrialSource; read:PageRead
         <dt>Identyfikator wersji</dt><dd>{source.version_id}</dd>
         <dt>Strona</dt><dd>{source.page_number}</dd></dl>
       {busy && <p role="status">Odczyt wskazanej wersji…</p>}
-      {result && ("error" in result ? <p role="alert">Źródło niedostępne. Nie zastąpiono go inną wersją.</p> :
+      {result && ("error" in result ? <Alert variant="warning" role="alert">Źródło niedostępne. Nie zastąpiono go inną wersją.</Alert> :
         <pre className="trial-register">{result.text}</pre>)}
-      <button type="button" onClick={close}>Wróć do artefaktu</button>
+      <Button variant="outline-primary" type="button" onClick={close}>Wróć do artefaktu</Button>
     </section>}
   </>;
 }
@@ -72,7 +73,7 @@ export function FindingForm({card,activities,load,read,disabled,save}: {
   const source = selected && Number.isInteger(page) && page>=1 && page<=selected.page_count
     ? {document_id:doc,version_id:version,page_number:page} : undefined;
 
-  return <form className="trial-finding-form" onSubmit={event=>{
+  return <Form className="trial-finding-form" onSubmit={event=>{
     event.preventDefault();
     if (activeStep && source && problem.trim() && !stale) save({
       problem:problem.trim(),activity_id:step,activity_revision:activeStep.revision,source,
@@ -80,40 +81,40 @@ export function FindingForm({card,activities,load,read,disabled,save}: {
   }}>
     <fieldset disabled={disabled}>
       <legend>Szkic ustalenia biznesowego</legend>
-      <label>Treść ustalenia<textarea maxLength={4000} value={problem}
+      <label>Treść ustalenia<Form.Control as="textarea" maxLength={4000} value={problem}
         onChange={event=>setProblem(event.target.value)} required/></label>
-      <label>Krok AS-IS<select value={step} onChange={event=>setStep(event.target.value)} required>
+      <label>Krok AS-IS<Form.Select value={step} onChange={event=>setStep(event.target.value)} required>
         <option value="">Wybierz krok</option>
         {activities.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
-      </select></label>
-      {stale && <p role="alert">Krok zmienił się od czasu propozycji PAC. Poproś o aktualną propozycję.</p>}
-      <label>Dokument<select value={doc} onChange={event=>{
+      </Form.Select></label>
+      {stale && <Alert variant="warning" role="alert">Krok zmienił się od czasu propozycji PAC. Poproś o aktualną propozycję.</Alert>}
+      <label>Dokument<Form.Select value={doc} onChange={event=>{
         setDoc(event.target.value); setVersion(""); setPage(1);
       }} required>
         <option value="">Wybierz PDF</option>
         {documents?.map(item=><option key={item.document_id} value={item.document_id}>
           {item.filename}
         </option>)}
-      </select></label>
-      {error && <p role="alert">Nie udało się odczytać katalogu źródeł.</p>}
+      </Form.Select></label>
+      {error && <Alert variant="warning" role="alert">Nie udało się odczytać katalogu źródeł.</Alert>}
       {documents?.length===0 && <p>W katalogu brak zaimportowanych, zatwierdzonych PDF-ów.</p>}
-      <label>Wersja PDF<select value={version} onChange={event=>{
+      <label>Wersja PDF<Form.Select value={version} onChange={event=>{
         setVersion(event.target.value); setPage(1);
       }} required>
         <option value="">Wybierz wersję</option>
         {versions.map(item=><option key={item.version_id} value={item.version_id}>
           Wersja {item.version_number}
         </option>)}
-      </select></label>
-      <label>Strona PDF<input type="number" min={1} max={selected?.page_count ?? 1}
+      </Form.Select></label>
+      <label>Strona PDF<Form.Control type="number" min={1} max={selected?.page_count ?? 1}
         value={Number.isNaN(page) ? "" : page} onChange={event=>setPage(event.target.valueAsNumber)}
         required/></label>
       {source && <PagePreview key={`${doc}/${version}/${page}`} source={source} read={read} context="Szkic ustalenia biznesowego"/>}
-      <button type="submit" className="send" disabled={!activeStep || !source || !problem.trim() || stale}>
+      <Button variant="primary" type="submit" className="send" disabled={!activeStep || !source || !problem.trim() || stale}>
         Zapisz szkic ze źródłem
-      </button>
+      </Button>
     </fieldset>
-  </form>;
+  </Form>;
 }
 
 export function FindingsPanel({section,activities,findings,history,disabled,add,read,confirm,edit}: {
@@ -126,14 +127,14 @@ export function FindingsPanel({section,activities,findings,history,disabled,add,
   return <section className="trial-findings" aria-label={section==="process"?"Model procesu":"Kroki i ustalenia biznesowe"}>
     {section!=="findings" && <><h2>Kroki AS-IS</h2>
     {activities.length>0 && <ul>{activities.map(item=><li key={item.id} id={"activity-"+item.id}>{item.label}</li>)}</ul>}
-    <form onSubmit={event=>{
+    <Form onSubmit={event=>{
       event.preventDefault();
       if(label.trim())add(label.trim(),()=>setLabel(""));
     }}>
-      <label>Nazwa kroku AS-IS<input maxLength={120} value={label}
+      <label>Nazwa kroku AS-IS<Form.Control maxLength={120} value={label}
         onChange={event=>setLabel(event.target.value)} disabled={disabled}/></label>
-      <button disabled={disabled || !label.trim()}>Dodaj krok AS-IS</button>
-    </form></>}
+      <Button type="submit" variant="outline-primary" disabled={disabled || !label.trim()}>Dodaj krok AS-IS</Button>
+    </Form></>}
     {section!=="process" && findings.length>0 && <h2>Ustalenia biznesowe</h2>}
     {findings.map(item=><FindingView key={item.id+"/"+item.revision} item={item}
       activities={activities} history={history.filter(old=>old.id===item.id)}
@@ -161,24 +162,24 @@ function FindingView({item,activities,history,disabled,read,confirm,edit}: {
     {item.status==="DRAFT" && item.source_refs.length>0 && <>
       <label><input type="checkbox" checked={reviewed} disabled={disabled}
         onChange={event=>setReviewed(event.target.checked)}/> Sprawdziłem źródła</label>
-      <button disabled={disabled || !reviewed} onClick={()=>confirm(item)}>Potwierdź ustalenie</button>
+      <Button variant="outline-primary" disabled={disabled || !reviewed} onClick={()=>confirm(item)}>Potwierdź ustalenie</Button>
     </>}
     {(item.status==="DRAFT" || item.status==="CONFIRMED") && (problem===undefined ?
-      <button disabled={disabled} onClick={()=>setProblem(item.problem)}>Edytuj ustalenie biznesowe</button> :
-      <form onSubmit={event=>{
+      <Button variant="outline-primary" disabled={disabled} onClick={()=>setProblem(item.problem)}>Edytuj ustalenie biznesowe</Button> :
+      <Form onSubmit={event=>{
         event.preventDefault();
         if (problem.trim() && problem.trim()!==item.problem) {
           edit(item,problem.trim(),()=>setProblem(undefined));
         }
       }}>
-        <label>Nowa treść ustalenia<textarea maxLength={4000} value={problem}
+        <label>Nowa treść ustalenia<Form.Control as="textarea" maxLength={4000} value={problem}
           disabled={disabled} onChange={event=>setProblem(event.target.value)} required/></label>
         <p>Nowa wersja wymaga ponownego potwierdzenia. Potwierdzone rekomendacje wrócą do przeglądu.</p>
-        <button disabled={disabled || !problem.trim() || problem.trim()===item.problem}>
+        <Button type="submit" variant="outline-primary" disabled={disabled || !problem.trim() || problem.trim()===item.problem}>
           Zapisz nową wersję ustalenia
-        </button>
-        <button type="button" disabled={disabled} onClick={()=>setProblem(undefined)}>Anuluj</button>
-      </form>)}
+        </Button>
+        <Button variant="outline-primary" type="button" disabled={disabled} onClick={()=>setProblem(undefined)}>Anuluj</Button>
+      </Form>)}
     {history.length>0 && <details><summary>Historia wersji</summary>
       <ul>{history.map(old=><li key={old.revision}>Wersja {old.revision} · {old.problem}</li>)}</ul>
     </details>}
