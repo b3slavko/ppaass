@@ -267,8 +267,8 @@ Owner approved variant B on 2026-12-23. Track execution in [Issue #93](https://g
 | UX-B | Artifact host and four dedicated views | Complete — PR #95 merged; CI 51455189728 passed |
 | UX-C | Authoritative next action and status | Complete — PR #96 merged; CI 51459265801 passed |
 | UX-D | Contextual version-pinned evidence inspector | Complete — PR #97 merged; CI 51464478271 passed |
-| UX-E.1 | Bootstrap foundation, responsive shell and keyboard access | Active — PR #98 |
-| UX-E.2 | Migrate active workspace components and consolidate custom CSS | Pending |
+| UX-E.1 | Bootstrap foundation, responsive shell and keyboard access | Complete — PR #98 merged; CI 51471036577 passed |
+| UX-E.2 | Migrate active workspace components and consolidate custom CSS | Active |
 | UX-F | Regression E2E and documentation | Pending |
 
 Acceptance criteria and focused PR boundaries are recorded in #93. Estimated 34–56 engineering hours. Preserve current v2 workflow, explicit analyst decisions, drafts, history, source provenance, completion lock, export, formal quality policy and mock-only CI. No new business capabilities or paid calls. Separate approval required for domain/API changes if authoritative next-action data is insufficient. Exactly three participant sessions remain blocked until 82.4 readiness and applicable approvals. Empirical UX validation remains pending.
