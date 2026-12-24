@@ -505,7 +505,7 @@ test('artifact navigation is read-only and preserves authoritative session conte
     const button=page.getByRole('button',{name,exact:true});
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed','true');
-    await expect(context).toHaveText(before);
+    await expect(context).toHaveText(before,{useInnerText:true});
   }
   expect(mutations).toEqual([]);
 });
