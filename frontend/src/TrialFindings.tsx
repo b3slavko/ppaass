@@ -107,7 +107,7 @@ export function FindingForm({card,activities,load,read,disabled,save}: {
         </option>)}
       </Form.Select></label>
       <label>Strona PDF<Form.Control type="number" min={1} max={selected?.page_count ?? 1}
-        value={Number.isNaN(page) ? "" : page} onChange={event=>setPage(event.target.valueAsNumber)}
+        value={Number.isNaN(page) ? "" : page} onChange={event=>setPage(Number(event.target.value))}
         required/></label>
       {source && <PagePreview key={`${doc}/${version}/${page}`} source={source} read={read} context="Szkic ustalenia biznesowego"/>}
       <Button variant="primary" type="submit" className="send" disabled={!activeStep || !source || !problem.trim() || stale}>
