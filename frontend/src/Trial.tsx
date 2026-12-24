@@ -319,7 +319,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         </Form>}
       </div>
     </div>
-    {exporting && <Modal show aria-label="Eksport śladu próby" onHide={()=>{if(!busy)closeExport();}} backdrop="static" keyboard={!busy} animation={false}>
+    {exporting && <Modal show className="workspace-export" aria-label="Eksport śladu próby" onHide={()=>{if(!busy)closeExport();}} backdrop="static" keyboard={!busy} animation={false}>
       <Modal.Header><Modal.Title>Eksport śladu próby</Modal.Title></Modal.Header><Modal.Body>
       <p>Plik zawiera pełną treść rozmowy, kontekst, oceny i metadane. Przechowuj go w miejscu przeznaczonym dla materiałów z badań.</p>
       <div role="status">
