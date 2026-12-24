@@ -1,3 +1,4 @@
+import {Button, Form, Alert} from "react-bootstrap";
 import {useState} from "react";
 import type {QualityDecision, QualityFinding, ScopeField, ScopeItem, WorkflowRecord} from "./api/client";
 
@@ -30,20 +31,20 @@ function ScopeFieldEditor({field,item,locked,save,confirm}: {
     <strong>{scopeLabels[field]}</strong>
     <p>{item ? item.text+" · "+(item.status==="CONFIRMED" ? "Potwierdzone" : "Szkic") : "Brak wpisu"}</p>
     {draft === undefined ? <>
-      <button disabled={locked} onClick={()=>setDraft(item?.text ?? "")}>
+      <Button variant="outline-primary" disabled={locked} onClick={()=>setDraft(item?.text ?? "")}>
         {item ? "Edytuj" : "Uzupełnij"} · {scopeLabels[field]}
-      </button>
+      </Button>
       {item?.status==="DRAFT" &&
-        <button disabled={locked} onClick={confirm}>Potwierdź · {scopeLabels[field]}</button>}
-    </> : <form onSubmit={event=>{
+        <Button variant="outline-primary" disabled={locked} onClick={confirm}>Potwierdź · {scopeLabels[field]}</Button>}
+    </> : <Form onSubmit={event=>{
       event.preventDefault();
       if (!locked && draft.trim()) save(draft.trim(),()=>setDraft(undefined));
     }}>
-      <label>{scopeLabels[field]}<textarea maxLength={4000} value={draft} disabled={locked}
+      <label>{scopeLabels[field]}<Form.Control as="textarea" maxLength={4000} value={draft} disabled={locked}
         onChange={event=>setDraft(event.target.value)} required/></label>
-      <button disabled={locked || !draft.trim()}>Zapisz zakres</button>
-      <button type="button" disabled={locked} onClick={()=>setDraft(undefined)}>Anuluj</button>
-    </form>}
+      <Button type="submit" variant="outline-primary" disabled={locked || !draft.trim()}>Zapisz zakres</Button>
+      <Button variant="outline-primary" type="button" disabled={locked} onClick={()=>setDraft(undefined)}>Anuluj</Button>
+    </Form>}
   </div>;
 }
 
@@ -63,16 +64,16 @@ function QualityObservation({finding,active,locked,decide}: {
       if (target instanceof HTMLDetailsElement) target.open = true;
     }}>Przejdź do artefaktu</a> : "Artefakt"} · wersja podczas oceny {ref.revision}</p>}
     {finding.disposition && !active ? <p>Decyzja zapisana · {finding.reason}</p> : <>
-      <label>Uzasadnienie decyzji<textarea maxLength={4000} value={reason} disabled={locked}
+      <label>Uzasadnienie decyzji<Form.Control as="textarea" maxLength={4000} value={reason} disabled={locked}
         onChange={event=>setReason(event.target.value)}/></label>
       {(active || finding.severity==="BLOCKER") &&
-        <button disabled={locked || !reason.trim()} onClick={()=>decide(
+        <Button variant="outline-primary" disabled={locked || !reason.trim()} onClick={()=>decide(
           active ? "RESOLVE" : "CONFIRM",reason.trim(),()=>setReason(""))}>
           {active ? "Oznacz blokadę jako rozwiązaną" : "Potwierdź jako blokadę"}
-        </button>}
-      <button disabled={locked || !reason.trim()} onClick={()=>decide("DISMISS",reason.trim(),()=>setReason(""))}>
+        </Button>}
+      <Button variant="outline-primary" disabled={locked || !reason.trim()} onClick={()=>decide("DISMISS",reason.trim(),()=>setReason(""))}>
         {active ? "Uchyl blokadę" : "Odrzuć uwagę"}
-      </button>
+      </Button>
     </>}
   </li>;
 }
@@ -108,19 +109,19 @@ export function TrialQuality({view,record,locked,scope,confirmScope,review,decid
     </details></div>
     <div hidden={view!==undefined && view!=="quality"}><h2>Ocena jakości</h2>
     {completed && <p role="status">Analiza zamknięta · tylko do odczytu</p>}
-    <button disabled={locked || (!record.snapshot.scope && !record.snapshot.turns)}
-      onClick={review}>Uruchom ocenę jakości</button>
-    {failure && <p role="alert">Nie zapisano nowej oceny · {failure.diagnostic ?? failure.code}.
+    <Button variant="outline-primary" disabled={locked || (!record.snapshot.scope && !record.snapshot.turns)}
+      onClick={review}>Uruchom ocenę jakości</Button>
+    {failure && <Alert variant="warning" role="alert">Nie zapisano nowej oceny · {failure.diagnostic ?? failure.code}.
       {failure.code==="AI_UNKNOWN_OUTCOME" ?
         " Dostawca mógł przetworzyć zapytanie. Ponów świadomie, jeśli potrzebujesz nowej oceny." :
-        " Sprawdź konfigurację dostawcy lub ponów ocenę po usunięciu błędu."}</p>}
+        " Sprawdź konfigurację dostawcy lub ponów ocenę po usunięciu błędu."}</Alert>}
     {current ? <>
       <p>Ocena wersji {current.assessed_state_version} · {current.provider} / {current.model}</p>
-      {!!current.context_coverage?.omitted_artifacts && <p role="alert">
+      {!!current.context_coverage?.omitted_artifacts && <Alert variant="warning" role="alert">
         Niepełna ocena kontekstowa AI: uwzględniono {current.context_coverage.included_artifacts},
         pominięto {current.context_coverage.omitted_artifacts} artefaktów. Sprawdź pominięty zakres ręcznie.
         Wynik reguł obowiązkowych jest niezależny od tej oceny.
-      </p>}
+      </Alert>}
       <ul>{current.rule_outcomes?.map(rule=>{
         const field = fieldByRule[rule.rule_id];
         return <li key={rule.rule_id}>{field ? <a href={"#scope-"+field}>{scopeLabels[field]}</a>
@@ -138,7 +139,7 @@ export function TrialQuality({view,record,locked,scope,confirmScope,review,decid
         {!!item.context_coverage?.omitted_artifacts && <> · Niepełna ocena ({item.context_coverage.omitted_artifacts} pominiętych)</>}
       </li>)}</ul>
     </details>}
-    {!completed && <button className="send" disabled={locked || !current || !gate?.allowed}
-      onClick={complete}>Zamknij analizę</button>}
+    {!completed && <Button variant="primary" className="send" disabled={locked || !current || !gate?.allowed}
+      onClick={complete}>Zamknij analizę</Button>}
   </div></section>;
 }
