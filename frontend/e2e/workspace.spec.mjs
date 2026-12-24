@@ -96,6 +96,7 @@ test('coach trial keeps decisions and exports the context after reload', async (
   await expect(dialog.getByRole('status')).toBeEmpty();
   await dialog.getByText('Anuluj').click();
   await page.getByRole('button',{name:'Nowa próba'}).click();
+  await page.getByRole('link',{name:'Rozmowa',exact:true}).click();
   await expect(page.getByText('Proces testowy A')).toBeVisible();
 });
 
