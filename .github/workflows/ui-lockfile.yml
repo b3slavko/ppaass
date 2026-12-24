@@ -1,0 +1,35 @@
+name: UI lockfile generation
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  lockfile:
+    if: github.head_ref == 'issue-93-ux-e'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Resolve approved UI dependencies
+        working-directory: frontend
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-exact bootstrap@5.3 react-bootstrap@2 bootstrap-icons@1
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact sass@1
+          python - <<'PY'
+          import json
+          print("UI_MANIFEST_BEGIN")
+          print(json.dumps(json.load(open("package.json")), separators=(",",":")))
+          print("UI_MANIFEST_END")
+          print("UI_LOCK_BEGIN")
+          print(json.dumps(json.load(open("package-lock.json")), separators=(",",":")))
+          print("UI_LOCK_END")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-lockfile
+          path: |
+            frontend/package.json
+            frontend/package-lock.json
