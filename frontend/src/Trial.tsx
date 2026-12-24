@@ -1,4 +1,4 @@
-import {Form, Alert} from "react-bootstrap";
+import {Form, Alert, Modal} from "react-bootstrap";
 import {Button, Nav, Badge} from "react-bootstrap";
 import "./workspace-theme.scss";
 import Markdown from "react-markdown";
@@ -305,8 +305,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         }}>
           <div>{actions.map(text=><Button variant="outline-primary" type="button" key={text} disabled={cannotSend || !!draft}
             onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</Button>)}</div>
-          <label><input type="checkbox" checked={requestFinding} disabled={busy}
-            onChange={event=>setRequestFinding(event.target.checked)}/> Poproś o propozycję ustalenia biznesowego</label>
+          <Form.Check type="checkbox" checked={requestFinding} disabled={busy}
+            onChange={event=>setRequestFinding(event.target.checked)} label="Poproś o propozycję ustalenia biznesowego"/>
           <div className="trial-entry">
             <Form.Control as="textarea" aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
               disabled={busy} placeholder="Napisz do asystenta…" onChange={e=>setDraft(e.target.value)}
@@ -319,8 +319,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         </Form>}
       </div>
     </div>
-    {exporting && <dialog aria-label="Eksport śladu próby" ref={d=>{if(d&&!d.open)d.showModal();}} onCancel={e=>busy ? e.preventDefault() : closeExport()}>
-      <h2>Eksport śladu próby</h2>
+    {exporting && <Modal show aria-label="Eksport śladu próby" onHide={()=>{if(!busy)closeExport();}} backdrop="static" keyboard={!busy} animation={false}>
+      <Modal.Header><Modal.Title>Eksport śladu próby</Modal.Title></Modal.Header><Modal.Body>
       <p>Plik zawiera pełną treść rozmowy, kontekst, oceny i metadane. Przechowuj go w miejscu przeznaczonym dla materiałów z badań.</p>
       <div role="status">
         {file ? <><strong>{file.name}</strong><p>{notice || "JSON gotowy do zapisu."}</p></>
@@ -336,8 +336,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           <Form.Control as="textarea" readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
         </details>
       </>}
-      <Button variant="outline-primary" disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</Button>
+      </Modal.Body><Modal.Footer><Button variant="outline-primary" disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</Button>
       {!file && <Button variant="primary" className="send" disabled={busy} onClick={()=>void prepareExport()}>Przygotuj JSON</Button>}
-    </dialog>}
+    </Modal.Footer></Modal>}
   </main>;
 }
