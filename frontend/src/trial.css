@@ -7,11 +7,6 @@
 .trial-body{display:grid;grid-template-columns:clamp(245px,23vw,340px) minmax(0,1fr);min-height:0;flex:1}
 .trial aside{background:#eff5f5;padding:34px 24px;overflow:auto;color:#40576a;font-size:14px}
 .trial h2{color:var(--ink);margin:8px 0;font-size:20px}
-.trial button,.trial input{background:#fff;font:inherit;color:var(--ink);border:1px solid #bccbd2;padding:8px 13px;border-radius:10px;margin:3px 5px 3px 0;font-size:14px;cursor:pointer}
-.trial input{width:100%;cursor:text}
-.trial button:hover:not(:disabled){background:#e2f5f0;color:var(--teal)}
-.trial button.send{background:var(--teal);color:white;border-color:var(--teal);padding:11px 20px}
-.trial button:disabled{opacity:.52;cursor:default}
 .trial-chat{min-height:0;min-width:0;display:flex;flex-direction:column;width:min(840px,95%);margin:auto;height:100%}
 .trial-history{overflow:auto;flex:1;padding:26px 12px;overflow-wrap:anywhere}
 .trial-history h1{font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-.03em}
@@ -105,3 +100,6 @@
  .trial-history{min-height:0}
  .trial button{min-height:36px}
 }
+
+.trial .btn{margin:3px 5px 3px 0;font-size:.875rem}
+.trial .form-control,.trial .form-select{min-width:0;font-size:.875rem}
