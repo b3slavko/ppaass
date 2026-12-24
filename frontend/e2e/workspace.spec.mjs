@@ -491,3 +491,21 @@ test('narrow workspace prioritizes conversation and preserves draft through keyb
   await expect(page.getByLabel('Wiadomość')).toHaveValue('Niezapisany szkic');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
 });
+
+
+test('artifact navigation is read-only and preserves authoritative session context', async ({page})=>{
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
+  await expect(page.getByLabel('Wiadomość')).toBeEnabled();
+  const context=page.getByLabel('Kontekst analizy');
+  const before=await context.innerText();
+  const mutations=[];
+  page.on('request',r=>{if(r.url().includes('/api/') && !['GET','HEAD','OPTIONS'].includes(r.method()))mutations.push(r.method());});
+  for(const name of ['Model procesu','Ustalenia i źródła','Jakość i dalsze kroki','Kontekst analizy']){
+    const button=page.getByRole('button',{name,exact:true});
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await expect(context).toHaveText(before);
+  }
+  expect(mutations).toEqual([]);
+});
