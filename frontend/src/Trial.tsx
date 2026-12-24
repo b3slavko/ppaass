@@ -305,7 +305,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         }}>
           <div>{actions.map(text=><Button variant="outline-primary" type="button" key={text} disabled={cannotSend || !!draft}
             onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</Button>)}</div>
-          <Form.Check type="checkbox" checked={requestFinding} disabled={busy}
+          <Form.Check id="request-finding" type="checkbox" aria-label="Poproś o propozycję ustalenia biznesowego" checked={requestFinding} disabled={busy}
             onChange={event=>setRequestFinding(event.target.checked)} label="Poproś o propozycję ustalenia biznesowego"/>
           <div className="trial-entry">
             <Form.Control as="textarea" aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
