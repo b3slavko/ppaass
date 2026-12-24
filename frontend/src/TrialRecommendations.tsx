@@ -1,3 +1,4 @@
+import {Button, Form, Alert} from "react-bootstrap";
 import {useState} from "react";
 import type {BusinessFinding, Recommendation, RecommendationDraft} from "./api/client";
 
@@ -13,7 +14,7 @@ function DraftFields({findings,item,save,disabled,cancel}: {
   const valid = !!(change.trim() && benefit.trim() && tradeoff.trim() &&
     (item || findings.some(finding=>finding.id===findingId)));
 
-  return <form onSubmit={event=>{
+  return <Form onSubmit={event=>{
     event.preventDefault();
     if (valid && !disabled) save({
       finding_ids:item?.finding_ids ?? [findingId], change:change.trim(),
@@ -22,21 +23,21 @@ function DraftFields({findings,item,save,disabled,cancel}: {
   }}>
     <fieldset disabled={disabled}>
       <legend>{item ? "Edycja rekomendacji" : "Szkic rekomendacji"}</legend>
-      {!item && <label>Potwierdzone ustalenie<select required value={findingId}
+      {!item && <label>Potwierdzone ustalenie<Form.Select required value={findingId}
         onChange={event=>setFindingId(event.target.value)}>
         <option value="">Wybierz ustalenie</option>
         {findings.map(finding=><option key={finding.id} value={finding.id}>{finding.problem}</option>)}
-      </select></label>}
-      <label>Proponowana zmiana<textarea required maxLength={4000}
+      </Form.Select></label>}
+      <label>Proponowana zmiana<Form.Control as="textarea" required maxLength={4000}
         value={change} onChange={event=>setChange(event.target.value)}/></label>
-      <label>Oczekiwana korzyść<textarea required maxLength={4000}
+      <label>Oczekiwana korzyść<Form.Control as="textarea" required maxLength={4000}
         value={benefit} onChange={event=>setBenefit(event.target.value)}/></label>
-      <label>Warunki wdrożenia i kompromisy<textarea required maxLength={4000}
+      <label>Warunki wdrożenia i kompromisy<Form.Control as="textarea" required maxLength={4000}
         value={tradeoff} onChange={event=>setTradeoff(event.target.value)}/></label>
-      <button disabled={!valid}>{item ? "Zapisz nową wersję rekomendacji" : "Zapisz szkic rekomendacji"}</button>
-      <button type="button" onClick={cancel}>Anuluj</button>
+      <Button type="submit" variant="outline-primary" disabled={!valid}>{item ? "Zapisz nową wersję rekomendacji" : "Zapisz szkic rekomendacji"}</Button>
+      <Button variant="outline-primary" type="button" onClick={cancel}>Anuluj</Button>
     </fieldset>
-  </form>;
+  </Form>;
 }
 
 const labels:Record<string,string> = {
@@ -56,7 +57,7 @@ export function RecommendationsPanel({findings,items,history,disabled,save,confi
     {!confirmed.length && <p>Potwierdź ustalenie biznesowe, aby przygotować rekomendację.</p>}
     {creating ? <DraftFields findings={confirmed} disabled={disabled} save={save}
       cancel={()=>setCreating(false)}/> :
-      <button disabled={disabled || !confirmed.length} onClick={()=>setCreating(true)}>Dodaj rekomendację</button>}
+      <Button variant="outline-primary" disabled={disabled || !confirmed.length} onClick={()=>setCreating(true)}>Dodaj rekomendację</Button>}
     {items.map(item=>{
       const prior = history.filter(old=>old.id===item.id);
       const needsReview = item.status==="DRAFT" && prior.some(old=>old.status==="CONFIRMED");
@@ -79,9 +80,9 @@ export function RecommendationsPanel({findings,items,history,disabled,save,confi
         {editing===item.id ? <DraftFields key={item.revision} item={item} findings={confirmed}
           disabled={disabled} save={save} cancel={()=>setEditing(undefined)}/> : <>
           {(item.status==="DRAFT" || item.status==="CONFIRMED") &&
-            <button disabled={disabled} onClick={()=>setEditing(item.id)}>Edytuj rekomendację</button>}
-          {item.status==="DRAFT" && <button disabled={disabled || !canConfirm}
-            onClick={()=>confirm(item)}>Potwierdź rekomendację</button>}
+            <Button variant="outline-primary" disabled={disabled} onClick={()=>setEditing(item.id)}>Edytuj rekomendację</Button>}
+          {item.status==="DRAFT" && <Button variant="outline-primary" disabled={disabled || !canConfirm}
+            onClick={()=>confirm(item)}>Potwierdź rekomendację</Button>}
         </>}
         {prior.length>0 && <details><summary>Historia rekomendacji</summary>
           <ul>{prior.map(old=><li key={old.revision}>Wersja {old.revision} · {labels[old.status]} · {old.change}</li>)}</ul>

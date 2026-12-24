@@ -1,3 +1,4 @@
+import {Button, Form, Alert} from "react-bootstrap";
 import {useState} from "react";
 import type {MemoryEdit, Proposal, ProposalAction} from "./api/client";
 
@@ -75,56 +76,56 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
             <strong>{name}</strong> · {item.status!=="WITHDRAWN" && statuses[item.status]}
             {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
-            <button disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
+            <Button variant="outline-primary" disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
               {group==="LEGACY" ? "Przejrzyj" : "Edytuj"} · {name}
-            </button>
+            </Button>
           </div>;
         })}
       </div>;
     })}
     {versions.length>0 && <>
-      <button aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</button>
+      <Button variant="outline-primary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
       {history && versions.slice().reverse().map(v=><div key={v.state_version}>
         <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
         <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && statuses[v.status]}</p>
         <p>{v.text}</p>
-        <button disabled={disabled || !!edit} onClick={()=>{
+        <Button variant="outline-primary" disabled={disabled || !!edit} onClick={()=>{
           if (confirm("Przywrócić tę wersję jako bieżącą? Obecna trafi do historii.")) restore(v.state_version);
-        }}>Przywróć wersję {v.state_version}</button>
+        }}>Przywróć wersję {v.state_version}</Button>
       </div>)}
     </>}
-    {!edit ? <button disabled={disabled} onClick={()=>select(
+    {!edit ? <Button variant="outline-primary" disabled={disabled} onClick={()=>select(
       [...topics.keys()].find(t=>!current.has(t)) ?? ""
-    )}>Dodaj ustalenie</button> :
+    )}>Dodaj ustalenie</Button> :
       <fieldset disabled={disabled}>
         {area!=="LEGACY" && <>
-        <label>Obszar<select value={area} onChange={e=>{
+        <label>Obszar<Form.Select value={area} onChange={e=>{
           setCustom(""); select("",e.target.value as Area);
         }}>
           <option value="ANALYSIS">{areas.ANALYSIS}</option>
           <option value="PROCESS">{areas.PROCESS}</option>
-        </select></label>
-        <label>Temat<select value={edit.topic} onChange={e=>select(e.target.value as Topic)}>
+        </Form.Select></label>
+        <label>Temat<Form.Select value={edit.topic} onChange={e=>select(e.target.value as Topic)}>
           {[...choices].map(([id,label])=><option key={id} value={id}>{label}</option>)}
           <option value="">+ Własny temat</option>
-        </select></label>
-        {!edit.topic && <label>Nazwa tematu<input value={custom} maxLength={80}
+        </Form.Select></label>
+        {!edit.topic && <label>Nazwa tematu<Form.Control value={custom} maxLength={80}
           onChange={e=>setCustom(e.target.value)}/></label>}
         {duplicate && <p>Wybierz istniejący temat z listy.</p>}
-        <label>Status wpisu<select value={edit.status}
+        <label>Status wpisu<Form.Select value={edit.status}
           onChange={e=>setEdit({...edit,status:e.target.value as MemoryEdit["status"]})}>
           {statusOptions()}
-        </select></label>
-        <label>Treść ustalenia<textarea maxLength={500} rows={4} value={edit.text}
+        </Form.Select></label>
+        <label>Treść ustalenia<Form.Control as="textarea" maxLength={500} rows={4} value={edit.text}
           onChange={e=>setEdit({...edit,text:e.target.value})}/></label>
         <small>{edit.text.length}/500 · Jeden wpis na temat. Historia zmian pozostaje w eksporcie.</small>
-        <button className="send" disabled={!edit.text.trim() || !topicName || topicName.toLowerCase()==="analyst_memory" || duplicate} onClick={()=>save({...edit,topic:topicName},done)}>Zapisz ustalenie</button></>}
-        <button onClick={done}>Anuluj</button>
-        {current.has(edit.topic) && <button onClick={()=>{
+        <Button variant="primary" className="send" disabled={!edit.text.trim() || !topicName || topicName.toLowerCase()==="analyst_memory" || duplicate} onClick={()=>save({...edit,topic:topicName},done)}>Zapisz ustalenie</Button></>}
+        <Button variant="outline-primary" onClick={done}>Anuluj</Button>
+        {current.has(edit.topic) && <Button variant="outline-primary" onClick={()=>{
           if (confirm("Wycofać wpis z bieżących ustaleń? Historia pozostanie w próbie.")) {
             save({area,topic:edit.topic,status:"WITHDRAWN",text:""},done);
           }
-        }}>Wycofaj wpis</button>}
+        }}>Wycofaj wpis</Button>}
       </fieldset>}
   </section>;
 }
@@ -187,43 +188,43 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
       "Zatwierdzono w wersji "+applied.state_version+" · "+(applied.status==="WITHDRAWN" ? "" : statuses[applied.status])+" · "+applied.text : "Odrzucono"}</p> : <>
       {area==="LEGACY" ? <p>Dodaj wpis ręcznie we właściwym obszarze.</p> : stale ? <p>Wpis zmienił się później. Ta propozycja jest nieaktualna.</p> :
         <>
-          <label>Obszar zapisu<select disabled={disabled} value={group} onChange={e=>{
+          <label>Obszar zapisu<Form.Select disabled={disabled} value={group} onChange={e=>{
             setGroup(e.target.value as Area); setTarget(0);
           }}>
             <option value="ANALYSIS">{areas.ANALYSIS}</option>
             <option value="PROCESS">{areas.PROCESS}</option>
-          </select></label>
-          <label>Powiązanie z ustaleniem<select disabled={disabled} value={target}
+          </Form.Select></label>
+          <label>Powiązanie z ustaleniem<Form.Select disabled={disabled} value={target}
             onChange={e=>setTarget(Number(e.target.value))}>
             <option value={0}>Nowe ustalenie</option>
             {choices.map(e=><option key={e.entry_id} value={e.entry_id}>
               Aktualizuj · {topics.get(e.topic) ?? e.topic}
             </option>)}
-          </select></label>
+          </Form.Select></label>
           {selected ? <p><b>Aktualizujesz wpis</b> · {selected.text}</p> :
-            <label>Nazwa ustalenia<input disabled={disabled} value={topic} maxLength={80}
+            <label>Nazwa ustalenia<Form.Control disabled={disabled} value={topic} maxLength={80}
               onChange={e=>setTopic(e.target.value)}/></label>}
           {duplicate && <p>Wybierz istniejące ustalenie z listy albo zmień nazwę.</p>}
-          <label>Kategoria<select disabled={disabled} value={category ?? ""}
+          <label>Kategoria<Form.Select disabled={disabled} value={category ?? ""}
             onChange={e=>setCategory(e.target.value as keyof typeof categories)}>
             {!category && <option value="">Bez kategorii</option>}
             {Object.entries(categories).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-          </select></label>
-          <label>Status biznesowy<select disabled={disabled} value={status}
-            onChange={e=>setStatus(e.target.value as Status)}>{statusOptions()}</select></label>
+          </Form.Select></label>
+          <label>Status biznesowy<Form.Select disabled={disabled} value={status}
+            onChange={e=>setStatus(e.target.value as Status)}>{statusOptions()}</Form.Select></label>
           {selected ? <p><b>Po zmianie</b> · {draft ?? card.text}</p> :
             <p>Nowy wpis pozostawi dotychczasowe ustalenia bez zmian.</p>}
-          {draft !== undefined && <label>Treść decyzji<textarea rows={3} maxLength={500}
+          {draft !== undefined && <label>Treść decyzji<Form.Control as="textarea" rows={3} maxLength={500}
             disabled={disabled} value={draft} onChange={e=>setDraft(e.target.value)}/></label>}
-          <button className="send" disabled={disabled || invalid || (draft!==undefined && !draft.trim())}
+          <Button variant="primary" className="send" disabled={disabled || invalid || (draft!==undefined && !draft.trim())}
             onClick={approve}>
             {selected ? "Zastąp istniejące" : "Dodaj ustalenie"}
-          </button>
-          <button disabled={disabled} onClick={()=>setDraft(draft===undefined ? card.text : undefined)}>
+          </Button>
+          <Button variant="outline-primary" disabled={disabled} onClick={()=>setDraft(draft===undefined ? card.text : undefined)}>
             {draft===undefined ? "Edytuj" : "Anuluj edycję"}
-          </button>
+          </Button>
         </>}
-      <button disabled={disabled} onClick={()=>resolve({action:"REJECT"})}>Odrzuć propozycję</button>
+      <Button variant="outline-primary" disabled={disabled} onClick={()=>resolve({action:"REJECT"})}>Odrzuć propozycję</Button>
     </>}
   </section>;
 }
