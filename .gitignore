@@ -12,3 +12,6 @@ frontend/dist/
 frontend/*.tsbuildinfo
 data/local-dry-run-corpus/
 data/local-dry-run-documents/
+data/local-automated-live-corpus/
+data/local-automated-live-documents/
+dr-live-*-trace.json

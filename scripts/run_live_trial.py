@@ -311,7 +311,9 @@ def main():
                     report.setdefault("reconciliation_errors", {})[key] = type(exc).__name__
             report.setdefault("workflow", state)
             budget = (report.get("budget") or {}).get("budget")
-            if not budget or budget["stopped"] or budget["used"] > args.max_calls:
+            if (not budget or budget["stopped"] or budget["used"] > args.max_calls
+                    or report.get("reconciliation_errors")
+                    or (report["result"] != "FAIL" and budget["used"] != 10)):
                 report["result"] = "FAIL"
                 report["readiness"] = "ITERATE"
             json.dump(report, output, ensure_ascii=False, indent=2)

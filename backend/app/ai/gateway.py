@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 import logging
 import time
-from http.client import HTTPException
 from dataclasses import dataclass
+from http.client import HTTPException
 from threading import Lock
 from typing import Any
 from urllib.error import HTTPError, URLError

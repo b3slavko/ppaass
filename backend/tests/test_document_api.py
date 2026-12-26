@@ -1018,9 +1018,9 @@ def test_register_summary_live_without_dispatch(document_api, monkeypatch):
     assert not turn["invocation"] and not turn["extraction"] and not turn["proposals"]
 
 
-@pytest.mark.parametrize("with_blocker", [True, False])
+@pytest.mark.parametrize("with_blocker,limit", [(True, 12), (False, 12), (False, 6)])
 def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeypatch, tmp_path,
-                                                          with_blocker):
+                                                          with_blocker, limit):
     import io
     import runpy
     import sys
@@ -1109,12 +1109,21 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
     monkeypatch.setattr(settings, "ai_data_class", "synthetic")
     monkeypatch.setattr(settings, "openai_api_key", "test-token")
     monkeypatch.setattr(settings, "ai_automated_test", True)
-    monkeypatch.setattr(settings, "ai_test_request_limit", 12)
+    monkeypatch.setattr(settings, "ai_test_request_limit", limit)
     monkeypatch.setattr(settings, "ai_test_run_id", "mock-run")
     monkeypatch.setitem(runner["main"].__globals__, "urlopen", request)
     trace = tmp_path / "trace.json"
     monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace),
-                                    "--max-calls", "12", "--run-id", "mock-run"])
+                                    "--max-calls", str(limit), "--run-id", "mock-run"])
+    if limit == 6:
+        with pytest.raises(SystemExit, match="FAIL"):
+            runner["main"]()
+        exported = json.loads(trace.read_text())
+        assert calls == ["COACH", "EXTRACTOR"] * 3
+        assert exported["budget"]["budget"]["used"] == 6
+        assert exported["result"] == "FAIL"
+        assert exported["workflow"]["status"] != "COMPLETED"
+        return
     runner["main"]()
     assert calls == ["COACH", "EXTRACTOR"] * 4 + ["QUALITY_REVIEW"] * 2
     exported = json.loads(trace.read_text())
