@@ -5,6 +5,8 @@ from app.ai.gateway import AIError
 
 
 class TestRequestBudget:
+    __test__ = False
+
     def __init__(self, limit: int):
         if type(limit) is not int or limit < 1:
             raise ValueError("A positive request limit is required.")
