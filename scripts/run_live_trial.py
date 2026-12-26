@@ -27,8 +27,9 @@ def main():
     parser.add_argument("--live", action="store_true", required=True,
                         help="Run up to six paid provider requests, using synthetic data.")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-    base = BASE.format(project="project-local")
+    base = BASE.replace(":8000", f":{args.port}").format(project="project-local")
     headers = {"X-Analyst-ID": "analyst-local", "X-Project-ID": "project-local",
                "Content-Type": "application/json"}
 
