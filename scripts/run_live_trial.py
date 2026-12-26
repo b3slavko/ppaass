@@ -99,6 +99,8 @@ def main():
                 "roles": "Zgłaszający i opiekun procesu",
             }.items():
                 command("/scope", "PUT", field=field, text=value, expected_revision=0)
+                command("/artifacts/SCOPE/" + field + "/decision",
+                        expected_revision=1, decision="CONFIRM")
             command("/artifacts", kind="AS_IS", data={
                 "label": "Przyjęcie reklamacji mailowej", "order": 1,
                 "role": "Opiekun procesu",
@@ -128,11 +130,40 @@ def main():
             command("/artifacts/BUSINESS_FINDING/" + finding["id"] + "/sources",
                     expected_revision=finding["revision"],
                     **{k: evidence[k] for k in ("document_id", "version_id", "page_number")})
+            finding = state["snapshot"]["business_findings"][-1]
+            command("/artifacts/BUSINESS_FINDING/" + finding["id"] + "/decision",
+                    expected_revision=finding["revision"], decision="CONFIRM",
+                    reviewed_link_ids=[link["link_id"] for link in finding["source_refs"]])
+            recommendation = {"change": "Rejestrować reklamacje",
+                              "finding_ids": [finding["id"]]}
+            command("/artifacts", kind="RECOMMENDATION", data=recommendation)
+            item = state["snapshot"]["recommendations"][-1]
+            recommendation.update(expected_benefit="Widoczność terminów",
+                                  tradeoff="Dodatkowa praca rejestracyjna")
+            command("/artifacts/RECOMMENDATION/" + item["id"], "PATCH",
+                    expected_revision=item["revision"], data=recommendation)
+            item = state["snapshot"]["recommendations"][-1]
+            command("/artifacts/RECOMMENDATION/" + item["id"] + "/decision",
+                    expected_revision=item["revision"], decision="CONFIRM")
+            command("/to-be/disposition", decision="DEFER",
+                    reason="Syntetyczna próba ograniczona do analizy AS-IS.")
             command("/quality/review")
-            require(state["snapshot"].get("quality_assessment") or
-                    state["snapshot"].get("quality_assessments"),
-                    "No quality assessment returned.")
-            print("PARTIAL — conversation, scope, AS-IS, PDF, finding revision, quality review")
+            assessment = state["snapshot"].get("quality_assessment")
+            require(assessment and not state["snapshot"].get("quality_error"),
+                    "No current successful quality assessment returned.")
+            for candidate in assessment["findings"]:
+                if candidate["severity"] == "BLOCKER" and not candidate.get("disposition"):
+                    command("/quality/findings/" + candidate["finding_id"] + "/decision",
+                            assessment_id=assessment["assessment_id"], decision="CONFIRM",
+                            reason="Synthetic test: verify explicit blocker enforcement.")
+                    require(not state["snapshot"]["quality_gate"]["allowed"],
+                            "Confirmed blocker did not block completion.")
+                    raise ValueError("Confirmed blocker requires analyst resolution; inspect trace.")
+            require(state["snapshot"]["quality_gate"]["allowed"],
+                    "Mandatory quality gate not satisfied; inspect trace.")
+            command("/complete")
+            require(state["status"] == "COMPLETED", "Analysis not completed.")
+            print("PASS — functional scenario; inspect trace for coverage and provenance")
         except (URLError, ValueError, KeyError) as exc:
             raise SystemExit(f"FAIL — {exc}") from None
         finally:
