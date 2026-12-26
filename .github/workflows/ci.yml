@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
 jobs:
+  windows-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Windows PowerShell 5.1 launcher argument passing
+        shell: powershell
+        run: ./scripts/tests/test-start-local.ps1
   backend:
     runs-on: ubuntu-latest
     steps:
