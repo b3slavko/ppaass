@@ -1033,6 +1033,8 @@ def test_register_summary_live_without_dispatch(document_api, monkeypatch):
     (True, 12, None, "unsafe_status"),
     (True, 12, None, "conflict"),
     (True, 12, None, "same_topic"),
+    (True, 12, None, "quality_bad_enum"),
+    (True, 12, None, "quality_bad_ref"),
 ])
 def test_synthetic_live_runner_enforces_budget_and_exports(
     document_api, monkeypatch, tmp_path, with_blocker, limit, timeout_at, opening_case,
@@ -1055,8 +1057,8 @@ def test_synthetic_live_runner_enforces_budget_and_exports(
         payload = json.loads(req.data)
         data = json.loads(payload["messages"][1]["content"])
         name = payload["response_format"].get("json_schema", {}).get("name")
-        task_type = {"pac_trial_reply": "COACH", "pac_cards": "EXTRACTOR"}.get(
-            name, "QUALITY_REVIEW")
+        task_type = {"pac_trial_reply": "COACH", "pac_cards": "EXTRACTOR",
+                     "pac_quality_findings": "QUALITY_REVIEW"}[name]
         calls.append(task_type)
         if len(calls) == timeout_at:
             raise TimeoutError()
@@ -1067,6 +1069,7 @@ def test_synthetic_live_runner_enforces_budget_and_exports(
                     "impact": "Test", "conflict": bool(target), "activity_id": None}
 
         if task_type == "QUALITY_REVIEW":
+            assert payload["response_format"]["json_schema"]["strict"] is True
             assert any(row["kind"] == "RECOMMENDATION" for row in data["artifacts"])
             outcome = next(row for row in data["artifacts"]
                            if row["kind"] == "SCOPE" and row["id"] == "outcome")
@@ -1075,8 +1078,14 @@ def test_synthetic_live_runner_enforces_budget_and_exports(
                 findings = [{"description": "Missing process outcome",
                              "rationale": "Unknown outcome",
                              "category": "OMISSION", "severity": "BLOCKER",
+                             "confidence": 0.9, "next_action": None,
                              "evidence_refs": [{"source_id": outcome["source_id"],
-                                                "source_version": outcome["source_version"]}]}]
+                                                "source_version": outcome["source_version"],
+                                                "location": None}]}]
+                if opening_case == "quality_bad_enum":
+                    findings[0]["category"] = "INVALID_PRIVATE_TEXT"
+                elif opening_case == "quality_bad_ref":
+                    findings[0]["evidence_refs"][0]["source_version"] = "999"
             result = {"findings": findings}
         elif task_type == "COACH":
             # Reproduce DR-LIVE-12: valid coaching reply explicitly declines extraction
@@ -1165,6 +1174,26 @@ def test_synthetic_live_runner_enforces_budget_and_exports(
     trace = tmp_path / "trace.json"
     monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace),
                                     "--max-calls", str(limit), "--run-id", "mock-run"])
+    if opening_case in {"quality_bad_enum", "quality_bad_ref"}:
+        with pytest.raises(SystemExit, match="FAIL"):
+            runner["main"]()
+        exported = json.loads(trace.read_text())
+        assert calls == ["COACH", "EXTRACTOR"] * 4 + ["QUALITY_REVIEW"]
+        assert exported["checks"]["artifact_revisions"]
+        assert exported["workflow"]["status"] != "COMPLETED"
+        assert exported["budget"]["budget"] == {"limit": 12, "used": 9, "stopped": False}
+        error = exported["conversation"]["quality"]["quality_error"]
+        assert error["diagnostic"] == ("QUALITY_INVALID_CATEGORY"
+                                       if opening_case == "quality_bad_enum"
+                                       else "QUALITY_UNPINNED_REFERENCE")
+        assert error["invocation"]["request_id"] == "mock-9"
+        assert error["invocation"]["usage"]["total_tokens"] == 10
+        assert error["invocation"]["outcome"] == "failed"
+        assert exported["quality_checks"][0]["diagnostic"] == error["diagnostic"]
+        assert not exported["workflow"]["snapshot"]["quality_gate"]["allowed"]
+        assert "INVALID_PRIVATE_TEXT" not in trace.read_text()
+        assert exported["result"] == "FAIL"
+        return
     if opening_case not in {"valid", "dr13"}:
         with pytest.raises(SystemExit, match="FAIL"):
             runner["main"]()
@@ -1517,6 +1546,11 @@ def test_v2_quality_timeout_is_reconciled_without_redispatch(document_api, monke
     snapshot = failed.json()["snapshot"]
     assert snapshot["quality_error"]["diagnostic"] == "PROVIDER_TIMEOUT"
     assert snapshot["quality_assessment"] == first.json()["snapshot"]["quality_assessment"]
+    assert not snapshot["quality_gate"]["allowed"]
+    blocked = client.post(url+"/complete", headers=HEADERS, json={
+        "operation_id": "completion-after-error", "expected_version": 4,
+    })
+    assert blocked.status_code == 422 and "CURRENT_ASSESSMENT_REQUIRED" in blocked.text
     assert client.post(path, headers=HEADERS, json=body).json() == failed.json()
     assert calls == ["QUALITY_REVIEW"]
 

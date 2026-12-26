@@ -137,3 +137,62 @@ def test_quality_service_surfaces_refusal_and_malformed_output():
         QualityAnalysisService(
             AIGateway(FakeAdapter("not json")), task
         ).assess({}, "synthetic", set())
+
+
+@pytest.mark.parametrize("patch,diagnostic", [
+    ({"category": "PRIVATE_MODEL_TEXT"}, "QUALITY_INVALID_CATEGORY"),
+    ({"severity": "CRITICAL"}, "QUALITY_INVALID_SEVERITY"),
+    ({"confidence": True}, "QUALITY_INVALID_CONFIDENCE"),
+    ({"confidence": 1.01}, "QUALITY_INVALID_CONFIDENCE"),
+    ({"next_action": {}}, "QUALITY_INVALID_NEXT_ACTION"),
+    ({"description": ""}, "QUALITY_INVALID_DESCRIPTION"),
+    ({"rationale": " "}, "QUALITY_INVALID_RATIONALE"),
+    ({"evidence_refs": None}, "QUALITY_INVALID_REFERENCES"),
+    ({"evidence_refs": [{"source_id": "d", "source_version": 1, "location": None}]},
+     "QUALITY_INVALID_REFERENCE"),
+    ({"evidence_refs": [{"source_id": "d", "source_version": "0", "location": None}]},
+     "QUALITY_UNPINNED_REFERENCE"),
+    ({"evidence_refs": [{"source_id": "other", "source_version": "1", "location": None}]},
+     "QUALITY_UNPINNED_REFERENCE"),
+    ({"evidence_refs": [{"source_id": "d", "source_version": "1", "location": []}]},
+     "QUALITY_INVALID_REFERENCE"),
+    ({"extra": "PRIVATE_MODEL_TEXT"}, "QUALITY_INVALID_FIELDS"),
+])
+def test_strict_quality_validation_preserves_safe_metadata(patch, diagnostic):
+    from app.quality.contract import QUALITY_SCHEMA
+
+    task = TaskModel("QUALITY_REVIEW", "openai", "gpt-4.1-mini", "https://invalid",
+                     "test", output_schema=QUALITY_SCHEMA)
+    finding = {"description": "Risk", "rationale": "Unknown", "category": "RISK",
+               "severity": "HIGH", "confidence": None, "next_action": None,
+               "evidence_refs": []}
+    adapter = FakeAdapter(json.dumps({"findings": [finding | patch]}))
+    with pytest.raises(AIError) as exc:
+        QualityAnalysisService(AIGateway(adapter), task).assess({}, "synthetic", {("d", "1")})
+    assert exc.value.code == "AI_INVALID_PROVIDER_OUTPUT"
+    assert exc.value.diagnostic == diagnostic
+    assert exc.value.invocation["request_id"] == "req-1"
+    assert exc.value.invocation["outcome"] == "failed"
+    assert exc.value.invocation["configured_model"] == "gpt-4.1-mini"
+    assert "PRIVATE_MODEL_TEXT" not in str(exc.value)
+    assert adapter.calls == 1
+
+
+@pytest.mark.parametrize("content,diagnostic", [
+    ("not json", "QUALITY_INVALID_JSON"),
+    ('{"findings": [], "extra": true}', "QUALITY_INVALID_ROOT"),
+    ('{"findings": [null]}', "QUALITY_INVALID_FINDING"),
+    ('{"findings": [{}]}', "QUALITY_INVALID_FIELDS"),
+    (json.dumps({"findings": [{}] * 31}), "QUALITY_FINDING_LIMIT"),
+])
+def test_strict_quality_invalid_payload_is_diagnostic(content, diagnostic):
+    from app.quality.contract import QUALITY_SCHEMA
+
+    task = TaskModel("QUALITY_REVIEW", "openai", "gpt-4.1-mini", "https://invalid",
+                     "test", output_schema=QUALITY_SCHEMA)
+    adapter = FakeAdapter(content)
+    with pytest.raises(AIError) as exc:
+        QualityAnalysisService(AIGateway(adapter), task).assess({}, "synthetic", set())
+    assert exc.value.diagnostic == diagnostic
+    assert exc.value.invocation["request_id"] == "req-1"
+    assert adapter.calls == 1

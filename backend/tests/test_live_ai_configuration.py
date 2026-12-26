@@ -33,3 +33,16 @@ def test_local_dotenv_and_extractor_override(tmp_path, monkeypatch):
     monkeypatch.setenv("PPAASS_AI_MODE", "mock")
     with pytest.raises(AIError):
         live_task(Settings(_env_file=path), "EXTRACTOR")
+
+
+def test_quality_requires_structured_output_capability():
+    config = Settings(ai_mode="live", ai_live_authorized=True,
+                      ai_data_class="synthetic", openai_api_key="test",
+                      ai_quality_model="gpt-4.1-mini")
+    task = live_task(config, "QUALITY_REVIEW")
+    assert task.output_schema is not None
+    assert task.versions == ("quality-review-v2", "quality-findings-v2")
+    config.ai_quality_model = "gpt-4.1-unknown"
+    with pytest.raises(AIError) as exc:
+        live_task(config, "QUALITY_REVIEW")
+    assert exc.value.code == "AI_CAPABILITY_UNSUPPORTED"

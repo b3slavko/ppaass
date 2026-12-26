@@ -103,6 +103,7 @@ def readiness() -> str:
     try:
         ProviderCapabilityRegistry().validate(structured_task(live_task(settings, "COACH")))
         ProviderCapabilityRegistry().validate(extraction_task())
+        live_task(settings, "QUALITY_REVIEW")
     except AIError as exc:
         return exc.code
     return "ready"
