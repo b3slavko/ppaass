@@ -5,9 +5,10 @@ import json
 import logging
 import time
 from dataclasses import dataclass
+from threading import Lock
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +97,33 @@ class ProviderCapabilityRegistry:
         return profile
 
 
+_budget_lock = Lock()
+_test_budget = None
+
+
+def automated_test_budget():
+    """One budget per isolated single-worker backend; manual mode is unlimited."""
+    from app.ai.test_budget import TestRequestBudget
+    from app.config import settings
+
+    if not settings.ai_automated_test:
+        return None
+    if settings.environment != "local" or settings.ai_mode != "live":
+        raise AIError("AI_NOT_CONFIGURED", "Automated LIVE test requires local LIVE mode.")
+    if settings.ai_test_request_limit is None or settings.ai_test_request_limit < 1:
+        raise AIError("AI_NOT_CONFIGURED", "Automated LIVE test requires a positive limit.")
+    global _test_budget
+    with _budget_lock:
+        if _test_budget is None:
+            _test_budget = TestRequestBudget(settings.ai_test_request_limit)
+        return _test_budget
+
+
+class NoTestRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class OpenAICompatibleAdapter:
     """Only this adapter performs provider network I/O; no SDK types escape."""
 
@@ -131,9 +159,13 @@ class OpenAICompatibleAdapter:
             },
             method="POST",
         )
+        budget = automated_test_budget()
+        if budget is not None:
+            budget.reserve()
         started = time.monotonic()
         try:
-            with urlopen(request, timeout=timeout) as response:
+            dispatch = build_opener(NoTestRedirect()).open if budget is not None else urlopen
+            with dispatch(request, timeout=timeout) as response:
                 raw = response.read(2_000_001)
                 request_id = response.headers.get("x-request-id")
         except HTTPError as exc:
@@ -149,6 +181,8 @@ class OpenAICompatibleAdapter:
                 "AI_PROVIDER_FAILURE", f"AI provider returned HTTP {exc.code}."
             ) from exc
         except (TimeoutError, URLError, OSError) as exc:
+            if budget is not None:
+                budget.stop()
             reason = exc.reason if isinstance(exc, URLError) else exc
             diagnostic = "PROVIDER_TIMEOUT" if isinstance(reason, TimeoutError) else (
                 "PROVIDER_TRANSPORT_FAILURE"

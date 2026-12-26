@@ -1018,7 +1018,7 @@ def test_register_summary_live_without_dispatch(document_api, monkeypatch):
     assert not turn["invocation"] and not turn["extraction"] and not turn["proposals"]
 
 
-def test_synthetic_live_runner_uses_six_calls_and_exports(document_api, monkeypatch, tmp_path):
+def test_synthetic_live_runner_uses_seven_calls_and_exports(document_api, monkeypatch, tmp_path):
     import io
     import runpy
     import sys
@@ -1029,6 +1029,10 @@ def test_synthetic_live_runner_uses_six_calls_and_exports(document_api, monkeypa
     def complete(self, task, system, user):
         calls.append(task.task_type)
         data = json.loads(user)
+        if task.task_type == "QUALITY_REVIEW":
+            assert any(row["kind"] == "RECOMMENDATION" for row in data["artifacts"])
+            return AIResult('{"findings": []}', "openai", task.model,
+                            *task.versions, "quality", 1, {})
         message = data["current"]["content"]
 
         def card(area, category, topic, text, target=0):
@@ -1067,8 +1071,10 @@ def test_synthetic_live_runner_uses_six_calls_and_exports(document_api, monkeypa
     trace = tmp_path / "trace.json"
     monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace)])
     runner["main"]()
-    assert calls == ["COACH", "EXTRACTOR"] * 3
-    assert json.loads(trace.read_text())["turns"][-1]["provider"] == "register"
+    assert calls == ["COACH", "EXTRACTOR"] * 3 + ["QUALITY_REVIEW"]
+    exported = json.loads(trace.read_text())
+    assert exported["conversation"]["turns"][-1]["provider"] == "register"
+    assert exported["workflow"]["status"] == "COMPLETED"
 
 
 def test_trial_coach_only_request_does_not_dispatch_extractor(document_api, monkeypatch):
