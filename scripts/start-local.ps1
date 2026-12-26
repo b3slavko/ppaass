@@ -31,12 +31,13 @@ if ($dockerReady) {
     }
     $wslArgs = @()
     if ($env:PPAASS_WSL_DISTRO) { $wslArgs += @('-d', $env:PPAASS_WSL_DISTRO) }
-    $linuxRoot = (wsl.exe @wslArgs -- wslpath -a -u (Get-Location).Path)
-    Check-Exit
-    wsl.exe @wslArgs --cd $linuxRoot -- docker info --format '{{.ServerVersion}}'
-    Check-Exit
-    wsl.exe @wslArgs --cd $linuxRoot -- docker compose up -d --wait postgres
-    Check-Exit
+    # --cd accepts an absolute Windows path. --exec bypasses the Linux shell,
+    # which would otherwise interpret the backslashes in a Windows path.
+    $windowsRoot = (Get-Location).Path
+    wsl.exe @wslArgs --cd $windowsRoot --exec docker info --format '{{.ServerVersion}}'
+    if ($LASTEXITCODE -ne 0) { throw "WSL Docker probe failed (exit $LASTEXITCODE). Check the selected distro and Docker daemon." }
+    wsl.exe @wslArgs --cd $windowsRoot --exec docker compose up -d --wait postgres
+    if ($LASTEXITCODE -ne 0) { throw "WSL Docker Compose failed (exit $LASTEXITCODE). Check the Compose configuration and PostgreSQL logs." }
 }
 if (-not (Test-NetConnection localhost -Port 5432 -InformationLevel Quiet)) {
     throw 'PostgreSQL is not reachable from Windows on localhost:5432. Check WSL localhost forwarding and Docker port publishing.'

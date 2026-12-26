@@ -294,3 +294,7 @@ Owner clarified that manual LIVE dry-runs have no numeric request limit; automat
 ### 82.4.2 — Revised LIVE authorization (2026-12-26)
 
 Owner increased the maximum for the authorized synthetic DR-LIVE-12 run from 12 to 30 provider request attempts. Existing constraints remain: local environment, configured OpenAI models, synthetic data only, positive preflight, no automatic retry or restart to evade the budget. The expected functional path is unchanged (10 requests). Execution is BLOCKED in the current agent runtime: no local checkout or configured API credential available, and localhost PostgreSQL is unreachable. The user's local runtime has not been verified. Zero provider calls made. Run from the prepared local repository with `uv run --locked python scripts/run_automated_live.py --live --max-calls 30 --output dr-live-12-trace.json`; collect the JSON trace and stdout/stderr (no secrets) for 82.4.3. No participant readiness authorization.
+
+#### 82.4.2 — Windows/WSL launcher remediation
+
+The owner reported `wslpath` stripping Windows path separators during `start-local.ps1` on Windows PowerShell 5.1. A focused PR under #82 removes the shell-mediated conversion, passes the absolute Windows path to WSL `--cd`, uses `--exec`, and adds a Windows PowerShell regression with a native executable stub. The owner's real WSL/Docker/localhost PostgreSQL setup remains to be verified after merge. No LIVE calls made; approved ceiling remains 30.
