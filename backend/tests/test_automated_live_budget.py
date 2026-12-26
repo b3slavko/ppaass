@@ -144,3 +144,36 @@ def test_automated_preflight_rejects_unsafe_configuration(monkeypatch, attribute
     with pytest.raises(AIError) as exc:
         automated_test_budget()
     assert exc.value.code == "AI_NOT_CONFIGURED"
+
+
+@pytest.mark.parametrize("budget", [
+    {"automated": False, "run_id": None, "budget": None},
+    {"automated": True, "run_id": "other", "budget": {"limit": 12, "used": 0, "stopped": False}},
+    {"automated": True, "run_id": "test-run", "budget": {"limit": 13, "used": 0, "stopped": False}},
+    {"automated": True, "run_id": "test-run", "budget": {"limit": 12, "used": 1, "stopped": False}},
+])
+def test_runner_rejects_mismatched_backend_before_writes(monkeypatch, tmp_path, budget):
+    import io
+    import json
+    import runpy
+    import sys
+
+    runner = runpy.run_path("scripts/run_live_trial.py")
+    calls = []
+
+    def request(req, timeout):
+        assert req.get_method() == "GET"
+        calls.append(req.full_url)
+        if req.full_url.endswith("/trial/mode"):
+            return io.BytesIO(b'{"mode":"live","configuration":"ready"}')
+        assert req.full_url.endswith("/trial/budget")
+        return io.BytesIO(json.dumps(budget).encode())
+
+    monkeypatch.setitem(runner["main"].__globals__, "urlopen", request)
+    trace = tmp_path / "trace.json"
+    monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace),
+                                    "--max-calls", "12", "--run-id", "test-run"])
+    with pytest.raises(ValueError, match="identity or budget mismatch"):
+        runner["main"]()
+    assert len(calls) == 2
+    assert not trace.exists()

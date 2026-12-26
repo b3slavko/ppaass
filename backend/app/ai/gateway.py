@@ -111,7 +111,7 @@ def automated_test_budget():
         return None
     if (settings.environment != "local" or settings.ai_mode != "live"
             or not settings.ai_live_authorized or settings.ai_data_class != "synthetic"):
-        raise AIError("AI_NOT_CONFIGURED", "Automated test requires authorized local synthetic LIVE mode.")
+        raise AIError("AI_NOT_CONFIGURED", "Automated test requires authorized synthetic LIVE mode.")
     if settings.ai_test_request_limit is None or settings.ai_test_request_limit < 1:
         raise AIError("AI_NOT_CONFIGURED", "Automated LIVE test requires a positive limit.")
     if not settings.ai_test_run_id:

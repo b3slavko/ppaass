@@ -1018,9 +1018,11 @@ def test_register_summary_live_without_dispatch(document_api, monkeypatch):
     assert not turn["invocation"] and not turn["extraction"] and not turn["proposals"]
 
 
-@pytest.mark.parametrize("with_blocker,limit", [(True, 12), (False, 12), (False, 6)])
+@pytest.mark.parametrize("with_blocker,limit,timeout_at", [
+    (True, 12, None), (False, 12, None), (False, 6, None), (False, 12, 2),
+])
 def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeypatch, tmp_path,
-                                                          with_blocker, limit):
+                                                          with_blocker, limit, timeout_at):
     import io
     import runpy
     import sys
@@ -1042,6 +1044,8 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
         task_type = {"pac_trial_reply": "COACH", "pac_cards": "EXTRACTOR"}.get(
             name, "QUALITY_REVIEW")
         calls.append(task_type)
+        if len(calls) == timeout_at:
+            raise TimeoutError()
 
         def card(area, category, topic, text, target=0):
             return {"area": area, "category": category, "topic": topic, "text": text,
@@ -1054,7 +1058,8 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
                            if row["kind"] == "SCOPE" and row["id"] == "outcome")
             findings = []
             if with_blocker and outcome["revision"] == 1:
-                findings = [{"description": "Missing process outcome", "rationale": "Unknown outcome",
+                findings = [{"description": "Missing process outcome",
+                             "rationale": "Unknown outcome",
                              "category": "OMISSION", "severity": "BLOCKER",
                              "evidence_refs": [{"source_id": outcome["source_id"],
                                                 "source_version": outcome["source_version"]}]}]
@@ -1115,6 +1120,17 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
     trace = tmp_path / "trace.json"
     monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace),
                                     "--max-calls", str(limit), "--run-id", "mock-run"])
+    if timeout_at is not None:
+        with pytest.raises(SystemExit, match="FAIL"):
+            runner["main"]()
+        exported = json.loads(trace.read_text())
+        assert calls == ["COACH", "EXTRACTOR"]
+        assert exported["budget"]["budget"] == {"limit": 12, "used": 2, "stopped": True}
+        assert exported["conversation"]["turns"][-1]["extraction"]["error_code"] == (
+            "AI_UNKNOWN_OUTCOME"
+        )
+        assert exported["result"] == "FAIL"
+        return
     if limit == 6:
         with pytest.raises(SystemExit, match="FAIL"):
             runner["main"]()
@@ -1134,9 +1150,8 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
     assert exported["checks"]["analyst_blocker_resolution"] == with_blocker
     assert exported["result"] == ("PASS" if with_blocker else "PASS_WITH_DEVIATION")
     if with_blocker:
-        assert [x["disposition"] for x in exported["conversation"]["quality"]["quality_decisions"]] == [
-            "CONFIRM", "RESOLVE",
-        ]
+        decisions = exported["conversation"]["quality"]["quality_decisions"]
+        assert [x["disposition"] for x in decisions] == ["CONFIRM", "RESOLVE"]
 
 
 def test_trial_coach_only_request_does_not_dispatch_extractor(document_api, monkeypatch):
