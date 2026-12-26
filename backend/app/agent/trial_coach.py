@@ -141,7 +141,8 @@ def trial_reply(
     refs = obj.get("references")
     entries = json.loads(memory["content"]) if memory else {}
     if not valid_references(refs, entries) or "CONFIRMED_FACT" in reply:
-        return "Odpowiedź wstrzymana. Sprawdź bieżący rejestr ustaleń.", result, None, extract_knowledge
+        reply = "Odpowiedź wstrzymana. Sprawdź bieżący rejestr ustaleń."
+        return reply, result, None, extract_knowledge
     return reply, result, refs, extract_knowledge
 
 
