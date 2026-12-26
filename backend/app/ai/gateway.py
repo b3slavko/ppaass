@@ -5,8 +5,8 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any
 from threading import Lock
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -103,8 +103,8 @@ _test_budget = None
 
 def automated_test_budget():
     """One budget per isolated single-worker backend; manual mode is unlimited."""
-    from app.config import settings
     from app.ai.test_budget import TestRequestBudget
+    from app.config import settings
 
     if not settings.ai_automated_test:
         return None
