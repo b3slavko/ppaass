@@ -1,4 +1,6 @@
 $ErrorActionPreference = 'Stop'
+# Interactive launcher must never inherit an automated test budget.
+$env:PPAASS_AI_AUTOMATED_TEST = 'false'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 function Check-Exit { if ($LASTEXITCODE -ne 0) { throw "Command failed: $LASTEXITCODE" } }
 $env:PYTHONPATH = 'backend'

@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -15,6 +15,43 @@ INTRO = (
 )
 RULE = "Maksymalny czas udzielenia odpowiedzi na reklamację wynosi 2 dni robocze."
 CHANGE = "Dopuszczalny termin udzielenia odpowiedzi na zgłoszoną reklamację wynosi 5 dni roboczych."
+DENSE = (
+    "Na potrzeby analizy nie mamy dostępu do podwykonawcy. "
+    "Podczas obsługi reklamacji naliczanie KPI zostaje wstrzymane. "
+    "Po potwierdzeniu korekty naliczanie KPI jest wznawiane. "
+    "Potwierdzenia korekt są archiwizowane w rejestrze."
+)
+PDF_TEXT = "Synthetic complaint: received by email; correction delay affects timeliness KPI."
+
+
+def dense_coverage(cards):
+    """Measure four independent facts within the extractor's four-card contract."""
+    specs = {
+        "supplier_access": (("dostęp", "dostep", "kontakt", "spotkan"),
+                            ("podwykonawc", "dostawc"), ("brak", "nie", "niedost")),
+        "kpi_pause": (("kpi",), ("wstrzym", "zawiesz", "wyłącz", "wyłacz", "zatrzym")),
+        "kpi_resume": (("kpi",), ("wznow", "wznaw", "przywr", "ponown")),
+        "archive": (("archiw", "przechow", "zachow"), ("potwierd",)),
+    }
+    matches = {}
+    for key, groups in specs.items():
+        matches[key] = [
+            card["id"] for card in cards
+            if all(any(word in card["text"].casefold() for word in group) for group in groups)
+        ]
+    ids = [ids[0] for ids in matches.values() if len(ids) == 1]
+    return {"expected": len(specs), "matched": len(ids), "matches": matches,
+            "complete": len(ids) == len(specs) == len(set(ids))}
+
+
+def known_outcome_blocker(candidate, revision):
+    """Only resolve the intentionally introduced, narrowly identified omission."""
+    text = (candidate["description"] + " " + candidate["rationale"]).casefold()
+    return (candidate.get("artifact_ref") == {
+        "kind": "SCOPE", "id": "outcome", "revision": revision,
+    } and candidate["category"] in {"OMISSION", "AMBIGUITY"}
+            and any(word in text for word in ("outcome", "wynik", "rezultat"))
+            and any(word in text for word in ("missing", "unknown", "undefined", "brak", "nieznan")))
 
 
 def require(condition, message):
@@ -25,24 +62,46 @@ def require(condition, message):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", required=True,
-                        help="Run up to six paid provider requests, using synthetic data.")
+                        help="Run a synthetic LIVE regression only on an isolated bounded backend.")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--max-calls", type=int, required=True)
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--project", default="project-local")
+    parser.add_argument("--analyst", default="analyst-local")
     args = parser.parse_args()
-    base = BASE.format(project="project-local")
-    headers = {"X-Analyst-ID": "analyst-local", "X-Project-ID": "project-local",
+    require(args.max_calls > 0, "Positive request budget required.")
+    base = BASE.replace(":8000", f":{args.port}").format(project=args.project)
+    headers = {"X-Analyst-ID": args.analyst, "X-Project-ID": args.project,
                "Content-Type": "application/json"}
 
-    def request(url, payload=None):
+    def request(url, payload=None, method=None):
         data = json.dumps(payload).encode() if payload is not None else None
-        with urlopen(Request(url, data=data, headers=headers), timeout=160) as response:
+        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=160) as response:
             return json.load(response)
 
     if request(base + "/trial/mode") != {"mode": "live", "configuration": "ready"}:
         raise SystemExit("Local backend must report LIVE ready.")
 
+    preflight = request(base + "/trial/budget")
+    require(preflight["automated"] and preflight["run_id"] == args.run_id
+            and preflight["budget"] == {"limit": args.max_calls, "used": 0, "stopped": False},
+            "Dedicated backend identity or budget mismatch.")
+    require(set(preflight["models"]) == {"COACH", "EXTRACTOR", "QUALITY_REVIEW"},
+            "Task model configuration missing.")
+    report = {"run_id": args.run_id, "preflight": preflight, "checks": {},
+              "result": "FAIL", "readiness": "ITERATE"}
+
+    def provenance(invocation, task):
+        require(invocation and invocation.get("request_id")
+                and invocation.get("outcome") == "success"
+                and invocation.get("configured_model") == preflight["models"][task]
+                and invocation.get("returned_model"), f"{task} provenance missing or inconsistent.")
+
     with args.output.open("x", encoding="utf-8") as output:
         state = request(base, {"analysis_id": str(uuid4())})
-        thread = base + "/" + state["workflow_id"] + "/conversation"
+        workflow = base + "/" + state["workflow_id"]
+        thread = workflow + "/conversation"
 
         def post(path, **fields):
             nonlocal state
@@ -51,12 +110,30 @@ def main():
 
         def send(message):
             post("", message=message)
-            return state["snapshot"]["turns"][-1]
+            turn = state["snapshot"]["turns"][-1]
+            if message != "Podsumuj stan":
+                require(turn["provider"] == "openai" and turn["outcome"] == "success",
+                        "Coach failed or silently fell back.")
+                provenance(turn["invocation"], "COACH")
+                require(turn["extraction"] and turn["extraction"]["outcome"] == "success",
+                        "Extraction failed or was partial.")
+                provenance(turn["extraction"]["invocation"], "EXTRACTOR")
+            return turn
 
         def resolve(card, action):
             post("/proposals/" + card["id"], action=action)
 
         try:
+            doc = request(base.rsplit("/", 1)[0] + "/documents/ingest",
+                          {"filename": "dr-live-12.pdf"})
+            evidence = doc["evidence_refs"][0]
+            page = request(base.rsplit("/", 1)[0] + "/documents/" +
+                           evidence["document_id"] + "/versions/" +
+                           evidence["version_id"] + "/pages/" + str(evidence["page_number"]))
+            require(page["checksum_sha256"] == evidence["checksum_sha256"]
+                    and page["page_number"] == 1 and PDF_TEXT in page["text"],
+                    "Exact synthetic PDF evidence mismatch.")
+            report["checks"]["pdf_preflight"] = True
             first = send(INTRO)["proposals"]
             expect = {("ANALYSIS", "NEED"), ("ANALYSIS", "CONSTRAINT"),
                       ("PROCESS", "FACT"), ("PROCESS", "PROBLEM")}
@@ -82,12 +159,167 @@ def main():
                     and not summary["proposals"], "Expected local read from the register.")
             require("Aktywne ustalenia (5)" in summary["reply"] and "2 dni" in summary["reply"]
                     and "5 dni" not in summary["reply"], "Register summary differs from expected.")
-            print("PASS")
-        except (URLError, ValueError, KeyError) as exc:
+            report["checks"]["conversation_regression"] = True
+            dense = send(DENSE)["proposals"]
+            report["checks"]["dense_coverage"] = dense_coverage(dense)
+            require(report["checks"]["dense_coverage"]["complete"] and len(dense) == 4
+                    and all(not card["target_id"] and not card["conflict"] for card in dense),
+                    "Dense note coverage incomplete or ambiguous.")
+            for card in dense:
+                resolve(card, "APPROVE")
+            summary = send("Podsumuj stan")
+            require(summary["provider"] == "register" and summary["invocation"] is None
+                    and "Aktywne ustalenia (9)" in summary["reply"], "Dense entries not retained.")
+
+            def command(path, method="POST", **fields):
+                nonlocal state
+                state = request(workflow + path, {
+                    **fields, "expected_version": state["state_version"],
+                    "operation_id": str(uuid4()),
+                }, method)
+
+            for field, value in {
+                "purpose": "Analiza reklamacji technicznych",
+                "trigger": "Zgłoszenie błędu",
+                "outcome": "unknown",
+                "boundary": "Od zgłoszenia do odpowiedzi",
+                "roles": "Zgłaszający i opiekun procesu",
+            }.items():
+                command("/scope", "PUT", field=field, text=value, expected_revision=0)
+                if field != "outcome":
+                    command("/artifacts/SCOPE/" + field + "/decision",
+                            expected_revision=1, decision="CONFIRM")
+            command("/artifacts", kind="AS_IS", data={
+                "label": "Przyjęcie reklamacji mailowej", "order": 1,
+                "role": "Opiekun procesu",
+            })
+            activity = state["snapshot"]["as_is"][-1]
+            command("/artifacts/AS_IS/" + activity["id"] + "/decision",
+                    expected_revision=activity["revision"], decision="CONFIRM")
+            command("/artifacts", kind="BUSINESS_FINDING", data={
+                "problem": "Opóźnienia obsługi reklamacji",
+                "activity_ids": [activity["id"]],
+            })
+            finding = state["snapshot"]["business_findings"][-1]
+            command("/artifacts/BUSINESS_FINDING/" + finding["id"], "PATCH",
+                    expected_revision=finding["revision"], data={
+                        "problem": "Ryzyko opóźnień obsługi reklamacji",
+                        "activity_ids": [activity["id"]],
+                    })
+            finding = state["snapshot"]["business_findings"][-1]
+            command("/artifacts/BUSINESS_FINDING/" + finding["id"] + "/sources",
+                    expected_revision=finding["revision"],
+                    **{k: evidence[k] for k in ("document_id", "version_id", "page_number")})
+            finding = state["snapshot"]["business_findings"][-1]
+            command("/artifacts/BUSINESS_FINDING/" + finding["id"] + "/decision",
+                    expected_revision=finding["revision"], decision="CONFIRM",
+                    reviewed_link_ids=[link["link_id"] for link in finding["source_refs"]])
+            recommendation = {"change": "Rejestrować reklamacje",
+                              "finding_ids": [finding["id"]]}
+            command("/artifacts", kind="RECOMMENDATION", data=recommendation)
+            item = state["snapshot"]["recommendations"][-1]
+            recommendation.update(expected_benefit="Widoczność terminów",
+                                  tradeoff="Dodatkowa praca rejestracyjna")
+            command("/artifacts/RECOMMENDATION/" + item["id"], "PATCH",
+                    expected_revision=item["revision"], data=recommendation)
+            item = state["snapshot"]["recommendations"][-1]
+            command("/artifacts/RECOMMENDATION/" + item["id"] + "/decision",
+                    expected_revision=item["revision"], decision="CONFIRM")
+            command("/to-be/disposition", decision="DEFER",
+                    reason="Syntetyczna próba ograniczona do analizy AS-IS.")
+            finding = state["snapshot"]["business_findings"][-1]
+            item = state["snapshot"]["recommendations"][-1]
+            require(finding["revision"] == 3 and finding["support_status"] == "REVIEWED"
+                    and finding["status"] == "CONFIRMED"
+                    and finding["source_refs"][0]["checksum_sha256"] == page["checksum_sha256"]
+                    and item["revision"] == 2 and item["status"] == "CONFIRMED",
+                    "Artifact revision or evidence review mismatch.")
+            report["checks"]["artifact_revisions"] = True
+
+            def review():
+                command("/quality/review")
+                current = state["snapshot"].get("quality_assessment")
+                require(current and not state["snapshot"].get("quality_error")
+                        and current["provider"] == "openai", "Quality review failed or fell back.")
+                provenance(current["invocation"], "QUALITY_REVIEW")
+                require(current["context_coverage"]["omitted_artifacts"] == 0,
+                        "Quality context coverage incomplete.")
+                return current
+
+            def blocked_completion(reason):
+                version = state["state_version"]
+                try:
+                    command("/complete")
+                except HTTPError as exc:
+                    require(exc.code == 422 and json.load(exc)["error"]["message"] == reason,
+                            "Unexpected completion rejection.")
+                else:
+                    raise ValueError("Completion incorrectly succeeded.")
+                require(request(workflow)["state_version"] == version,
+                        "Rejected completion changed state.")
+
+            assessment = review()
+            require(state["snapshot"]["quality_gate"]["blocking_rule_ids"] == ["PROC-002"],
+                    "Expected the deliberately missing outcome to block completion.")
+            blocked_completion("INSUFFICIENT_EVIDENCE")
+            report["checks"]["formal_blocker"] = True
+            candidates = [candidate for candidate in assessment["findings"]
+                          if candidate["severity"] == "BLOCKER"]
+            require(all(known_outcome_blocker(candidate, 1) for candidate in candidates)
+                    and len(candidates) <= 1, "Unexpected AI blocker requires analyst review.")
+            blocker = candidates[0] if candidates else None
+            if blocker:
+                command("/quality/findings/" + blocker["finding_id"] + "/decision",
+                        assessment_id=assessment["assessment_id"], decision="CONFIRM",
+                        reason="Synthetic analyst confirms the intentionally unknown outcome.")
+                require(blocker["finding_id"] in
+                        state["snapshot"]["quality_gate"]["blocking_finding_ids"],
+                        "Confirmed blocker not retained.")
+            command("/scope", "PUT", field="outcome", text="Potwierdzona korekta",
+                    expected_revision=1)
+            command("/artifacts/SCOPE/outcome/decision", expected_revision=2, decision="CONFIRM")
+            blocked_completion("CURRENT_ASSESSMENT_REQUIRED")
+            assessment = review()
+            require(not any(f["severity"] == "BLOCKER" for f in assessment["findings"]),
+                    "Fresh quality review requires analyst attention.")
+            if blocker:
+                blocked_completion("ANALYST_CONFIRMED_BLOCKER")
+                command("/quality/findings/" + blocker["finding_id"] + "/decision",
+                        assessment_id=assessment["assessment_id"], decision="RESOLVE",
+                        reason="Synthetic analyst confirmed the corrected process outcome at revision 2.")
+            report["checks"]["analyst_blocker_resolution"] = bool(blocker)
+            require(state["snapshot"]["quality_gate"]["allowed"],
+                    "Mandatory quality gate not satisfied; inspect trace.")
+            command("/complete")
+            require(state["status"] == "COMPLETED", "Analysis not completed.")
+            report["checks"]["completion"] = True
+            report["result"] = "PASS" if blocker else "PASS_WITH_DEVIATION"
+            report["readiness"] = "REVIEW" if blocker else "ITERATE"
+            if not blocker:
+                report["deviation"] = "No AI blocker candidate observed; live explicit resolution unverified."
+            print(report["result"])
+        except (URLError, ValueError, KeyError, TypeError) as exc:
+            report["error"] = str(exc)
             raise SystemExit(f"FAIL — {exc}") from None
         finally:
-            json.dump(request(thread), output, ensure_ascii=False, indent=2)
+            # Read-only reconciliation after failure; never redispatch a provider request.
+            for key, url in (("conversation", thread), ("workflow", workflow),
+                             ("budget", base + "/trial/budget")):
+                try:
+                    report[key] = request(url)
+                except (OSError, ValueError) as exc:
+                    report.setdefault("reconciliation_errors", {})[key] = type(exc).__name__
+            report.setdefault("workflow", state)
+            budget = (report.get("budget") or {}).get("budget")
+            if (not budget or budget["stopped"] or budget["used"] > args.max_calls
+                    or report.get("reconciliation_errors")
+                    or (report["result"] != "FAIL" and budget["used"] != 10)):
+                report["result"] = "FAIL"
+                report["readiness"] = "ITERATE"
+            json.dump(report, output, ensure_ascii=False, indent=2)
             print(f"Trace: {args.output}")
+            if report["result"] == "FAIL":
+                raise SystemExit("FAIL — see reconciled trace.")
 
 
 if __name__ == "__main__":

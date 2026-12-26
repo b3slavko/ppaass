@@ -1018,57 +1018,140 @@ def test_register_summary_live_without_dispatch(document_api, monkeypatch):
     assert not turn["invocation"] and not turn["extraction"] and not turn["proposals"]
 
 
-def test_synthetic_live_runner_uses_six_calls_and_exports(document_api, monkeypatch, tmp_path):
+@pytest.mark.parametrize("with_blocker,limit,timeout_at", [
+    (True, 12, None), (False, 12, None), (False, 6, None), (False, 12, 2),
+])
+def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeypatch, tmp_path,
+                                                          with_blocker, limit, timeout_at):
     import io
     import runpy
     import sys
+    from types import SimpleNamespace
+    from urllib.error import HTTPError
+
+    from app.ai import gateway
 
     runner = runpy.run_path("scripts/run_live_trial.py")
     calls = []
+    corpus = tmp_path / "corpus"
+    (corpus / "manifest.json").write_text(json.dumps({"files": ["dr-live-12.pdf"]}))
+    (corpus / "dr-live-12.pdf").write_bytes(make_pdf(runner["PDF_TEXT"]))
 
-    def complete(self, task, system, user):
-        calls.append(task.task_type)
-        data = json.loads(user)
-        message = data["current"]["content"]
+    def provider(req, timeout):
+        payload = json.loads(req.data)
+        data = json.loads(payload["messages"][1]["content"])
+        name = payload["response_format"].get("json_schema", {}).get("name")
+        task_type = {"pac_trial_reply": "COACH", "pac_cards": "EXTRACTOR"}.get(
+            name, "QUALITY_REVIEW")
+        calls.append(task_type)
+        if len(calls) == timeout_at:
+            raise TimeoutError()
 
         def card(area, category, topic, text, target=0):
             return {"area": area, "category": category, "topic": topic, "text": text,
                     "status": "OPEN", "target_id": target, "recommendation": "",
-                    "impact": "Test", "conflict": bool(target)}
+                    "impact": "Test", "conflict": bool(target), "activity_id": None}
 
-        if task.task_type == "COACH":
-            result = {"reply": "Test", "references": [],
-                                        "extract_knowledge": True}
-        elif message == runner["INTRO"]:
-            result = {"proposals": [card("ANALYSIS", "NEED", "Cel", "Reklamacje"),
-                                    card("ANALYSIS", "CONSTRAINT", "Termin", "6 tygodni"),
-                                    card("PROCESS", "FACT", "Kanał", "E-mail"),
-                                    card("PROCESS", "PROBLEM", "KPI", "Czas korekty")]}
-        elif message == runner["RULE"]:
-            result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "2 dni robocze")]}
+        if task_type == "QUALITY_REVIEW":
+            assert any(row["kind"] == "RECOMMENDATION" for row in data["artifacts"])
+            outcome = next(row for row in data["artifacts"]
+                           if row["kind"] == "SCOPE" and row["id"] == "outcome")
+            findings = []
+            if with_blocker and outcome["revision"] == 1:
+                findings = [{"description": "Missing process outcome",
+                             "rationale": "Unknown outcome",
+                             "category": "OMISSION", "severity": "BLOCKER",
+                             "evidence_refs": [{"source_id": outcome["source_id"],
+                                                "source_version": outcome["source_version"]}]}]
+            result = {"findings": findings}
+        elif task_type == "COACH":
+            result = {"reply": "Test", "references": [], "extract_knowledge": True}
         else:
-            assert message == runner["CHANGE"]
-            entry_id = data["analyst_memory"]["PROCESS"]["Odpowiedź"]["entry_id"]
-            result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "5 dni", entry_id)]}
-        return AIResult(json.dumps(result), "openai", task.model, *task.versions, "test", 1, {})
+            message = data["current"]["content"]
+            if message == runner["INTRO"]:
+                result = {"proposals": [card("ANALYSIS", "NEED", "Cel", "Reklamacje"),
+                                        card("ANALYSIS", "CONSTRAINT", "Termin", "6 tygodni"),
+                                        card("PROCESS", "FACT", "Kanał", "E-mail"),
+                                        card("PROCESS", "PROBLEM", "KPI", "Czas korekty")]}
+            elif message == runner["RULE"]:
+                result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "2 dni robocze")]}
+            elif message == runner["DENSE"]:
+                result = {"proposals": [
+                    card("ANALYSIS", "CONSTRAINT", "Dostęp", "Brak dostępu do podwykonawcy"),
+                    card("PROCESS", "RULE", "Pauza KPI", "Wstrzymanie KPI"),
+                    card("PROCESS", "RULE", "Wznowienie KPI", "Wznowienie KPI"),
+                    card("PROCESS", "FACT", "Archiwum", "Archiwizacja potwierdzeń korekt"),
+                ]}
+            else:
+                assert message == runner["CHANGE"]
+                entry_id = data["analyst_memory"]["PROCESS"]["Odpowiedź"]["entry_id"]
+                result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "5 dni", entry_id)]}
+        response = io.BytesIO(json.dumps({
+            "model": payload["model"], "choices": [{"finish_reason": "stop",
+                "message": {"content": json.dumps(result)}}],
+            "usage": {"total_tokens": 10},
+        }).encode())
+        response.headers = {"x-request-id": f"mock-{len(calls)}"}
+        return response
 
     def request(req, timeout):
         response = client.request(req.get_method(), req.full_url, content=req.data,
                                   headers=dict(req.header_items()))
-        assert response.is_success, response.text
+        if not response.is_success:
+            raise HTTPError(req.full_url, response.status_code, "Test HTTP response",
+                            {}, io.BytesIO(response.content))
         return io.BytesIO(response.content)
 
-    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    def unexpected_network(*args, **kwargs):
+        raise AssertionError("Unbounded provider transport must not be used")
+
+    monkeypatch.setattr(gateway, "build_opener", lambda *args: SimpleNamespace(open=provider))
+    monkeypatch.setattr(gateway, "urlopen", unexpected_network)
+    monkeypatch.setattr(gateway, "_test_budget", None)
     monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "environment", "local")
     monkeypatch.setattr(settings, "ai_live_authorized", True)
     monkeypatch.setattr(settings, "ai_data_class", "synthetic")
     monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    monkeypatch.setattr(settings, "ai_automated_test", True)
+    monkeypatch.setattr(settings, "ai_test_request_limit", limit)
+    monkeypatch.setattr(settings, "ai_test_run_id", "mock-run")
     monkeypatch.setitem(runner["main"].__globals__, "urlopen", request)
     trace = tmp_path / "trace.json"
-    monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace)])
+    monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace),
+                                    "--max-calls", str(limit), "--run-id", "mock-run"])
+    if timeout_at is not None:
+        with pytest.raises(SystemExit, match="FAIL"):
+            runner["main"]()
+        exported = json.loads(trace.read_text())
+        assert calls == ["COACH", "EXTRACTOR"]
+        assert exported["budget"]["budget"] == {"limit": 12, "used": 2, "stopped": True}
+        assert exported["conversation"]["turns"][-1]["extraction"]["error_code"] == (
+            "AI_UNKNOWN_OUTCOME"
+        )
+        assert exported["result"] == "FAIL"
+        return
+    if limit == 6:
+        with pytest.raises(SystemExit, match="FAIL"):
+            runner["main"]()
+        exported = json.loads(trace.read_text())
+        assert calls == ["COACH", "EXTRACTOR"] * 3
+        assert exported["budget"]["budget"]["used"] == 6
+        assert exported["result"] == "FAIL"
+        assert exported["workflow"]["status"] != "COMPLETED"
+        return
     runner["main"]()
-    assert calls == ["COACH", "EXTRACTOR"] * 3
-    assert json.loads(trace.read_text())["turns"][-1]["provider"] == "register"
+    assert calls == ["COACH", "EXTRACTOR"] * 4 + ["QUALITY_REVIEW"] * 2
+    exported = json.loads(trace.read_text())
+    assert exported["conversation"]["turns"][-1]["provider"] == "register"
+    assert exported["workflow"]["status"] == "COMPLETED"
+    assert exported["budget"]["budget"] == {"limit": 12, "used": 10, "stopped": False}
+    assert exported["checks"]["dense_coverage"]["complete"]
+    assert exported["checks"]["analyst_blocker_resolution"] == with_blocker
+    assert exported["result"] == ("PASS" if with_blocker else "PASS_WITH_DEVIATION")
+    if with_blocker:
+        decisions = exported["conversation"]["quality"]["quality_decisions"]
+        assert [x["disposition"] for x in decisions] == ["CONFIRM", "RESOLVE"]
 
 
 def test_trial_coach_only_request_does_not_dispatch_extractor(document_api, monkeypatch):

@@ -284,3 +284,7 @@ Proposed DR-LIVE-12: one synthetic analysis, local environment, configured OpenA
 ### 82.4.1 — Authorization and preflight (2026-12-26)
 
 Owner authorized DR-LIVE-12 variant B, OpenAI API, locally configured models, synthetic data only, maximum 12 external requests. Dispatch is conditional on successful preflight. Repository inspection found that `scripts/run_live_trial.py` covers the earlier six-request conversation regression only, not the full DR-LIVE-12 artifact/quality/completion journey. `.env.example` documents LIVE configuration; actual local configuration, model identifiers and runtime readiness are not verified. No external requests made. Preflight remains BLOCKED until full scenario coverage, enforced request budget and local runtime readiness are verified. Next: focused runner/preflight PR under #82, mock-only CI; then authorized local execution and readiness report. No participant or Phase 1 authorization.
+
+### 82.4.1b — Automated LIVE runner and budget (PR #101)
+
+Owner clarified that manual LIVE dry-runs have no numeric request limit; automated LIVE tests require an explicit per-run limit. DR-LIVE-12 retains its approved maximum of 12. PR #101 prepares the isolated runner, hard adapter budget, bounded synthetic corpus, coverage and provenance checks, formal gate and conditional explicit blocker resolution. Validation uses mock transport only; paid dispatch remains a separate 82.4.2 step. Local runtime preflight and participant readiness remain unverified. See [operator guide](../testing/dr-live-12.md).
