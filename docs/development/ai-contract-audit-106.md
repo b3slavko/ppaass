@@ -1,4 +1,6 @@
-# AI contract audit — #82 / PR #106
+# AI contract audit — #82 / PR #107
+
+Planned PR #106 number was allocated to the unrelated UI issue #106. GitHub assigned this audit PR #107.
 
 ## Scope and findings
 

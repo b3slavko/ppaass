@@ -2,7 +2,14 @@
 from typing import Annotated, Literal, get_args
 from uuid import uuid4
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+)
 
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.trial_memory import area_of, decision_context, register
