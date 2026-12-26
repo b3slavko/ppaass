@@ -51,7 +51,8 @@ def main():
                 raise RuntimeError("Dedicated backend not ready")
             subprocess.run(
                 [sys.executable, "scripts/run_live_trial.py", "--live",
-                 "--output", str(args.output), "--port", str(port)],
+                 "--output", str(args.output), "--port", str(port),
+                 "--max-calls", str(args.max_calls)],
                 env=env, check=True,
             )
         finally:
