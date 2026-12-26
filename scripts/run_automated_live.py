@@ -22,7 +22,11 @@ def main():
     env = dict(os.environ, PPAASS_AI_AUTOMATED_TEST="true",
                PPAASS_AI_TEST_REQUEST_LIMIT=str(args.max_calls),
                PYTHONPATH="backend")
+    root = Path(__file__).resolve().parents[1]
+    env["PPAASS_PDF_CORPUS_DIR"] = str(root / "data/local-dry-run-corpus")
+    env["PPAASS_DOCUMENT_STORAGE_DIR"] = str(root / "data/local-dry-run-documents")
     subprocess.run([sys.executable, "scripts/check_local.py"], env=env, check=True)
+    subprocess.run([sys.executable, "scripts/prepare_dry_run.py"], env=env, check=True)
     # A dedicated port prevents accidentally using the interactive backend.
     port = 8765
     with socket.socket() as probe:
