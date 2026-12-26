@@ -1,6 +1,6 @@
-import pytest
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from app.ai.gateway import AIError
 from app.ai.test_budget import TestRequestBudget
 
