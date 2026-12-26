@@ -23,9 +23,17 @@ using System.Linq;
 using System.Text;
 public static class WslStub {
     public static int Main(string[] args) {
-        string log = Environment.GetEnvironmentVariable("PPAASS_TEST_WSL_LOG");
+        bool docker = Path.GetFileName(
+            System.Reflection.Assembly.GetExecutingAssembly().Location)
+            .Equals("docker.exe", StringComparison.OrdinalIgnoreCase);
+        string log = Environment.GetEnvironmentVariable(
+            docker ? "PPAASS_TEST_DOCKER_LOG" : "PPAASS_TEST_WSL_LOG");
         File.AppendAllText(log, String.Join("|", args.Select(a =>
             Convert.ToBase64String(Encoding.UTF8.GetBytes(a)))) + Environment.NewLine);
+        if (docker) {
+            return Environment.GetEnvironmentVariable("PPAASS_TEST_DOCKER_READY") == "true"
+                ? 0 : 1;
+        }
         string fail = Environment.GetEnvironmentVariable("PPAASS_TEST_WSL_FAIL");
         return args.Contains(fail) && !String.IsNullOrEmpty(fail) ? 7 : 0;
     }
@@ -46,19 +54,14 @@ function Assert-Args([string] $Line, [string[]] $Expected) {
     }
 }
 
-# Stub Windows Docker discovery and the first post-Compose operation.
-function docker {
-    $script:dockerCalls.Add(($args -join ' '))
-    if ($script:windowsDockerReady) { $global:LASTEXITCODE = 0 }
-    else { $global:LASTEXITCODE = 1 }
-}
+# Stub the first post-Compose operation to stop before starting any services.
 function Test-NetConnection {
     throw 'TEST_REACHED_POSTGRES_CHECK'
 }
 function Invoke-Case([string] $Name, [string] $Distro, [string] $Fail,
                      [bool] $WindowsDocker, [string] $ExpectedError, [int] $WslCount) {
-    $script:windowsDockerReady = $WindowsDocker
-    $script:dockerCalls = New-Object 'System.Collections.Generic.List[string]'
+    $env:PPAASS_TEST_DOCKER_READY = if ($WindowsDocker) { 'true' } else { 'false' }
+    $env:PPAASS_TEST_DOCKER_LOG = Join-Path $temp ($Name + '.docker.log')
     $env:PPAASS_WSL_DISTRO = $Distro
     $env:PPAASS_TEST_WSL_FAIL = $Fail
     $env:PPAASS_TEST_WSL_LOG = Join-Path $temp ($Name + '.log')
@@ -81,12 +84,13 @@ function Invoke-Case([string] $Name, [string] $Distro, [string] $Fail,
     if ($WslCount -ge 2) {
         Assert-Args $lines[1] ($prefix + @('compose', 'up', '-d', '--wait', 'postgres'))
     }
-    Assert-Equal $script:dockerCalls[0] "info --format {{.ServerVersion}}" "$Name Windows probe"
+    $dockerCalls = @(Get-Content $env:PPAASS_TEST_DOCKER_LOG)
+    Assert-Args $dockerCalls[0] @('info', '--format', '{{.ServerVersion}}')
     if ($WindowsDocker) {
-        Assert-Equal $script:dockerCalls.Count 2 "$Name Windows Docker count"
-        Assert-Equal $script:dockerCalls[1] "compose up -d --wait postgres" "$Name Windows Compose"
+        Assert-Equal $dockerCalls.Count 2 "$Name Windows Docker count"
+        Assert-Args $dockerCalls[1] @('compose', 'up', '-d', '--wait', 'postgres')
     } else {
-        Assert-Equal $script:dockerCalls.Count 1 "$Name no Windows Compose"
+        Assert-Equal $dockerCalls.Count 1 "$Name no Windows Compose"
     }
     Assert-Equal $env:PPAASS_AI_AUTOMATED_TEST 'false' "$Name manual mode"
     Write-Host "PASS: $Name"
@@ -94,8 +98,11 @@ function Invoke-Case([string] $Name, [string] $Distro, [string] $Fail,
 
 try {
     Add-Type -TypeDefinition $source -OutputAssembly $stub -OutputType ConsoleApplication
+    $dockerStub = Join-Path $bin 'docker.exe'
+    Copy-Item $stub $dockerStub
     $env:PATH = "$bin;$originalPath"
-    Assert-Equal (Get-Command wsl.exe -CommandType Application | Select-Object -First 1).Source $stub 'native stub location'
+    Assert-Equal (Get-Command wsl.exe -CommandType Application | Select-Object -First 1).Source $stub 'native WSL stub location'
+    Assert-Equal (Get-Command docker | Select-Object -First 1).Source $dockerStub 'native Docker stub location'
     Invoke-Case 'default-distro' '' '' $false 'TEST_REACHED_POSTGRES_CHECK' 2
     Invoke-Case 'selected-distro' 'Example Distro' '' $false 'TEST_REACHED_POSTGRES_CHECK' 2
     Invoke-Case 'probe-failure' '' 'info' $false 'WSL Docker probe failed (exit 7).*' 1
@@ -106,6 +113,6 @@ try {
     Set-Location $originalLocation
     $env:PATH = $originalPath
     $env:PPAASS_WSL_DISTRO = $originalDistro
-    Remove-Item Env:PPAASS_TEST_WSL_LOG, Env:PPAASS_TEST_WSL_FAIL -ErrorAction SilentlyContinue
+    Remove-Item Env:PPAASS_TEST_WSL_LOG, Env:PPAASS_TEST_WSL_FAIL, Env:PPAASS_TEST_DOCKER_LOG, Env:PPAASS_TEST_DOCKER_READY -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force $temp
 }
