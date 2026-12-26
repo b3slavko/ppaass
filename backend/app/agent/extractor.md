@@ -63,3 +63,10 @@ Gdy current.source_id to analyst-finding-request, zaproponuj kartę PROCESS/PROB
 dla opisanego problemu, również gdy analityk prosi o propozycję. Wybierz pasujący
 krok z przekazanej listy. Zwróć pustą listę, jeśli brak podstaw do opisu problemu.
 Nie wymyślaj faktów ani nie traktuj prośby jako dowodu.
+
+Każda karta musi mieć wszystkie pola schematu. Nie zwracaj quote ani activity;
+aplikacja dodaje źródło i obiekt kroku. Dla nowego wpisu target_id=0 (liczba całkowita).
+Nie używaj pustego topic, text ani impact; jeśli brak pewnego skutku, opisz potrzebę
+jego weryfikacji, nie wymyślaj skutku. recommendation może być pustym ciągiem.
+activity_id to null, gdy nie ma pasującego kroku; nigdy pusty ciąg. Nie używaj znaków
+sterujących w topic, nie przekraczaj limitów schematu. Sprawdź każdą kartę przed zwrotem.

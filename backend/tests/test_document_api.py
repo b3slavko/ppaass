@@ -747,11 +747,11 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
             assert set(json.loads(user)) == {"current", "analyst_memory"}
             return AIResult('{"proposals":[]}', "openai", task.model,
                             *task.versions, "extract", 1, {})
-        assert task.versions == ("pac-2.0-trial-v12", "trial-reply-v9")
+        assert task.versions == ("pac-2.0-trial-v13", "trial-reply-v10")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult(
-            '{"reply":"draft","references":[],"extract_knowledge":true,"proposals":[]}',
+            '{"reply":"draft","references":[],"extract_knowledge":true}',
             "openai",
             task.model,
             *task.versions,
@@ -889,7 +889,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v7"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v8"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
@@ -1035,6 +1035,8 @@ def test_register_summary_live_without_dispatch(document_api, monkeypatch):
     (True, 12, None, "same_topic"),
     (True, 12, None, "quality_bad_enum"),
     (True, 12, None, "quality_bad_ref"),
+    (True, 12, None, "dr15_partial"),
+    (True, 12, None, "dr15_paraphrases"),
 ])
 def test_synthetic_live_runner_enforces_budget_and_exports(
     document_api, monkeypatch, tmp_path, with_blocker, limit, timeout_at, opening_case,
@@ -1109,6 +1111,13 @@ def test_synthetic_live_runner_enforces_budget_and_exports(
                          "negatywnie wpływa na KPI terminowości ewidencji."),
                     card("ANALYSIS", "CONSTRAINT", "Termin", sentences[-1]),
                 ]
+                if opening_case in {"dr15_partial", "dr15_paraphrases"}:
+                    cards[2]["text"] = ("Czas oczekiwania na korektę reklamacji negatywnie "
+                                        "wpływa na KPI terminowości ewidencji sieci.")
+                    cards[3]["text"] = ("Sponsor oczekuje zakończenia analizy dotyczącej "
+                                        "obsługi reklamacji w ciągu 6 tygodni.")
+                    if opening_case == "dr15_partial":
+                        cards[1]["impact"] = ""
                 if opening_case == "missing":
                     cards.pop()
                 elif opening_case == "duplicate":
@@ -1194,7 +1203,23 @@ def test_synthetic_live_runner_enforces_budget_and_exports(
         assert "INVALID_PRIVATE_TEXT" not in trace.read_text()
         assert exported["result"] == "FAIL"
         return
-    if opening_case not in {"valid", "dr13"}:
+    if opening_case == "dr15_partial":
+        with pytest.raises(SystemExit, match="FAIL"):
+            runner["main"]()
+        exported = json.loads(trace.read_text())
+        assert calls == ["COACH", "EXTRACTOR"]
+        assert exported["conversation"]["memory_events"] == []
+        turn = exported["conversation"]["turns"][0]
+        assert turn["outcome"] == "partial" and len(turn["proposals"]) == 3
+        assert turn["extraction"]["validation"] == {
+            "received": 4, "validated": 3, "returned": 3,
+            "issues": [{"code": "INVALID_PROPOSAL_SCHEMA", "index": 1,
+                        "field": "impact", "reason": "string_too_short"}],
+        }
+        assert exported["result"] == "FAIL" and exported["quality_checks"] == []
+        assert exported["budget"]["budget"]["used"] == 2
+        return
+    if opening_case not in {"valid", "dr13", "dr15_paraphrases"}:
         with pytest.raises(SystemExit, match="FAIL"):
             runner["main"]()
         exported = json.loads(trace.read_text())

@@ -9,8 +9,8 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, TaskModel
 from app.config import settings
 
-PROMPT = "knowledge-extractor-v7"
-SCHEMA = "knowledge-cards-v2"
+PROMPT = "knowledge-extractor-v8"
+SCHEMA = "knowledge-cards-v3"
 SYSTEM = files("app.agent").joinpath("extractor.md").read_text(encoding="utf-8")
 
 
@@ -51,10 +51,17 @@ def extract(context: TaskContext):
             **trace, "outcome": "failed", "error_code": "INVALID_EXTRACTION",
             "invocation": result.metadata(task, "failed"),
         }
-    cards, warnings = validate_cards(obj["proposals"], current.content, entries, activities)
+    details = []
+    raw = obj["proposals"]
+    cards, warnings = validate_cards(raw, current.content, entries, activities,
+                                     diagnostics=details)
+    validated = len(cards)
     if explicit:
         cards = tuple(card for card in cards
                       if card.area == "PROCESS" and card.category == "PROBLEM")
     outcome = "partial" if warnings else "success"
-    return cards, warnings, {**trace, "outcome": outcome,
-                             "invocation": result.metadata(task, outcome)}
+    return cards, warnings, {
+        **trace, "outcome": outcome, "invocation": result.metadata(task, outcome),
+        "validation": {"received": len(raw) if isinstance(raw, list) else None,
+                       "validated": validated, "returned": len(cards), "issues": details},
+    }

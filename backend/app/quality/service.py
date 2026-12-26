@@ -20,6 +20,7 @@ Return only the findings object required by the response schema. Use the exact
 category codes: {", ".join(sorted(CATEGORIES))}.
 Use the exact severity codes: {", ".join(sorted(SEVERITIES))}.
 Return at most 30 distinct findings, or an empty array if none apply.
+Use valid Unicode text without NUL characters in every string field.
 Every finding must include description (1-2000 characters), rationale (1-3000
 characters), category, severity, confidence (number 0 to 1 or null),
 evidence_refs (array), and next_action (string or null).

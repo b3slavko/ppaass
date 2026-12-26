@@ -1,8 +1,8 @@
 """Versioned provider output contract for quality candidates, not decisions."""
 
-PROMPT = "quality-review-v2"
-ARTIFACT_PROMPT = "quality-artifact-v3"
-SCHEMA_VERSION = "quality-findings-v2"
+PROMPT = "quality-review-v3"
+ARTIFACT_PROMPT = "quality-artifact-v4"
+SCHEMA_VERSION = "quality-findings-v3"
 CATEGORIES = {
     "OMISSION", "AMBIGUITY", "INCONSISTENCY", "CONTRADICTION",
     "RISK", "CONTROL_WEAKNESS", "RESPONSIBILITY", "IMPROVEMENT", "OTHER",
@@ -16,19 +16,19 @@ def closed_object(properties):
 
 
 EVIDENCE_SCHEMA = closed_object({
-    "source_id": {"type": "string"},
-    "source_version": {"type": "string"},
+    "source_id": {"type": "string", "minLength": 1},
+    "source_version": {"type": "string", "minLength": 1},
     "location": {"type": ["string", "null"]},
 })
 FINDING_SCHEMA = closed_object({
-    "description": {"type": "string"},
+    "description": {"type": "string", "minLength": 1, "maxLength": 2000},
     "category": {"type": "string", "enum": sorted(CATEGORIES)},
     "severity": {"type": "string", "enum": sorted(SEVERITIES)},
-    "rationale": {"type": "string"},
-    "confidence": {"type": ["number", "null"]},
+    "rationale": {"type": "string", "minLength": 1, "maxLength": 3000},
+    "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
     "evidence_refs": {"type": "array", "items": EVIDENCE_SCHEMA},
     "next_action": {"type": ["string", "null"]},
 })
 QUALITY_SCHEMA = closed_object({
-    "findings": {"type": "array", "items": FINDING_SCHEMA},
+    "findings": {"type": "array", "maxItems": 30, "items": FINDING_SCHEMA},
 })

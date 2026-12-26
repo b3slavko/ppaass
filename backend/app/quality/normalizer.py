@@ -18,6 +18,16 @@ def check(condition, code):
         raise FindingValidationError(code)
 
 
+def safe_text(value):
+    if not isinstance(value, str) or "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 class FindingNormalizer:
     def normalize(
         self, raw: object, allowed_evidence: set[tuple[str, str]], *, strict: bool = False,
@@ -37,9 +47,9 @@ class FindingNormalizer:
             severity = item.get("severity", "MEDIUM")
             if not strict:
                 category, severity = str(category).upper(), str(severity).upper()
-            check(isinstance(description, str) and 1 <= len(description.strip()) <= 2000
+            check(safe_text(description) and 1 <= len(description.strip()) <= 2000
                   and len(description) <= 2000, "QUALITY_INVALID_DESCRIPTION")
-            check(isinstance(rationale, str) and 1 <= len(rationale.strip()) <= 3000
+            check(safe_text(rationale) and 1 <= len(rationale.strip()) <= 3000
                   and len(rationale) <= 3000, "QUALITY_INVALID_RATIONALE")
             check(isinstance(category, str) and category in CATEGORIES,
                   "QUALITY_INVALID_CATEGORY")
@@ -50,7 +60,7 @@ class FindingNormalizer:
                 type(confidence) in (int, float) and 0 <= confidence <= 1
             ), "QUALITY_INVALID_CONFIDENCE")
             next_action = item.get("next_action")
-            check(next_action is None or isinstance(next_action, str),
+            check(next_action is None or safe_text(next_action),
                   "QUALITY_INVALID_NEXT_ACTION")
             raw_refs = item.get("evidence_refs", [])
             check(isinstance(raw_refs, list), "QUALITY_INVALID_REFERENCES")
@@ -61,11 +71,11 @@ class FindingNormalizer:
                     check(set(ref) == set(EVIDENCE_SCHEMA["required"]),
                           "QUALITY_INVALID_REFERENCE")
                 source_id, version = ref.get("source_id"), ref.get("source_version")
-                check(isinstance(source_id, str) and bool(source_id)
-                      and isinstance(version, str) and bool(version),
+                check(safe_text(source_id) and bool(source_id)
+                      and safe_text(version) and bool(version),
                       "QUALITY_INVALID_REFERENCE")
                 location = ref.get("location")
-                check(location is None or isinstance(location, str),
+                check(location is None or safe_text(location),
                       "QUALITY_INVALID_REFERENCE")
                 check((source_id, version) in allowed_evidence, "QUALITY_UNPINNED_REFERENCE")
                 refs.append(EvidenceRef(source_id, version, location))

@@ -41,9 +41,11 @@ OPENING_FACTS = {
     "kpi_problem": ("PROCESS", "PROBLEM", {
         "Czas oczekiwania na korektę negatywnie wpływa na KPI terminowości ewidencji",
         "Czas oczekiwania na korektę reklamacji negatywnie wpływa na KPI terminowości ewidencji",
+        "Czas oczekiwania na korektę reklamacji negatywnie wpływa na KPI terminowości ewidencji sieci",
     }),
     "deadline": ("ANALYSIS", "CONSTRAINT", {
         "Sponsor oczekuje zakończenia analizy w ciągu 6 tygodni",
+        "Sponsor oczekuje zakończenia analizy dotyczącej obsługi reklamacji w ciągu 6 tygodni",
         "Termin zakończenia analizy wynosi 6 tygodni",
     }),
 }
@@ -385,8 +387,8 @@ def main():
                     "schema_version": current["schema_version"],
                     "invocation": current["invocation"],
                 })
-                require(current["prompt_version"] == "quality-artifact-v3"
-                        and current["schema_version"] == "quality-findings-v2",
+                require(current["prompt_version"] == "quality-artifact-v4"
+                        and current["schema_version"] == "quality-findings-v3",
                         "Quality response contract version mismatch.")
                 provenance(current["invocation"], "QUALITY_REVIEW")
                 require(current["context_coverage"]["omitted_artifacts"] == 0,
