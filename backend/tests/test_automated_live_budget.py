@@ -41,3 +41,24 @@ def test_concurrent_reservations():
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         assert sum(pool.map(reserve, range(20))) == 3
+
+
+def test_manual_mode_unlimited(monkeypatch):
+    from app.ai.gateway import automated_test_budget
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ai_automated_test", False)
+    monkeypatch.setattr(settings, "ai_test_request_limit", 1)
+    assert automated_test_budget() is None
+
+
+def test_automated_mode_requires_limit(monkeypatch):
+    from app.ai.gateway import automated_test_budget
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ai_automated_test", True)
+    monkeypatch.setattr(settings, "environment", "local")
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_test_request_limit", None)
+    with pytest.raises(AIError, match="positive limit"):
+        automated_test_budget()
