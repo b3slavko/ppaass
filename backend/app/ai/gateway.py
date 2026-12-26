@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +119,11 @@ def automated_test_budget():
         return _test_budget
 
 
+class NoTestRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class OpenAICompatibleAdapter:
     """Only this adapter performs provider network I/O; no SDK types escape."""
 
@@ -159,7 +164,8 @@ class OpenAICompatibleAdapter:
             budget.reserve()
         started = time.monotonic()
         try:
-            with urlopen(request, timeout=timeout) as response:
+            dispatch = build_opener(NoTestRedirect()).open if budget is not None else urlopen
+            with dispatch(request, timeout=timeout) as response:
                 raw = response.read(2_000_001)
                 request_id = response.headers.get("x-request-id")
         except HTTPError as exc:
