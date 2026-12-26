@@ -24,6 +24,80 @@ DENSE = (
 PDF_TEXT = "Synthetic complaint: received by email; correction delay affects timeliness KPI."
 
 
+# This oracle applies only to the fixed, synthetic INTRO fixture. It deliberately
+# accepts a small, reviewed set of equivalent statements, not arbitrary keywords.
+# Unknown paraphrases require human review rather than automated approval.
+OPENING_FACTS = {
+    "business_need": ("ANALYSIS", "NEED", {
+        "Właściciel procesu ewidencji sieci zgłosił potrzebę wprowadzenia obsługi "
+        "reklamacji błędnie wykonanych prac technicznych",
+        "Potrzeba wprowadzenia obsługi reklamacji błędnie wykonanych prac technicznych",
+    }),
+    "channel": ("PROCESS", "FACT", {
+        "Obecnie reklamacje są zgłaszane mailowo",
+        "Reklamacje są obecnie zgłaszane mailowo",
+        "Reklamacje są zgłaszane mailowo",
+    }),
+    "kpi_problem": ("PROCESS", "PROBLEM", {
+        "Czas oczekiwania na korektę negatywnie wpływa na KPI terminowości ewidencji",
+        "Czas oczekiwania na korektę reklamacji negatywnie wpływa na KPI terminowości ewidencji",
+    }),
+    "deadline": ("ANALYSIS", "CONSTRAINT", {
+        "Sponsor oczekuje zakończenia analizy w ciągu 6 tygodni",
+        "Termin zakończenia analizy wynosi 6 tygodni",
+    }),
+}
+
+
+def normalized_statement(text):
+    return " ".join(text.strip().rstrip(".").casefold().split())
+
+
+def opening_evaluation(cards):
+    """Separate evidence/coverage from taxonomy. Never approve unknown content."""
+    matches = {}
+    for key, (area, category, variants) in OPENING_FACTS.items():
+        allowed = {normalized_statement(text) for text in variants}
+        matches[key] = [card["id"] for card in cards
+                        if normalized_statement(card["text"]) in allowed]
+    ids = [ids[0] for ids in matches.values() if len(ids) == 1]
+    complete = len(cards) == len(ids) == len(set(ids)) == len(OPENING_FACTS)
+    safe = all(
+        card.get("quote") == INTRO and card.get("target_id") == 0
+        and card.get("model_target_id") == 0 and card.get("match") == "NONE"
+        and card.get("base_version") == 0 and card.get("previous") is None
+        and card.get("resolution") is None and card.get("conflict") is False
+        and card.get("model_conflict") is False and card.get("activity_id") is None
+        and card.get("activity") is None and card.get("status") in {"OPEN", "DECLARED"}
+        for card in cards
+    )
+    distinct_topics = len({card["topic"].casefold() for card in cards}) == len(cards)
+    mismatches = []
+    if complete:
+        by_id = {card["id"]: card for card in cards}
+        for key, (area, category, _) in OPENING_FACTS.items():
+            card = by_id[matches[key][0]]
+            if (card["area"], card["category"]) != (area, category):
+                mismatches.append({
+                    "fact": key, "proposal_id": card["id"],
+                    "actual": {"area": card["area"], "category": card["category"]},
+                    "expected": {"area": area, "category": category},
+                    "correctable": key == "business_need" and
+                    (card["area"], card["category"]) == ("PROCESS", "NEED"),
+                })
+    return {
+        "coverage": {"expected": len(OPENING_FACTS), "matched": len(ids),
+                     "matches": matches, "complete": complete},
+        "evidence_and_state_safe": safe and distinct_topics,
+        "classification": {
+            "expected": len(OPENING_FACTS),
+            "correct": len(OPENING_FACTS) - len(mismatches) if complete else None,
+            "mismatches": mismatches,
+            "complete": complete,
+        },
+    }
+
+
 def dense_coverage(cards):
     """Measure four independent facts within the extractor's four-card contract."""
     specs = {
@@ -90,7 +164,11 @@ def main():
     require(set(preflight["models"]) == {"COACH", "EXTRACTOR", "QUALITY_REVIEW"},
             "Task model configuration missing.")
     report = {"run_id": args.run_id, "preflight": preflight, "checks": {},
-              "result": "FAIL", "readiness": "ITERATE", "turn_checks": []}
+              "result": "FAIL", "readiness": "ITERATE", "turn_checks": [],
+              "technical": {"preflight": "PASS", "execution": "NOT_COMPLETED",
+                            "reconciliation": "NOT_CHECKED"},
+              "semantic": {"opening": "NOT_CHECKED", "classification": "NOT_CHECKED",
+                           "corrections": []}, "deviations": []}
 
     def provenance(invocation, task):
         require(invocation and invocation.get("request_id")
@@ -138,8 +216,8 @@ def main():
                 require(turn["outcome"] == "success", "Trial turn was not successful.")
             return turn
 
-        def resolve(card, action):
-            post("/proposals/" + card["id"], action=action)
+        def resolve(card, action, **decision):
+            post("/proposals/" + card["id"], action=action, **decision)
 
         try:
             doc = request(base.rsplit("/", 1)[0] + "/documents/ingest",
@@ -153,13 +231,46 @@ def main():
                     "Exact synthetic PDF evidence mismatch.")
             report["checks"]["pdf_preflight"] = True
             first = send(INTRO)["proposals"]
-            expect = {("ANALYSIS", "NEED"), ("ANALYSIS", "CONSTRAINT"),
-                      ("PROCESS", "FACT"), ("PROCESS", "PROBLEM")}
-            require(len(first) == 4 and {(p["area"], p["category"]) for p in first} == expect,
-                    "Expected four independent opening proposals.")
-            require(all(not p["target_id"] for p in first), "Unexpected opening targets.")
+            opening = opening_evaluation(first)
+            report["checks"]["opening"] = opening
+            semantic = report["semantic"]
+            semantic["opening"] = (
+                "PASS" if opening["coverage"]["complete"] else "FAIL"
+            )
+            require(opening["coverage"]["complete"],
+                    "Opening content missing, duplicated or not recognized; review required.")
+            require(opening["evidence_and_state_safe"],
+                    "Opening evidence, status or proposal state unsafe.")
+            mismatches = opening["classification"]["mismatches"]
+            semantic["classification"] = "FAIL" if mismatches else "PASS"
+            require(all(item["correctable"] for item in mismatches) and len(mismatches) <= 1,
+                    "Unexpected opening classification; review required.")
+            corrections = {item["proposal_id"]: item for item in mismatches}
+            # All four cards are checked before any write. Only the owner-approved
+            # synthetic classification correction uses the explicit destination API.
             for card in first:
-                resolve(card, "APPROVE")
+                if card["id"] not in corrections:
+                    resolve(card, "APPROVE")
+                    continue
+                correction = corrections[card["id"]]
+                resolve(card, "APPROVE", target_id=0, target_version=0,
+                        area="ANALYSIS", topic=card["topic"], category="NEED")
+                saved = state["snapshot"]["memory_events"][-1]
+                persisted = next(p for p in state["snapshot"]["turns"][-1]["proposals"]
+                                 if p["id"] == card["id"])
+                require(saved["area"] == "ANALYSIS" and saved["category"] == "NEED"
+                        and saved["text"] == card["text"] and saved["status"] == card["status"]
+                        and saved["proposal_id"] == card["id"]
+                        and persisted["area"] == "PROCESS"
+                        and persisted["resolution"]["action"] == "APPROVE",
+                        "Classification correction failed to preserve evidence or audit.")
+                semantic["corrections"].append({
+                    **correction, "entry_id": saved["entry_id"],
+                    "operation_id": saved["operation_id"],
+                    "policy": "SYNTHETIC_OPENING_NEED_AREA_V1",
+                })
+                report["deviations"].append("OPENING_NEED_AREA_CORRECTED")
+                semantic["classification"] = "CORRECTED"
             rules = send(RULE)["proposals"]
             require(len(rules) == 1, "Expected one response rule.")
             card = rules[0]
@@ -170,6 +281,9 @@ def main():
             rule = state["snapshot"]["memory_events"][-1]
             changes = send(CHANGE)["proposals"]
             require(len(changes) == 1 and changes[0]["model_target_id"] == rule["entry_id"]
+                    and changes[0]["target_id"] == rule["entry_id"]
+                    and changes[0]["area"] == "PROCESS" and changes[0]["category"] == "RULE"
+                    and changes[0]["quote"] == CHANGE and "5 dni" in changes[0]["text"]
                     and changes[0]["conflict"], "Expected extractor to identify the existing rule.")
             resolve(changes[0], "REJECT")
             summary = send("Podsumuj stan")
@@ -311,11 +425,11 @@ def main():
             command("/complete")
             require(state["status"] == "COMPLETED", "Analysis not completed.")
             report["checks"]["completion"] = True
-            report["result"] = "PASS" if blocker else "PASS_WITH_DEVIATION"
-            report["readiness"] = "REVIEW" if blocker else "ITERATE"
+            report["technical"]["execution"] = "PASS"
             if not blocker:
-                report["deviation"] = "No AI blocker candidate observed; live explicit resolution unverified."
-            print(report["result"])
+                report["deviations"].append("AI_BLOCKER_NOT_OBSERVED")
+            report["result"] = "PASS_WITH_DEVIATION" if report["deviations"] else "PASS"
+            report["readiness"] = "ITERATE" if report["deviations"] else "REVIEW"
         except (URLError, ValueError, KeyError, TypeError) as exc:
             report["error"] = str(exc)
             raise SystemExit(f"FAIL — {exc}") from None
@@ -329,13 +443,23 @@ def main():
                     report.setdefault("reconciliation_errors", {})[key] = type(exc).__name__
             report.setdefault("workflow", state)
             budget = (report.get("budget") or {}).get("budget")
-            if (not budget or budget["stopped"] or budget["used"] > args.max_calls
-                    or report.get("reconciliation_errors")
-                    or (report["result"] != "FAIL" and budget["used"] != 10)):
+            budget_record = report.get("budget") or {}
+            reconciled = (
+                budget and budget_record.get("run_id") == args.run_id
+                and budget_record.get("automated") is True
+                and budget["limit"] == args.max_calls and not budget["stopped"]
+                and 0 <= budget["used"] <= args.max_calls
+                and not report.get("reconciliation_errors")
+                and (report["result"] == "FAIL" or budget["used"] == 10)
+            )
+            report["technical"]["reconciliation"] = "PASS" if reconciled else "FAIL"
+            if not reconciled:
                 report["result"] = "FAIL"
                 report["readiness"] = "ITERATE"
+                report.setdefault("error", "Budget or read-only reconciliation failed.")
             json.dump(report, output, ensure_ascii=False, indent=2)
             print(f"Trace: {args.output}")
+            print(report["result"])
             if report["result"] == "FAIL":
                 raise SystemExit("FAIL — see reconciled trace.")
 

@@ -21,10 +21,20 @@ wyjaśnić. Zaproponuj zmianę istniejącego wpisu z target_id i conflict=true;
 nie zmieniaj rejestru ani nie zakładaj formalnej decyzji. Przy mieszanej
 wiadomości nie pomijaj twierdzenia tylko dlatego, że zawiera również prośbę.
 Proponuj wyłącznie nowe ustalenia lub zmiany z current.content. Źródło dodaje aplikacja.
-ANALYSIS to sposób prowadzenia analizy (deadline, scope, meetings, risks, team,
-metrics, preference). PROCESS to zasady pracy uczestników badanego procesu.
-Test: czy reguła obowiązywałaby po zakończeniu analizy? Jeśli tak, wybierz PROCESS.
-Np. 6 tygodni na analizę to ANALYSIS, 2 dni na odpowiedź na reklamację to PROCESS.
+ANALYSIS obejmuje uzasadnienie rozpoczęcia analizy (potrzeba biznesowa zmiany,
+cel i zakres analizy) oraz sposób jej prowadzenia (termin, spotkania, ryzyka,
+zespół, mierniki analizy, preferencje). Potrzeba biznesowa zgłoszona jako powód
+analizy to ANALYSIS/NEED, nawet gdy postulowana zmiana dotyczy procesu.
+PROCESS obejmuje obecny lub postulowany przebieg procesu, jego reguły,
+problemy, role, dane i mierniki operacyjne. Bieżące potrzeby uczestników procesu
+niebędące uzasadnieniem analizy mogą być PROCESS/NEED.
+Najpierw odróżnij powód prowadzenia analizy od opisu działania procesu.
+Dopiero dla reguł i ograniczeń pytaj, czy obowiązywałyby po zakończeniu analizy.
+Przykład: potrzeba wprowadzenia obsługi reklamacji zgłoszona przez właściciela
+jako powód analizy to ANALYSIS/NEED, obecny kanał mailowy to PROCESS/FACT,
+termin 6 tygodni na analizę to ANALYSIS/CONSTRAINT, 2 dni na odpowiedź
+na reklamację to PROCESS/RULE. Nie zmieniaj area tylko dlatego, że temat
+uzasadnienia analizy dotyczy procesu. Nie domyślaj się formalnej akceptacji.
 Wysłanie reklamacji, wstrzymanie i wznowienie zegara KPI to odrębne tematy PROCESS.
 Najpierw porównaj znaczenie z istniejącymi wpisami analyst_memory w tym obszarze.
 Dla zmiany użyj dokładnie entry_id jako target_id oraz dotychczasowej nazwy topic,

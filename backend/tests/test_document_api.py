@@ -889,7 +889,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v6"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v7"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
@@ -1018,11 +1018,25 @@ def test_register_summary_live_without_dispatch(document_api, monkeypatch):
     assert not turn["invocation"] and not turn["extraction"] and not turn["proposals"]
 
 
-@pytest.mark.parametrize("with_blocker,limit,timeout_at", [
-    (True, 12, None), (False, 12, None), (False, 6, None), (False, 12, 2),
+@pytest.mark.parametrize("with_blocker,limit,timeout_at,opening_case", [
+    (True, 12, None, "valid"),
+    (False, 12, None, "valid"),
+    (False, 6, None, "valid"),
+    (False, 12, 2, "valid"),
+    (True, 12, None, "dr13"),
+    (False, 12, None, "dr13"),
+    (True, 12, None, "missing"),
+    (True, 12, None, "duplicate"),
+    (True, 12, None, "unsupported"),
+    (True, 12, None, "wrong_category"),
+    (True, 12, None, "wrong_area"),
+    (True, 12, None, "unsafe_status"),
+    (True, 12, None, "conflict"),
+    (True, 12, None, "same_topic"),
 ])
-def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeypatch, tmp_path,
-                                                          with_blocker, limit, timeout_at):
+def test_synthetic_live_runner_enforces_budget_and_exports(
+    document_api, monkeypatch, tmp_path, with_blocker, limit, timeout_at, opening_case,
+):
     import io
     import runpy
     import sys
@@ -1077,10 +1091,33 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
         else:
             message = data["current"]["content"]
             if message == runner["INTRO"]:
-                result = {"proposals": [card("ANALYSIS", "NEED", "Cel", "Reklamacje"),
-                                        card("ANALYSIS", "CONSTRAINT", "Termin", "6 tygodni"),
-                                        card("PROCESS", "FACT", "Kanał", "E-mail"),
-                                        card("PROCESS", "PROBLEM", "KPI", "Czas korekty")]}
+                sentences = runner["INTRO"].split(". ")
+                cards = [
+                    card("PROCESS" if opening_case == "dr13" else "ANALYSIS",
+                         "NEED", "Cel", sentences[0] + "."),
+                    card("PROCESS", "FACT", "Kanał", "Obecnie reklamacje są zgłaszane mailowo."),
+                    card("PROCESS", "PROBLEM", "KPI", "Czas oczekiwania na korektę reklamacji "
+                         "negatywnie wpływa na KPI terminowości ewidencji."),
+                    card("ANALYSIS", "CONSTRAINT", "Termin", sentences[-1]),
+                ]
+                if opening_case == "missing":
+                    cards.pop()
+                elif opening_case == "duplicate":
+                    cards[-1]["text"] = cards[1]["text"]
+                elif opening_case == "unsupported":
+                    cards[0]["text"] += " Sponsor zatwierdził wdrożenie."
+                elif opening_case == "wrong_category":
+                    cards[0]["category"] = "FACT"
+                elif opening_case == "wrong_area":
+                    cards[1]["area"] = "ANALYSIS"
+                elif opening_case == "unsafe_status":
+                    cards[0]["status"] = "DECISION"
+                elif opening_case == "conflict":
+                    cards[0]["conflict"] = True
+                elif opening_case == "same_topic":
+                    cards[1]["area"] = cards[0]["area"]
+                    cards[1]["topic"] = cards[0]["topic"]
+                result = {"proposals": cards}
             elif message == runner["RULE"]:
                 result = {"proposals": [card("PROCESS", "RULE", "Odpowiedź", "2 dni robocze")]}
             elif message == runner["DENSE"]:
@@ -1128,6 +1165,17 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
     trace = tmp_path / "trace.json"
     monkeypatch.setattr(sys, "argv", ["runner", "--live", "--output", str(trace),
                                     "--max-calls", str(limit), "--run-id", "mock-run"])
+    if opening_case not in {"valid", "dr13"}:
+        with pytest.raises(SystemExit, match="FAIL"):
+            runner["main"]()
+        exported = json.loads(trace.read_text())
+        assert calls == ["COACH", "EXTRACTOR"]
+        assert exported["result"] == "FAIL" and exported["readiness"] == "ITERATE"
+        assert exported["conversation"]["memory_events"] == []
+        assert exported["semantic"]["corrections"] == []
+        assert exported["technical"]["execution"] != "PASS"
+        assert exported["budget"]["budget"]["used"] == 2
+        return
     if timeout_at is not None:
         with pytest.raises(SystemExit, match="FAIL"):
             runner["main"]()
@@ -1167,7 +1215,31 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
     assert all(t["extraction"] is None and t["invocation"] is None
                for t in turns if t["provider"] == "register")
     assert exported["checks"]["analyst_blocker_resolution"] == with_blocker
-    assert exported["result"] == ("PASS" if with_blocker else "PASS_WITH_DEVIATION")
+    corrected = opening_case == "dr13"
+    assert exported["technical"] == {"preflight": "PASS", "execution": "PASS",
+                                     "reconciliation": "PASS"}
+    assert exported["semantic"]["opening"] == "PASS"
+    assert exported["semantic"]["classification"] == ("CORRECTED" if corrected else "PASS")
+    assert exported["result"] == (
+        "PASS" if with_blocker and not corrected else "PASS_WITH_DEVIATION"
+    )
+    assert exported["readiness"] == ("REVIEW" if with_blocker and not corrected else "ITERATE")
+    assert exported["checks"]["opening"]["classification"]["correct"] == (3 if corrected else 4)
+    if corrected:
+        correction, = exported["semantic"]["corrections"]
+        assert correction["actual"] == {"area": "PROCESS", "category": "NEED"}
+        assert correction["expected"] == {"area": "ANALYSIS", "category": "NEED"}
+        assert "OPENING_NEED_AREA_CORRECTED" in exported["deviations"]
+        need, = [e for e in exported["conversation"]["memory_events"] if e["category"] == "NEED"]
+        original, = [p for p in turns[0]["proposals"] if p["category"] == "NEED"]
+        assert need["area"] == "ANALYSIS" and original["area"] == "PROCESS"
+        assert need["proposal_id"] == original["id"] == correction["proposal_id"]
+        assert need["operation_id"] == correction["operation_id"]
+        assert need["text"] == original["text"] and need["status"] == original["status"]
+    else:
+        assert not exported["semantic"]["corrections"]
+    if not with_blocker:
+        assert "AI_BLOCKER_NOT_OBSERVED" in exported["deviations"]
     if with_blocker:
         decisions = exported["conversation"]["quality"]["quality_decisions"]
         assert [x["disposition"] for x in decisions] == ["CONFIRM", "RESOLVE"]
