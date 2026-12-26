@@ -80,7 +80,7 @@ def test_live_adapter_requires_key():
 
 
 @patch("app.ai.gateway.urlopen")
-def test_only_trial_requests_use_strict_schema(urlopen):
+def test_trial_and_quality_requests_use_strict_schema(urlopen):
     from dataclasses import replace
 
     from app.agent.context import ContextSegment, TaskContext
@@ -113,7 +113,20 @@ def test_only_trial_requests_use_strict_schema(urlopen):
     }
     OpenAICompatibleAdapter().complete(coach, "system", "test")
     assert json.loads(urlopen.call_args.args[0].data)["response_format"] == {"type": "json_object"}
-    assert urlopen.call_count == 3
+    from app.quality.contract import QUALITY_SCHEMA
+
+    quality = replace(task(), model="gpt-4.1-mini", output_schema=QUALITY_SCHEMA)
+    OpenAICompatibleAdapter().complete(quality, "system", "test")
+    fmt = json.loads(urlopen.call_args.args[0].data)["response_format"]
+    assert fmt["json_schema"]["name"] == "pac_quality_findings"
+    assert fmt["json_schema"]["strict"] is True
+    root = fmt["json_schema"]["schema"]
+    finding = root["properties"]["findings"]["items"]
+    evidence = finding["properties"]["evidence_refs"]["items"]
+    for obj in [root, finding, evidence]:
+        assert obj["additionalProperties"] is False
+        assert set(obj["required"]) == set(obj["properties"])
+    assert urlopen.call_count == 4
 
 
 @pytest.mark.parametrize("reason", ["length", "content_filter"])

@@ -1,5 +1,8 @@
+from dataclasses import replace
+
 from app.ai.gateway import AIError, ProviderCapabilityRegistry, TaskModel
 from app.config import Settings
+from app.quality.contract import PROMPT, QUALITY_SCHEMA, SCHEMA_VERSION
 
 
 def live_task(config: Settings, task_type: str) -> TaskModel:
@@ -22,5 +25,7 @@ def live_task(config: Settings, task_type: str) -> TaskModel:
         config.ai_temperature if temperature is None else temperature,
         getattr(config, prefix + "_reasoning_effort") or config.ai_reasoning_effort,
     )
+    if task_type == "QUALITY_REVIEW":
+        task = replace(task, versions=(PROMPT, SCHEMA_VERSION), output_schema=QUALITY_SCHEMA)
     ProviderCapabilityRegistry().validate(task)
     return task

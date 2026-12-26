@@ -79,6 +79,14 @@ def apply_quality(service, context, workflow_id, version, operation_id, command,
             raise WorkflowConflict()
         if failure is not None:
             snapshot["quality_error"] = failure
+            # Preserve the last assessment for audit, but never treat it as current
+            # after an unsuccessful new review.
+            previous_gate = snapshot.get("quality_gate", {})
+            snapshot["quality_gate"] = {
+                "allowed": False, "reason": "CURRENT_ASSESSMENT_REQUIRED",
+                "blocking_rule_ids": previous_gate.get("blocking_rule_ids", []),
+                "blocking_finding_ids": previous_gate.get("blocking_finding_ids", []),
+            }
         elif not result:
             raise WorkflowPolicyError("Quality assessment unavailable.")
         else:
@@ -91,7 +99,7 @@ def apply_quality(service, context, workflow_id, version, operation_id, command,
             write_gate(service, snapshot)
     else:
         assessment = snapshot.get("quality_assessment")
-        if not assessment or assessment.get("stale"):
+        if snapshot.get("quality_error") or not assessment or assessment.get("stale"):
             raise WorkflowPolicyError("CURRENT_ASSESSMENT_REQUIRED")
         if command == "quality_decision":
             decide_quality(snapshot, assessment, data, context.analyst_id, version + 1)

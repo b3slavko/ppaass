@@ -147,9 +147,10 @@ class OpenAICompatibleAdapter:
         if task.output_schema is not None:
             payload["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {"name": ("pac_cards" if task.task_type == "EXTRACTOR"
-                                         else "pac_trial_reply"), "strict": True,
-                                "schema": task.output_schema},
+                "json_schema": {"name": {
+                    "EXTRACTOR": "pac_cards", "QUALITY_REVIEW": "pac_quality_findings",
+                }.get(task.task_type, "pac_trial_reply"), "strict": True,
+                    "schema": task.output_schema},
             }
         if task.temperature is not None:
             payload["temperature"] = task.temperature

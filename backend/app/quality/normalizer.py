@@ -1,72 +1,77 @@
 """Strict normalization of untrusted LLM candidate findings."""
 from uuid import uuid4
 
+from app.quality.contract import CATEGORIES, EVIDENCE_SCHEMA, FINDING_SCHEMA, SEVERITIES
 from app.quality.models import EvidenceRef, Finding
 
-CATEGORIES = {
-    "OMISSION", "AMBIGUITY", "INCONSISTENCY", "CONTRADICTION",
-    "RISK", "CONTROL_WEAKNESS", "RESPONSIBILITY", "IMPROVEMENT", "OTHER",
-}
-SEVERITIES = {"INFO", "LOW", "MEDIUM", "HIGH", "BLOCKER"}
+
+class FindingValidationError(ValueError):
+    """Fixed diagnostic codes only; never interpolate untrusted provider content."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def check(condition, code):
+    if not condition:
+        raise FindingValidationError(code)
 
 
 class FindingNormalizer:
     def normalize(
-        self, raw: object, allowed_evidence: set[tuple[str, str]]
+        self, raw: object, allowed_evidence: set[tuple[str, str]], *, strict: bool = False,
     ) -> tuple[Finding, ...]:
-        if not isinstance(raw, dict) or not isinstance(raw.get("findings"), list):
-            raise ValueError("Expected an object with a findings array.")
-        if len(raw["findings"]) > 30:
-            raise ValueError("Finding count exceeds the prototype limit.")
+        check(isinstance(raw, dict) and isinstance(raw.get("findings"), list),
+              "QUALITY_INVALID_ROOT")
+        if strict:
+            check(set(raw) == {"findings"}, "QUALITY_INVALID_ROOT")
+        check(len(raw["findings"]) <= 30, "QUALITY_FINDING_LIMIT")
         findings = []
         for item in raw["findings"]:
-            if not isinstance(item, dict):
-                raise ValueError("Finding must be an object.")
-            description = item.get("description")
-            rationale = item.get("rationale")
-            category = str(item.get("category", "OTHER")).upper()
-            severity = str(item.get("severity", "MEDIUM")).upper()
-            if (
-                not isinstance(description, str)
-                or not description.strip()
-                or len(description) > 2000
-            ):
-                raise ValueError("Finding description is missing or invalid.")
-            if (
-                not isinstance(rationale, str)
-                or not rationale.strip()
-                or len(rationale) > 3000
-            ):
-                raise ValueError("Finding rationale is missing or invalid.")
-            if category not in CATEGORIES or severity not in SEVERITIES:
-                raise ValueError("Finding category or severity is unsupported.")
+            check(isinstance(item, dict), "QUALITY_INVALID_FINDING")
+            if strict:
+                check(set(item) == set(FINDING_SCHEMA["required"]), "QUALITY_INVALID_FIELDS")
+            description, rationale = item.get("description"), item.get("rationale")
+            category = item.get("category", "OTHER")
+            severity = item.get("severity", "MEDIUM")
+            if not strict:
+                category, severity = str(category).upper(), str(severity).upper()
+            check(isinstance(description, str) and 1 <= len(description.strip()) <= 2000
+                  and len(description) <= 2000, "QUALITY_INVALID_DESCRIPTION")
+            check(isinstance(rationale, str) and 1 <= len(rationale.strip()) <= 3000
+                  and len(rationale) <= 3000, "QUALITY_INVALID_RATIONALE")
+            check(isinstance(category, str) and category in CATEGORIES,
+                  "QUALITY_INVALID_CATEGORY")
+            check(isinstance(severity, str) and severity in SEVERITIES,
+                  "QUALITY_INVALID_SEVERITY")
             confidence = item.get("confidence")
-            if confidence is not None and (
-                not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1
-            ):
-                raise ValueError("Finding confidence must be between 0 and 1.")
+            check(confidence is None or (
+                type(confidence) in (int, float) and 0 <= confidence <= 1
+            ), "QUALITY_INVALID_CONFIDENCE")
+            next_action = item.get("next_action")
+            check(next_action is None or isinstance(next_action, str),
+                  "QUALITY_INVALID_NEXT_ACTION")
+            raw_refs = item.get("evidence_refs", [])
+            check(isinstance(raw_refs, list), "QUALITY_INVALID_REFERENCES")
             refs = []
-            for ref in item.get("evidence_refs", []):
-                if not isinstance(ref, dict):
-                    raise ValueError("Evidence reference must be an object.")
+            for ref in raw_refs:
+                check(isinstance(ref, dict), "QUALITY_INVALID_REFERENCE")
+                if strict:
+                    check(set(ref) == set(EVIDENCE_SCHEMA["required"]),
+                          "QUALITY_INVALID_REFERENCE")
                 source_id, version = ref.get("source_id"), ref.get("source_version")
-                if not isinstance(source_id, str) or not isinstance(version, str):
-                    raise ValueError("Evidence reference requires source and exact version.")
-                if (source_id, version) not in allowed_evidence:
-                    raise ValueError(
-                        "Finding references evidence outside the pinned assessment snapshot."
-                    )
-                refs.append(EvidenceRef(source_id, version, ref.get("location")))
-            findings.append(
-                Finding(
-                    finding_id=str(uuid4()),
-                    description=description.strip(),
-                    category=category,
-                    severity=severity,
-                    rationale=rationale.strip(),
-                    confidence=confidence,
-                    evidence_refs=tuple(refs),
-                    next_action=item.get("next_action"),
-                )
-            )
+                check(isinstance(source_id, str) and bool(source_id)
+                      and isinstance(version, str) and bool(version),
+                      "QUALITY_INVALID_REFERENCE")
+                location = ref.get("location")
+                check(location is None or isinstance(location, str),
+                      "QUALITY_INVALID_REFERENCE")
+                check((source_id, version) in allowed_evidence, "QUALITY_UNPINNED_REFERENCE")
+                refs.append(EvidenceRef(source_id, version, location))
+            findings.append(Finding(
+                finding_id=str(uuid4()), description=description.strip(),
+                category=category, severity=severity, rationale=rationale.strip(),
+                confidence=confidence, evidence_refs=tuple(refs), next_action=next_action,
+            ))
         return tuple(findings)

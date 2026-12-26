@@ -12,6 +12,7 @@ from app.agent.versioned_quality import quality_context
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, TaskModel
 from app.config import settings
+from app.quality.contract import ARTIFACT_PROMPT, SCHEMA_VERSION
 from app.quality.service import QualityAnalysisService
 
 
@@ -149,7 +150,9 @@ class QualityEngineAssessmentAdapter:
         evidence = {(ref["source_id"], ref["source_version"])
                     for ref in workflow_snapshot.get("evidence_refs", [])}
         if workflow_snapshot.get("schema_version") == 2:
-            task = replace(task, versions=("quality-artifact-v2", "quality-findings-v1"))
+            versions = ((ARTIFACT_PROMPT, SCHEMA_VERSION) if task.output_schema is not None
+                        else ("quality-artifact-v2", "quality-findings-v1"))
+            task = replace(task, versions=versions)
             context_text, refs = quality_context(workflow_snapshot)
             evidence = set(refs)
         assessment = QualityAnalysisService(gateway, task).assess(

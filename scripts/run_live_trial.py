@@ -165,6 +165,7 @@ def main():
             "Task model configuration missing.")
     report = {"run_id": args.run_id, "preflight": preflight, "checks": {},
               "result": "FAIL", "readiness": "ITERATE", "turn_checks": [],
+              "quality_checks": [],
               "technical": {"preflight": "PASS", "execution": "NOT_COMPLETED",
                             "reconciliation": "NOT_CHECKED"},
               "semantic": {"opening": "NOT_CHECKED", "classification": "NOT_CHECKED",
@@ -371,8 +372,22 @@ def main():
             def review():
                 command("/quality/review")
                 current = state["snapshot"].get("quality_assessment")
-                require(current and not state["snapshot"].get("quality_error")
-                        and current["provider"] == "openai", "Quality review failed or fell back.")
+                failure = state["snapshot"].get("quality_error")
+                if failure:
+                    report["quality_checks"].append({"outcome": "failed", **failure})
+                    raise RuntimeError("Quality review failed: " + failure["code"]
+                                       + " / " + str(failure.get("diagnostic")))
+                require(current and current["provider"] == "openai",
+                        "Quality review failed or fell back.")
+                report["quality_checks"].append({
+                    "outcome": "success", "assessment_id": current["assessment_id"],
+                    "prompt_version": current["prompt_version"],
+                    "schema_version": current["schema_version"],
+                    "invocation": current["invocation"],
+                })
+                require(current["prompt_version"] == "quality-artifact-v3"
+                        and current["schema_version"] == "quality-findings-v2",
+                        "Quality response contract version mismatch.")
                 provenance(current["invocation"], "QUALITY_REVIEW")
                 require(current["context_coverage"]["omitted_artifacts"] == 0,
                         "Quality context coverage incomplete.")
