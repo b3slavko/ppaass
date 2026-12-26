@@ -59,6 +59,8 @@ def test_automated_mode_requires_limit(monkeypatch):
     monkeypatch.setattr(settings, "ai_automated_test", True)
     monkeypatch.setattr(settings, "environment", "local")
     monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
     monkeypatch.setattr(settings, "ai_test_request_limit", None)
     with pytest.raises(AIError, match="positive limit"):
         automated_test_budget()

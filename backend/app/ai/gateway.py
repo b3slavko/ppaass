@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from http.client import HTTPException
 from dataclasses import dataclass
 from threading import Lock
 from typing import Any
@@ -108,10 +109,13 @@ def automated_test_budget():
 
     if not settings.ai_automated_test:
         return None
-    if settings.environment != "local" or settings.ai_mode != "live":
-        raise AIError("AI_NOT_CONFIGURED", "Automated LIVE test requires local LIVE mode.")
+    if (settings.environment != "local" or settings.ai_mode != "live"
+            or not settings.ai_live_authorized or settings.ai_data_class != "synthetic"):
+        raise AIError("AI_NOT_CONFIGURED", "Automated test requires authorized local synthetic LIVE mode.")
     if settings.ai_test_request_limit is None or settings.ai_test_request_limit < 1:
         raise AIError("AI_NOT_CONFIGURED", "Automated LIVE test requires a positive limit.")
+    if not settings.ai_test_run_id:
+        raise AIError("AI_NOT_CONFIGURED", "Automated LIVE test requires a run identifier.")
     global _test_budget
     with _budget_lock:
         if _test_budget is None:
@@ -180,7 +184,7 @@ class OpenAICompatibleAdapter:
             raise AIError(
                 "AI_PROVIDER_FAILURE", f"AI provider returned HTTP {exc.code}."
             ) from exc
-        except (TimeoutError, URLError, OSError) as exc:
+        except (TimeoutError, URLError, OSError, HTTPException) as exc:
             if budget is not None:
                 budget.stop()
             reason = exc.reason if isinstance(exc, URLError) else exc
