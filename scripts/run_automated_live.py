@@ -1,6 +1,7 @@
 """Launch an isolated, bounded LIVE backend for the synthetic regression."""
 import argparse
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -24,6 +25,11 @@ def main():
     subprocess.run([sys.executable, "scripts/check_local.py"], env=env, check=True)
     # A dedicated port prevents accidentally using the interactive backend.
     port = 8765
+    with socket.socket() as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            parser.error("Dedicated test port is already occupied")
     with subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
          "--port", str(port), "--workers", "1"], env=env,
