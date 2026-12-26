@@ -58,10 +58,14 @@ class LiveAgentTaskAdapter:
         extraction = None
         references = None
         if task_context.task_type == "TRIAL":
-            answer, result, references, should_extract = trial_reply(task_context, task)
+            answer, result, references, coach_intent = trial_reply(task_context, task)
             explicit = task_context.segments[-1].source_id == FINDING_REQUEST_SOURCE
-            if should_extract or explicit:
-                proposals, warnings, extraction = extract(task_context)
+            # The coach's classification is diagnostic only. The extractor independently
+            # decides whether current analyst input warrants candidate cards.
+            proposals, warnings, extraction = extract(task_context)
+            extraction = {**extraction, "routing": (
+                "explicit_finding" if explicit else "independent"
+            ), "coach_extract_knowledge": coach_intent}
             if references is None:
                 warnings = ("REGISTER_MISMATCH", *warnings)
         else:

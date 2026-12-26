@@ -11,17 +11,18 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v11"
+PROMPT = "pac-2.0-trial-v12"
 SCHEMA = "trial-reply-v9"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
 Wiążące zasady próby PAC w PPAASS:
 Zwróć JSON z reply (polski Markdown, 1–4000 znaków), references i extract_knowledge.
-Ustaw extract_knowledge=true wyłącznie gdy bieżąca wiadomość wnosi nowy fakt, regułę,
-decyzję lub jawnie prosi o zapis konkretnego ustalenia. W pytaniach o KPI, prośbach
-o radę, interpretację, podsumowanie, e-mail lub agendę ustaw false, chyba że ta sama
-wiadomość zawiera też nowe ustalenie. Samo odwołanie do wcześniejszej wartości nie
-jest nową informacją. Nie twórz ustaleń z pytań i projektów materiałów.
+Pole extract_knowledge jest wyłącznie informacją diagnostyczną; nie steruje ekstrakcją.
+Ustaw true, gdy wiadomość wnosi nowy fakt, regułę, decyzję lub sprzeczną informację
+o istniejącym ustaleniu, nawet jeśli wymaga ona weryfikacji. Dla samych pytań,
+próśb o radę, interpretację, podsumowanie, e-mail lub agendę ustaw false, chyba że
+wiadomość zawiera też nowe ustalenie. Ekstraktor niezależnie oceni bieżący tekst.
+Samo odwołanie do wcześniejszej wartości nie jest nową informacją.
 W references
 dla każdego przywołanego ustalenia skopiuj entry_id, text i status z analyst_memory.content
 bez zmian. Gdy nie cytujesz rejestru albo analyst_memory jest null, zwróć [].
@@ -140,7 +141,7 @@ def trial_reply(
     refs = obj.get("references")
     entries = json.loads(memory["content"]) if memory else {}
     if not valid_references(refs, entries) or "CONFIRMED_FACT" in reply:
-        return "Odpowiedź wstrzymana. Sprawdź bieżący rejestr ustaleń.", result, None, False
+        return "Odpowiedź wstrzymana. Sprawdź bieżący rejestr ustaleń.", result, None, extract_knowledge
     return reply, result, refs, extract_knowledge
 
 

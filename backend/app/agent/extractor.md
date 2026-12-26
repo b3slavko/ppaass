@@ -12,7 +12,14 @@ status: OPEN wymaga potwierdzenia, DECLARED deklaracja, HYPOTHESIS hipoteza,
 CONFIRMED zweryfikowany fakt, DECISION formalna decyzja. Nie zakładaj zatwierdzenia.
 Sam opis praktyki analityka oznacz DECLARED, nawet dla category=FACT.
 CONFIRMED proponuj wyłącznie przy jednoznacznym potwierdzeniu weryfikacji ze źródłem.
-Przy samym podsumowaniu, pytaniu lub przygotowaniu materiału zwróć proposals=[].
+Każdą bieżącą wiadomość oceniaj niezależnie od coacha. Jeśli nie zawiera nowej
+informacji ani zmiany ustalenia, zwróć proposals=[] (to poprawny rezultat).
+Przy samym podsumowaniu, pytaniu lub prośbie o materiał zwróć proposals=[].
+Pytanie „Czy termin to 5 dni?” nie stwierdza reguły. Zdanie „Termin wynosi
+5 dni” stwierdza regułę, nawet jeśli poprzednio zapisano 2 dni i należy to
+wyjaśnić. Zaproponuj zmianę istniejącego wpisu z target_id i conflict=true;
+nie zmieniaj rejestru ani nie zakładaj formalnej decyzji. Przy mieszanej
+wiadomości nie pomijaj twierdzenia tylko dlatego, że zawiera również prośbę.
 Proponuj wyłącznie nowe ustalenia lub zmiany z current.content. Źródło dodaje aplikacja.
 ANALYSIS to sposób prowadzenia analizy (deadline, scope, meetings, risks, team,
 metrics, preference). PROCESS to zasady pracy uczestników badanego procesu.

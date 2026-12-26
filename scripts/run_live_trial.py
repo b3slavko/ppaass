@@ -90,7 +90,7 @@ def main():
     require(set(preflight["models"]) == {"COACH", "EXTRACTOR", "QUALITY_REVIEW"},
             "Task model configuration missing.")
     report = {"run_id": args.run_id, "preflight": preflight, "checks": {},
-              "result": "FAIL", "readiness": "ITERATE"}
+              "result": "FAIL", "readiness": "ITERATE", "turn_checks": []}
 
     def provenance(invocation, task):
         require(invocation and invocation.get("request_id")
@@ -111,13 +111,31 @@ def main():
         def send(message):
             post("", message=message)
             turn = state["snapshot"]["turns"][-1]
-            if message != "Podsumuj stan":
-                require(turn["provider"] == "openai" and turn["outcome"] == "success",
-                        "Coach failed or silently fell back.")
+            extraction = turn.get("extraction")
+            local = message == "Podsumuj stan"
+            report["turn_checks"].append({
+                "turn_id": turn["id"], "provider": turn["provider"],
+                "coach_outcome": (turn.get("invocation") or {}).get("outcome"),
+                "extraction_outcome": extraction["outcome"] if extraction else "not_run",
+                "routing": extraction.get("routing") if extraction else None,
+                "coach_extract_knowledge": (
+                    extraction.get("coach_extract_knowledge") if extraction else None
+                ),
+                "proposal_count": len(turn["proposals"]), "warnings": turn["warnings"],
+            })
+            if local:
+                require(turn["provider"] == "register" and turn["invocation"] is None
+                        and extraction is None, "Local summary dispatched or extracted.")
+            else:
+                require(turn["provider"] == "openai", "Coach silently fell back.")
                 provenance(turn["invocation"], "COACH")
-                require(turn["extraction"] and turn["extraction"]["outcome"] == "success",
-                        "Extraction failed or was partial.")
-                provenance(turn["extraction"]["invocation"], "EXTRACTOR")
+                require(extraction is not None, "Extractor not dispatched.")
+                require(extraction["outcome"] == "success",
+                        "Extractor outcome: " + extraction["outcome"])
+                require(extraction.get("routing") == "independent",
+                        "Independent extraction routing missing.")
+                provenance(extraction["invocation"], "EXTRACTOR")
+                require(turn["outcome"] == "success", "Trial turn was not successful.")
             return turn
 
         def resolve(card, action):
