@@ -5,7 +5,7 @@ from typing import Protocol
 from app.agent.artifacts import confirmed_scope_facts
 from app.agent.context import FINDING_REQUEST_SOURCE, TaskContext
 from app.agent.quality import CandidateFinding, MandatoryRuleOutcome, QualityGateFacts
-from app.agent.trial_coach import trial_reply
+from app.agent.trial_coach import trial_reply, valid_unicode
 from app.agent.trial_extractor import extract
 from app.agent.trial_proposals import Proposal
 from app.agent.versioned_quality import quality_context
@@ -83,11 +83,15 @@ class LiveAgentTaskAdapter:
                     or set(payload) != {"question", "proposals"}
                     or not isinstance(payload["question"], str)
                     or not 1 <= len(payload["question"].strip()) <= 4000
+                    or "\x00" in payload["question"]
+                    or not valid_unicode(payload["question"])
                     or payload["proposals"] != []
                 ):
                     raise ValueError("Invalid coach output")
-            except (ValueError, TypeError) as exc:
-                raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid coaching response.") from exc
+            except (ValueError, TypeError, RecursionError):
+                raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid coaching response.",
+                              diagnostic="INVALID_LEGACY_COACH",
+                              invocation=result.metadata(task, "failed")) from None
             answer = payload["question"]
         return CandidateSuggestions(
             (answer,), result.provider, result.model,

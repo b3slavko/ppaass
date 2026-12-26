@@ -2,7 +2,14 @@
 from typing import Annotated, Literal, get_args
 from uuid import uuid4
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+)
 
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.trial_memory import area_of, decision_context, register
@@ -48,71 +55,115 @@ class Proposal(BaseModel):
     activity: dict | None = None
 
 
-# Restrict the wire schema to the provider's common subset. Local limits and
-# evidence checks apply independently so a bad card cannot invalidate the draft.
+# Base GPT-4.1 structured-output profiles support these scalar/array bounds.
+# Local validation remains mandatory for whitespace, Unicode and domain references.
 def closed_object(properties: dict) -> dict:
     return {"type": "object", "properties": properties, "required": list(properties),
             "additionalProperties": False}
 
 
 EXTRACTION_SCHEMA = closed_object({
-    "proposals": {"type": "array", "items": closed_object({
+    "proposals": {"type": "array", "maxItems": 4, "items": closed_object({
         "category": {"type": "string", "enum": list(get_args(Category))},
         "area": {"type": "string", "enum": list(get_args(Area))},
         "status": {"type": "string", "enum": list(get_args(BusinessStatus))},
-        "topic": {"type": "string"}, "text": {"type": "string"},
-        "target_id": {"type": "integer"}, "recommendation": {"type": "string"},
+        "topic": {"type": "string", "minLength": 1, "maxLength": 80},
+        "text": {"type": "string", "minLength": 1, "maxLength": 500},
+        "target_id": {"type": "integer", "minimum": 0},
+        "recommendation": {"type": "string", "maxLength": 500},
         "conflict": {"type": "boolean"},
-        "impact": {"type": "string"},
-        "activity_id": {"type": ["string", "null"]},
+        "impact": {"type": "string", "minLength": 1, "maxLength": 500},
+        "activity_id": {"type": ["string", "null"], "minLength": 1, "maxLength": 36},
     })},
 })
 
 
-def validate_cards(raw, message: str, memory=None, activities=()):
+# Never serialize Pydantic error input, ctx, message, or untrusted field names.
+WIRE_FIELDS = frozenset(EXTRACTION_SCHEMA["properties"]["proposals"]["items"]["required"])
+SAFE_FIELDS = WIRE_FIELDS | {"quote", "activity"}
+SAFE_ERRORS = {
+    "missing", "extra_forbidden", "string_type", "string_too_short", "string_too_long",
+    "string_pattern_mismatch", "literal_error", "int_type", "bool_type",
+    "greater_than_equal", "model_type", "string_unicode",
+}
+
+
+def safe_text(value):
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return "\x00" not in value
+
+
+def validate_cards(raw, message: str, memory=None, activities=(), *, diagnostics=None):
     active_steps = {step["id"]: step for step in activities}
     targets = {value["entry_id"]: (area, topic)
                for area, entries in (memory or {}).items() if area != "LEGACY"
                for topic, value in entries.items()}
-    if not isinstance(raw, list):
-        return (), ("INVALID_PROPOSAL_SCHEMA",)
     cards, warnings = [], []
+    details = [] if diagnostics is None else diagnostics
+
+    def warn(code, index=None, field=None, reason=None):
+        warnings.append(code)
+        details.append({"code": code, "index": index, "field": field, "reason": reason})
+
+    if not isinstance(raw, list):
+        warn("INVALID_PROPOSAL_SCHEMA", reason="array_required")
+        return (), tuple(warnings)
     topics = set()
     if len(raw) > 4:
-        warnings.append("PROPOSAL_LIMIT_EXCEEDED")
-    for entry in raw[:4]:
-        if isinstance(entry, dict) and "activity" in entry:
-            warnings.append("INVALID_PROPOSAL_SCHEMA")
+        warn("PROPOSAL_LIMIT_EXCEEDED", reason="max_items")
+    for index, entry in enumerate(raw[:4]):
+        if not isinstance(entry, dict):
+            warn("INVALID_PROPOSAL_SCHEMA", index, reason="object_required")
+            continue
+        if set(entry) - WIRE_FIELDS:
+            warn("INVALID_PROPOSAL_SCHEMA", index, reason="unexpected_field")
             continue
         try:
             # Evidence comes only from the analyst turn. The model cannot supply it.
             item = Proposal(quote=message, **entry)
-        except (TypeError, ValueError):
+        except ValidationError as exc:
             warnings.append("INVALID_PROPOSAL_SCHEMA")
+            for error in exc.errors(include_url=False, include_context=False,
+                                    include_input=False):
+                field = error["loc"][0] if error["loc"] else None
+                reason = error["type"]
+                details.append({
+                    "code": "INVALID_PROPOSAL_SCHEMA", "index": index,
+                    "field": field if field in SAFE_FIELDS else None,
+                    "reason": reason if reason in SAFE_ERRORS else "validation_error",
+                })
             continue
-        fields = (item.text, item.impact, item.quote, item.recommendation, item.topic)
-        if any("\x00" in field for field in fields):
-            warnings.append("INVALID_PROPOSAL_SCHEMA")
+        fields = ("text", "impact", "quote", "recommendation", "topic", "activity_id")
+        invalid = next((field for field in fields if getattr(item, field) is not None
+                        and not safe_text(getattr(item, field))), None)
+        if invalid:
+            warn("INVALID_PROPOSAL_SCHEMA", index, invalid, "invalid_unicode")
+            continue
+        if item.activity_id == "":
+            warn("INVALID_PROPOSAL_SCHEMA", index, "activity_id", "string_too_short")
             continue
         if item.target_id:
             target = targets.get(item.target_id)
             if not target or target[0] != item.area:
-                warnings.append("INVALID_TARGET")
+                warn("INVALID_TARGET", index, "target_id", "not_in_area")
                 continue
         if item.activity_id:
             if item.area != "PROCESS" or item.category != "PROBLEM" or (
                 item.activity_id not in active_steps
             ):
-                warnings.append("INVALID_ACTIVITY_TARGET")
-            else:
-                item.activity = active_steps[item.activity_id]
+                warn("INVALID_ACTIVITY_TARGET", index, "activity_id", "not_applicable")
+                continue
+            item.activity = active_steps[item.activity_id]
         topic = targets[item.target_id][1] if item.target_id else item.topic
         key = (item.area, topic.casefold())
         if key[1] == "analyst_memory":
-            warnings.append("INVALID_PROPOSAL_SCHEMA")
+            warn("INVALID_PROPOSAL_SCHEMA", index, "topic", "reserved_topic")
             continue
         if key in topics:
-            warnings.append("DUPLICATE_TOPIC")
+            warn("DUPLICATE_TOPIC", index, "topic", "duplicate")
         else:
             topics.add(key)
             cards.append(item)

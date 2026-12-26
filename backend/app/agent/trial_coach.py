@@ -11,12 +11,13 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v12"
-SCHEMA = "trial-reply-v9"
+PROMPT = "pac-2.0-trial-v13"
+SCHEMA = "trial-reply-v10"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
 Wiążące zasady próby PAC w PPAASS:
-Zwróć JSON z reply (polski Markdown, 1–4000 znaków), references i extract_knowledge.
+Zwróć JSON wyłącznie z reply (polski Markdown, 1–4000 znaków), references
+i extract_knowledge. Nie dodawaj proposals ani innych pól.
 Pole extract_knowledge jest wyłącznie informacją diagnostyczną; nie steruje ekstrakcją.
 Ustaw true, gdy wiadomość wnosi nowy fakt, regułę, decyzję lub sprzeczną informację
 o istniejącym ustaleniu, nawet jeśli wymaga ona weryfikacji. Dla samych pytań,
@@ -83,10 +84,14 @@ redakcyjne analityka w granicach tych zasad. Nigdy nie deklaruj zapisania decyzj
 
 
 REPLY_SCHEMA = closed_object({
-    "reply": {"type": "string"},
+    "reply": {"type": "string", "minLength": 1, "maxLength": 4000},
     "extract_knowledge": {"type": "boolean"},
     "references": {"type": "array", "items": closed_object({
-        "entry_id": {"type": "integer"}, "text": {"type": "string"}, "status": {"type": "string"},
+        "entry_id": {"type": "integer", "minimum": 1},
+        "text": {"type": "string", "minLength": 1, "maxLength": 500},
+        "status": {"type": "string", "enum": [
+            "OPEN", "HYPOTHESIS", "DECLARED", "CONFIRMED", "DECISION",
+        ]},
     })},
 })
 
@@ -136,6 +141,8 @@ def trial_reply(
         raise invalid("INVALID_REPLY")
     if len(reply) > 4000:
         raise invalid("REPLY_TOO_LONG")
+    if set(obj) - {"reply", "extract_knowledge", "references"}:
+        raise invalid("INVALID_REPLY_FIELDS")
     extract_knowledge = obj.get("extract_knowledge")
     if type(extract_knowledge) is not bool:
         raise invalid("INVALID_EXTRACTION_INTENT")
