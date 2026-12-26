@@ -747,7 +747,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
             assert set(json.loads(user)) == {"current", "analyst_memory"}
             return AIResult('{"proposals":[]}', "openai", task.model,
                             *task.versions, "extract", 1, {})
-        assert task.versions == ("pac-2.0-trial-v11", "trial-reply-v9")
+        assert task.versions == ("pac-2.0-trial-v12", "trial-reply-v9")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult(
@@ -889,7 +889,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v5"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v6"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
@@ -1065,7 +1065,15 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
                                                 "source_version": outcome["source_version"]}]}]
             result = {"findings": findings}
         elif task_type == "COACH":
-            result = {"reply": "Test", "references": [], "extract_knowledge": True}
+            # Reproduce DR-LIVE-12: valid coaching reply explicitly declines extraction
+            # on a contradictory rule. This must not suppress the extractor.
+            is_change = data["current"]["content"] == runner["CHANGE"]
+            refs = []
+            if is_change:
+                memory = json.loads(data["analyst_memory"]["content"])
+                prior = memory["PROCESS"]["Odpowiedź"]
+                refs = [{k: prior[k] for k in ("entry_id", "text", "status")}]
+            result = {"reply": "Test", "references": refs, "extract_knowledge": not is_change}
         else:
             message = data["current"]["content"]
             if message == runner["INTRO"]:
@@ -1147,6 +1155,17 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
     assert exported["workflow"]["status"] == "COMPLETED"
     assert exported["budget"]["budget"] == {"limit": 12, "used": 10, "stopped": False}
     assert exported["checks"]["dense_coverage"]["complete"]
+    turns = exported["conversation"]["turns"]
+    change_turn = next(t for t in turns if t["message"] == runner["CHANGE"])
+    assert change_turn["extraction"]["coach_extract_knowledge"] is False
+    assert change_turn["extraction"]["routing"] == "independent"
+    proposal, = change_turn["proposals"]
+    assert proposal["conflict"] and proposal["resolution"]["action"] == "REJECT"
+    assert proposal["previous"]["text"] == "2 dni robocze"
+    rule, = [e for e in exported["conversation"]["memory_events"] if e["topic"] == "Odpowiedź"]
+    assert rule["text"] == "2 dni robocze"
+    assert all(t["extraction"] is None and t["invocation"] is None
+               for t in turns if t["provider"] == "register")
     assert exported["checks"]["analyst_blocker_resolution"] == with_blocker
     assert exported["result"] == ("PASS" if with_blocker else "PASS_WITH_DEVIATION")
     if with_blocker:
@@ -1154,11 +1173,36 @@ def test_synthetic_live_runner_enforces_budget_and_exports(document_api, monkeyp
         assert [x["disposition"] for x in decisions] == ["CONFIRM", "RESOLVE"]
 
 
-def test_trial_coach_only_request_does_not_dispatch_extractor(document_api, monkeypatch):
+@pytest.mark.parametrize("message,has_fact", [
+    ("Przygotuj e-mail", False),
+    ("Czy termin to 5 dni?", False),
+    ("Przygotuj e-mail. Termin odpowiedzi wynosi 5 dni.", True),
+])
+@pytest.mark.parametrize("coach_intent", [False, True])
+def test_trial_independent_extraction_and_local_summary(document_api, monkeypatch, message,
+                                                        has_fact, coach_intent):
+    calls = []
+
     def complete(self, task, system, user):
-        assert task.task_type == "COACH"
-        return AIResult('{"reply":"Projekt maila","references":[],"extract_knowledge":false}',
-                        "openai", task.model, *task.versions, "coach", 1, {})
+        calls.append(task.task_type)
+        if task.task_type == "COACH":
+            result = {"reply": "Projekt lub odpowiedź", "references": [],
+                      "extract_knowledge": coach_intent}
+        else:
+            assert task.task_type == "EXTRACTOR"
+            payload = json.loads(user)
+            assert payload["current"]["content"] == message
+            assert set(payload) == {"current", "analyst_memory"}
+            assert "Projekt lub odpowiedź" not in user
+            assert "proposals=[]" in system
+            result = {"proposals": [{
+                "category": "RULE", "area": "PROCESS", "status": "OPEN",
+                "topic": "Termin odpowiedzi", "text": "Termin odpowiedzi wynosi 5 dni.",
+                "target_id": 0, "recommendation": "", "conflict": False,
+                "impact": "Weryfikacja terminu", "activity_id": None,
+            }] if has_fact else []}
+        return AIResult(json.dumps(result), "openai", task.model, *task.versions,
+                        task.task_type, 1, {})
 
     monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
     monkeypatch.setattr(settings, "ai_mode", "live")
@@ -1166,12 +1210,28 @@ def test_trial_coach_only_request_does_not_dispatch_extractor(document_api, monk
     monkeypatch.setattr(settings, "ai_data_class", "synthetic")
     monkeypatch.setattr(settings, "openai_api_key", "test-token")
     url, _ = start_workflow()
-    response = client.post(url+"/conversation", headers=HEADERS, json={
-        "message": "Przygotuj e-mail", "expected_version": 1, "operation_id": "draft",
-    })
+    thread = url + "/conversation"
+    body = {"message": message, "expected_version": 1, "operation_id": "draft"}
+    response = client.post(thread, headers=HEADERS, json=body)
+    assert response.status_code == 200
     turn = response.json()["snapshot"]["turns"][-1]
-    assert turn["reply"] == "Projekt maila"
-    assert turn["extraction"] is None and not turn["proposals"]
+    assert turn["reply"] == "Projekt lub odpowiedź"
+    assert turn["extraction"]["outcome"] == "success"
+    assert turn["extraction"]["coach_extract_knowledge"] is coach_intent
+    assert turn["extraction"]["routing"] == "independent"
+    assert len(turn["proposals"]) == int(has_fact)
+    assert response.json()["snapshot"].get("memory_events", []) == []
+    assert client.post(thread, headers=HEADERS, json=body).json() == response.json()
+    summary = client.post(thread, headers=HEADERS, json={
+        "message": "Podsumuj stan", "expected_version": 2, "operation_id": "summary",
+    })
+    assert summary.status_code == 200
+    local = summary.json()["snapshot"]["turns"][-1]
+    assert local["provider"] == "register" and local["extraction"] is None
+    assert local["invocation"] is None and not local["proposals"]
+    assert calls == ["COACH", "EXTRACTOR"]
+    exported = client.get(thread, headers=HEADERS).json()["turns"]
+    assert exported[0]["extraction"] == turn["extraction"]
 
 
 def test_trial_finding_atomic_with_source_revision_and_replay(document_api):
@@ -1271,6 +1331,8 @@ def test_explicit_trial_finding_request_extracts(document_api, monkeypatch, vali
     assert card["activity"]["id"] == step["id"] and card["activity"]["revision"] == 1
     assert calls == ["COACH", "EXTRACTOR"]
     assert snapshot["turns"][-1]["warnings"] == ([] if valid_refs else ["REGISTER_MISMATCH"])
+    assert snapshot["turns"][-1]["extraction"]["routing"] == "explicit_finding"
+    assert snapshot["turns"][-1]["extraction"]["coach_extract_knowledge"] is False
     # A new workflow version alone must not make an old suggestion current.
     revised = client.patch(url+"/artifacts/AS_IS/"+step["id"], headers=HEADERS, json={
         "operation_id": "revision", "expected_version": 3, "expected_revision": 1,
