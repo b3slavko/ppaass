@@ -28,6 +28,7 @@ def main():
                         help="Run up to six paid provider requests, using synthetic data.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--max-calls", type=int)
     args = parser.parse_args()
     base = BASE.replace(":8000", f":{args.port}").format(project="project-local")
     headers = {"X-Analyst-ID": "analyst-local", "X-Project-ID": "project-local",
@@ -40,6 +41,11 @@ def main():
 
     if request(base + "/trial/mode") != {"mode": "live", "configuration": "ready"}:
         raise SystemExit("Local backend must report LIVE ready.")
+
+    if args.max_calls is not None:
+        require(request(base + "/trial/budget") == {
+            "automated": True, "budget": {"limit": args.max_calls, "used": 0, "stopped": False},
+        }, "Dedicated backend budget mismatch.")
 
     with args.output.open("x", encoding="utf-8") as output:
         state = request(base, {"analysis_id": str(uuid4())})
@@ -167,7 +173,8 @@ def main():
         except (URLError, ValueError, KeyError) as exc:
             raise SystemExit(f"FAIL — {exc}") from None
         finally:
-            json.dump({"conversation": request(thread), "workflow": request(workflow)},
+            json.dump({"conversation": request(thread), "workflow": request(workflow),
+                       "budget": request(base + "/trial/budget") if args.max_calls is not None else None},
                       output, ensure_ascii=False, indent=2)
             print(f"Trace: {args.output}")
 
