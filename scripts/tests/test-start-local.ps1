@@ -95,7 +95,7 @@ function Invoke-Case([string] $Name, [string] $Distro, [string] $Fail,
 try {
     Add-Type -TypeDefinition $source -OutputAssembly $stub -OutputType ConsoleApplication
     $env:PATH = "$bin;$originalPath"
-    Assert-Equal (Get-Command wsl.exe -CommandType Application).Source $stub 'native stub location'
+    Assert-Equal (Get-Command wsl.exe -CommandType Application | Select-Object -First 1).Source $stub 'native stub location'
     Invoke-Case 'default-distro' '' '' $false 'TEST_REACHED_POSTGRES_CHECK' 2
     Invoke-Case 'selected-distro' 'Example Distro' '' $false 'TEST_REACHED_POSTGRES_CHECK' 2
     Invoke-Case 'probe-failure' '' 'info' $false 'WSL Docker probe failed (exit 7).*' 1
