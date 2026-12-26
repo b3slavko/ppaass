@@ -26,3 +26,7 @@ class TestRequestBudget:
     def stop(self):
         with self._lock:
             self.stopped = True
+
+    def snapshot(self):
+        with self._lock:
+            return {"limit": self.limit, "used": self.used, "stopped": self.stopped}
