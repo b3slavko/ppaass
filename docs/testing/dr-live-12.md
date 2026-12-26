@@ -6,7 +6,7 @@ Scope: Issue #82, 82.4.1b / PR #101. The test implementation and its mocked CI v
 
 From the repository root, install locked dependencies, start the local Compose PostgreSQL database and apply Alembic migrations using the normal local setup. Stop any previous automated test process. Set the root .env (do not commit it): local environment, LIVE mode, explicit LIVE authorization, synthetic data classification, OpenAI endpoint, local task model configuration, and a valid key. For manual sessions use the existing start-local.ps1 launcher (automated mode explicitly disabled).
 
-For the currently authorized synthetic run only:
+Historical command for DR-LIVE-12 (already consumed; do not rerun without new authorization):
 
 ```powershell
 uv run --locked python scripts/run_automated_live.py --live --max-calls 30 --output dr-live-12-trace.json
@@ -32,3 +32,7 @@ If native Windows Docker is unavailable, the interactive launcher uses the selec
 ## DR-LIVE-12 result and independent routing remediation
 
 First execution failed after five of 30 attempts: the coach recognized a two-day/five-day conflict but the extractor was not dispatched. Owner accepted variant B under #82: every ordinary successful LIVE coach response now triggers one independent extraction, including advice-only messages (a valid empty list is success). Local register summaries still use zero requests. The trace records each turn's routing, advisory coach flag, extraction outcome and proposal count; skipped extraction is distinct from partial or failed extraction. The full fixed scenario still expects ten attempts. The original run consumed five; do not rerun without explicit authorization, and do not reset the aggregate ceiling. Preserve the original trace; use a distinct filename for any authorized retest.
+
+## DR-LIVE-13 result and controlled classification correction
+
+DR-LIVE-13 consumed two of its 25 authorized attempts, four opening statements extracted, one wrong area (PROCESS/NEED). Aggregate used: 7/30. No further run authorized yet. Under owner-approved variant C the runner records technical execution/reconciliation separately from opening content coverage and classification; all four independently recognized statements and safe source/proposal state must pass before any approval. The oracle is deliberately conservative and fixture-specific: reviewed complete statement variants, not generic keyword matching or a semantic model. Unrecognized paraphrases stop for review. The only approved correction is the opening business need's PROCESS/NEED to ANALYSIS/NEED through explicit new-destination approval, preserving text/status, the original model card and the decision event. Report `OPENING_NEED_AREA_CORRECTED`, original classification score and correction linkage; any correction or missing AI blocker yields PASS_WITH_DEVIATION / ITERATE, not PASS. Unexpected category/area, missing, duplicate, unsupported, unsafe or conflicting opening content stops before approval. Technical/provider/provenance, budget, PDF, conflict and quality gate checks remain mandatory. No extra API calls. DR-LIVE-14 requires new owner authorization within the remaining 23 attempts and a distinct trace filename.
