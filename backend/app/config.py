@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     ai_quality_temperature: float | None = None
     ai_coach_reasoning_effort: str | None = None
     ai_quality_reasoning_effort: str | None = None
+    ai_automated_test: bool = False
+    ai_test_request_limit: int | None = None
     ai_mode: str = "mock"
     ai_data_class: str = "unclassified"
     ai_model: str = "gpt-4.1-mini"
