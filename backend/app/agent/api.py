@@ -556,3 +556,11 @@ def export_trial(
 @router.get("/trial/mode")
 def trial_mode(context: Annotated[RequestContext, Depends(get_context)]) -> dict[str, str]:
     return {"mode": settings.ai_mode, "configuration": readiness()}
+
+
+@router.get("/trial/budget")
+def trial_budget(context: Annotated[RequestContext, Depends(get_context)]):
+    from app.ai.gateway import automated_test_budget
+
+    budget = automated_test_budget()
+    return {"automated": budget is not None, "budget": budget.snapshot() if budget else None}
