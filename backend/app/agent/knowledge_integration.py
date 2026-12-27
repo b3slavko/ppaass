@@ -81,6 +81,9 @@ def _exact_prior(events, card, topic):
 
 def _attach_data(ctx, op, prior, stamp):
     """Preserve the original admission and append a separate scoped evidence decision."""
+    metadata = prior["knowledge_policy"]
+    if (metadata["project_id"], metadata["analysis_id"]) != (ctx.project_id, ctx.analysis_id):
+        return None
     e = op.evidence
     source = {
         "source_id": e.source_id, "version": e.version, "locator": e.locator,
