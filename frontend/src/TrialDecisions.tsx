@@ -1,6 +1,6 @@
 import {Button, Form, Alert} from "react-bootstrap";
 import {useState, type ReactNode} from "react";
-import type {MemoryEdit, Proposal, ProposalAction, ScopeField, ScopeItem} from "./api/client";
+import type {MemoryEdit, MemoryEvent, Proposal, ProposalAction, ScopeField, ScopeItem} from "./api/client";
 import { ScopeProposalEditor } from "./ScopeProposalEditor";
 import { scopeLabels } from "./scope-fields";
 
@@ -28,7 +28,7 @@ function statusOptions() {
 }
 type Topic = MemoryEdit["topic"];
 type Props = {
-  events: (MemoryEdit & {state_version: number; category?:Proposal["category"]})[];
+  events: MemoryEvent[];
   disabled: boolean;
   save: (edit: MemoryEdit, done: () => void) => void;
 };
@@ -75,7 +75,7 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
         {[...entries].map(([topic,item])=>{
           const name = topics.get(topic) ?? topic;
           return <div key={topic}>
-            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && statuses[item.status]}
+            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" : statuses[item.status])}
             {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
             <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
@@ -89,7 +89,7 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
       <Button variant="secondary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
       {history && versions.slice().reverse().map(v=><div key={v.state_version}>
         <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
-        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && statuses[v.status]}</p>
+        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? "Robocze — zapis automatyczny" : statuses[v.status])}</p>
         <p>{v.text}</p>
         <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>{
           if (confirm("Przywrócić tę wersję jako bieżącą? Obecna trafi do historii.")) restore(v.state_version);
@@ -138,7 +138,7 @@ function activeEntries(events:Props["events"]) {
     const area = areaOf(event);
     if (area==="LEGACY") continue;
     const key = area+"/"+event.topic.toLowerCase();
-    const entry_id = entries.get(key)?.entry_id ?? event.state_version;
+    const entry_id = entries.get(key)?.entry_id ?? event.entry_id ?? event.state_version;
     entries.set(key,{...event,area,entry_id});
   }
   return [...entries.values()].filter(e=>e.status!=="WITHDRAWN");
@@ -196,6 +196,8 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
       <a href={"#scope-"+savedField} onClick={event => {event.preventDefault(); openScope(savedField);}}>
         {scopeLabels[savedField]}
       </a>
+    </p> : card.resolution?.action === "AUTO_ADMIT" ? <p className="trial-result">
+      Robocze — zapis automatyczny. Nie jest to potwierdzenie faktu.
     </p> : card.resolution ? <p className="trial-result">{applied ?
       "Zatwierdzono w wersji "+applied.state_version+" · "+(applied.status==="WITHDRAWN" ? "" : statuses[applied.status])+" · "+applied.text : "Odrzucono"}</p> : <>
       {area!=="LEGACY" && !scopeEditor &&
