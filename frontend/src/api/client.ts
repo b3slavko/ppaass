@@ -144,6 +144,7 @@ export type Proposal = {
   source?:UploadedSourceRef;
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;
+  knowledge_review_reason?:string;
   resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE" | "AUTO_ADMIT"; state_version:number;
     actor_type?:"POLICY"; selected_target_id?:number;
     finding_id?:string; scope_field?:ScopeField; scope_revision?:number} | null;
