@@ -7,7 +7,7 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
-from app.agent.knowledge_integration import admit_turn, routine_slot
+from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
 from app.agent.trial_memory import decision_context, register
 from app.agent.trial_proposals import EXTRACTION_SCHEMA, closed_object, prepare, validate_cards
@@ -66,17 +66,19 @@ def source_parts(fragments):
 def _mock_output(passages):
     output = []
     for passage in passages[:CARD_LIMIT]:
+        spans = routine_spans(passage["text"])
         excerpt = passage["text"].strip()[:500].strip()
-        output.append({
-            "category": "FACT", "area": "PROCESS",
-            "status": "DECLARED" if routine_slot(passage["text"]) else "OPEN",
-            "topic": excerpt.splitlines()[0][:72].strip(),
-            "text": excerpt, "target_id": 0, "recommendation": "", "conflict": False,
-            "impact": "Zweryfikuj informację ze źródłem.", "activity_id": None,
-            "passage": passage["id"], "excerpt": excerpt,
-        })
-    return {"proposals": output}
-
+        rows = [(value, topic, "DECLARED") for _, value, topic in spans] or [
+            (excerpt, excerpt.splitlines()[0][:72].strip(), "OPEN"),
+        ]
+        for value, topic, status in rows:
+            output.append({
+                "category": "FACT", "area": "PROCESS", "status": status, "topic": topic,
+                "text": value, "target_id": 0, "recommendation": "", "conflict": False,
+                "impact": "Zweryfikuj informację ze źródłem.", "activity_id": None,
+                "passage": passage["id"], "excerpt": value,
+            })
+    return {"proposals": output[:CARD_LIMIT]}
 
 def _validate_output(raw, passages, memory):
     if (not isinstance(raw, dict) or set(raw) != {"proposals"}
@@ -112,34 +114,52 @@ def _validate_output(raw, passages, memory):
     return candidates, sorted(warnings)
 
 
-def _whole_source_evidence(repo, current, turn, card):
-    """Only an entire, current, single-fragment source can auto-admit in B.2a."""
-    src = card["source"]
+def _whole_source_evidence(repo, current, turn):
+    """Resolve all complete routine lines of a current, fully reviewed source."""
+    src = turn["source_review"]
     documents = UploadedDocuments.from_config(repo.session)
     try:
         document, version, extracted = documents.read_version(
             current.project_id, src["document_id"], src["version_id"],
         )
     except DocumentPipelineError:
-        return None
+        return {}
     # Serialize the current-version check with uploads of the same source key.
     locked = documents.repository.get_by_source(current.project_id, document.source_key)
     if locked is None or locked.id != document.id:
-        return None
+        return {}
     versions = documents.repository.list_versions(document.id)
     if (not versions or versions[-1].id != version.id
             or version.checksum_sha256 != src["checksum_sha256"]
-            or extracted.status != "SUCCEEDED" or len(extracted.fragments) != 1
-            or src["number"] != 1 or src["offset"] != 0
-            or turn["source_review"].get("omitted_context")):
-        return None
-    fragment = extracted.fragments[0]
-    if fragment.text.strip() != card["quote"].strip() or src["location"] != fragment.location:
-        return None
-    return Evidence(current.project_id, current.analysis_id, document.id, version.id,
-                    f"1:{fragment.location}:0", fragment.text, "DOCUMENT", True,
-                    checksum=version.checksum_sha256)
-
+            or extracted.status != "SUCCEEDED" or src.get("omitted_context")):
+        return {}
+    evidence, seen = {}, set()
+    for number, fragment in enumerate(extracted.fragments, 1):
+        spans = routine_spans(fragment.text)
+        if not spans:
+            return {}
+        for offset, value, slot in spans:
+            if slot in seen:
+                return {}
+            seen.add(slot)
+            evidence[(number, fragment.location, offset, value)] = Evidence(
+                current.project_id, current.analysis_id, document.id, version.id,
+                f"{number}:{fragment.location}:{offset}", value, "DOCUMENT", True,
+                checksum=version.checksum_sha256,
+            )
+    # Every source span must have exactly one validated card before auto-admission.
+    matched = {}
+    for card in turn["proposals"]:
+        source = card["source"]
+        key = source["number"], source["location"], source["offset"], card["quote"]
+        if (key not in evidence or key in matched or card["text"] != card["quote"]
+                or source["document_id"] != document.id or source["version_id"] != version.id
+                or source["checksum_sha256"] != version.checksum_sha256):
+            return {}
+        matched[key] = card["id"]
+    if set(matched) != set(evidence):
+        return {}
+    return {card_id: evidence[key] for key, card_id in matched.items()}
 
 def _finish_review(service, context, workflow_id, turn, candidates):
     repo = service.repository
@@ -173,17 +193,20 @@ def _finish_review(service, context, workflow_id, turn, candidates):
         turns[index] = finished
         finish_id = str(uuid4())
         if (finished["outcome"] == "success" and current.state_version == turn["state_version"]
-                and len(cards) == 1 and turn["source_review"]["parts"] == 1):
-            evidence = _whole_source_evidence(repo, current, finished, cards[0])
+                and cards and turn["source_review"]["parts"] == 1):
+            evidence = _whole_source_evidence(repo, current, finished)
             if evidence is not None:
                 ctx = Context(current.project_id, current.analysis_id, current.state_version,
                               turn["state_version"], True, False)
                 stamp = {"at": now(), "state_version": current.state_version + 1,
                          "operation_id": finish_id, "author": context.analyst_id}
-                if admit_turn(domain.snapshot, finished, ctx,
-                              lambda card, evidence=evidence: evidence, stamp):
+                count = admit_turn(domain.snapshot, finished, ctx,
+                                   lambda card, evidence=evidence: evidence.get(card["id"]), stamp)
+                if count:
                     domain.invalidate_quality()
-                    finished["reply"] = "Zapis automatyczny: informacja robocza, niepotwierdzona."
+                    finished["reply"] = (
+                        f"Automatyczne operacje wiedzy: {count}. Informacje robocze, niepotwierdzone."
+                    )
         current.snapshot = domain.snapshot
         try:
             return repo.save(current, current.state_version, finish_id,
