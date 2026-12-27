@@ -84,7 +84,7 @@ function QualityObservation({finding,active,locked,decide}: {
 }
 
 export function TrialQuality({view,record,locked,scope,confirmScope,review,decide,complete}: {
-  view?:"context"|"process"|"findings"|"quality"; record:WorkflowRecord; locked:boolean;
+  view?:"context"|"process"|"findings"|"quality"|"knowledge"; record:WorkflowRecord; locked:boolean;
   scope:(field:ScopeField,text:string,revision:number,done:()=>void)=>void;
   confirmScope:(field:ScopeField, revision:number)=>void;
   review:()=>void;
