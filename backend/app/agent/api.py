@@ -467,6 +467,7 @@ def change_trial_memory(
 
 class RestoreRequest(ArtifactCommandRequest):
     restore_version: int = Field(ge=1, strict=True)
+    entry_id: int | None = Field(default=None, ge=1, strict=True)
 
 
 @router.post("/{workflow_id}/conversation/memory/restore", response_model=WorkflowResponse)
@@ -477,7 +478,8 @@ def restore_trial_memory(
 ):
     return serialize(apply_turn(
         AgentWorkflowService(session), context, workflow_id, body.expected_version,
-        body.operation_id, {"restore_version": body.restore_version},
+        body.operation_id, {"restore_version": body.restore_version,
+                            **({"entry_id": body.entry_id} if body.entry_id is not None else {})},
     ))
 
 

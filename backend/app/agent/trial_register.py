@@ -43,6 +43,8 @@ def register_summary(events: list[dict], scope: dict | None = None) -> str:
             label = STATUSES[row["status"]]
             if row.get("knowledge_policy"):
                 label = "Robocze — zapis automatyczny"
+            elif row.get("human_confirmation"):
+                label = "Potwierdzone przez analityka — deklaracja"
             lines.append(f'• {topic} · {label}\n  {row["text"]}')
     lines.extend(["", "Statusy"])
     lines.extend(f"{label} ({counts[key]})" for key, label in STATUSES.items())

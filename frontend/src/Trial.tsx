@@ -37,6 +37,7 @@ const diagnosticHints: Record<string,string> = {
   SOURCE_CONTEXT_OMITTED: "Część kontekstu analizy pominięto z powodu limitu.",
   SOURCE_CARD_LIMIT: "Osiągnięto limit czterech kart. Sprawdź również treść źródła.",
   INVALID_SOURCE_PROPOSAL: "Pominięto kartę o nieprawidłowym formacie.",
+  KNOWLEDGE_SOURCE_COVERAGE_REVIEW: "Nie wszystkie niezależne ustalenia mają karty. Sprawdź kompletność.",
   PROPOSAL_LIMIT_EXCEEDED: "Limit to cztery karty. Sprawdź notatkę i zgłoś brakujące ustalenia osobno.",
   INVALID_PROPOSAL_SCHEMA: "Co najmniej jedna propozycja ma nieprawidłowy format.",
   INVALID_JSON: "Nie udało się odczytać JSON odpowiedzi.",
@@ -243,7 +244,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               ()=>api.decideQuality(record,id,assessment,choice,reason),done)}
             complete={()=>void update(()=>api.complete(record),()=>{})}/>}
           <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
-            restore={version=>void update(()=>api.restore(record,version),()=>{})}
+            restore={(version,entryId)=>void update(()=>api.restore(record,version,entryId),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>
         </>}
       </aside>
@@ -275,7 +276,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 </Markdown>
               </div> : <p>Brak odpowiedzi · {t.error_code} {t.diagnostic && (diagnosticHints[t.diagnostic] ?? t.diagnostic)}</p>}
               {!!t.warnings?.length && <div role="alert">
-                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH","SOURCE_CARD_LIMIT","SOURCE_CONTEXT_OMITTED"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
+                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH","SOURCE_CARD_LIMIT","SOURCE_CONTEXT_OMITTED","KNOWLEDGE_SOURCE_COVERAGE_REVIEW"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
                 {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
               </div>}
               {!t.source_review && (t.error_code || !!t.warnings?.length) && <div>
@@ -297,7 +298,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                     const panel = document.getElementById("finding-"+card.resolution?.finding_id);
                     if (panel instanceof HTMLDetailsElement) panel.open = true;
                   }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
-                    events={record?.snapshot.memory_events ?? []} disabled={locked}
+                    events={record?.snapshot.memory_events ?? []} disabled={locked} turnVersion={t.state_version}
                     scope={record?.snapshot.scope ?? {}} openScope={openScope}
                     evidence={card.source && <SourceProposalEvidence source={card.source}
                       quote={card.quote} api={api}/>}

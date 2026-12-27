@@ -300,7 +300,24 @@ def read_dimensions(event: dict) -> dict:
     never interpreted as an authorization. Legacy status remains available.
     """
     if "knowledge_policy" not in event:
-        return legacy_dimensions(event)
+        if "human_confirmation" not in event:
+            return legacy_dimensions(event)
+        human = event["human_confirmation"]
+        if (not isinstance(human, dict) or event.get("status") != "CONFIRMED"
+                or human.get("actor_type") != "HUMAN"
+                or human.get("policy_version") != POLICY_VERSION
+                or human.get("epistemic_state") != "DECLARED"
+                or not _positive(human.get("entry_id"))
+                or not _positive(human.get("confirmed_version"))
+                or human["entry_id"] != event.get("entry_id")
+                or not all(_text(human.get(k)) for k in ("actor_ref", "turn_id"))
+                or not isinstance(human.get("source_ref"), dict)):
+            raise ValueError("Invalid human confirmation metadata.")
+        return {
+            "epistemic_state": "DECLARED", "evidence_state": "SUPPORTS",
+            "disposition": "HUMAN_CONFIRMED", "risk": "LOW",
+            "freshness": "UNKNOWN", "legacy_status": event["status"],
+        }
     metadata = event["knowledge_policy"]
     if (not isinstance(metadata, dict) or type(metadata.get("schema_version")) is not int
             or metadata["schema_version"] != 1

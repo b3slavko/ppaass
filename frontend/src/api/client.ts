@@ -123,8 +123,9 @@ export type BusinessFinding = {
 export type RecommendationDraft = components["schemas"]["Recommendation"];
 export type Recommendation = RecommendationDraft & {id:string; revision:number; status:string};
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
-export type MemoryEvent = MemoryEdit & {state_version:number; entry_id?:number;
-  category?:Proposal["category"]; knowledge_policy?:{disposition:"OPERATIONAL"; actor_type:"POLICY"}};
+export type MemoryEvent = MemoryEdit & {state_version:number; entry_id?:number; proposal_id?:string;
+  category?:Proposal["category"]; knowledge_policy?:{disposition:"OPERATIONAL"; actor_type:"POLICY"};
+  human_confirmation?:{actor_type:"HUMAN"; epistemic_state:"DECLARED"}};
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic" | "scope">;
 export type UploadedSourceRef = {
@@ -145,11 +146,13 @@ export type Proposal = {
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;
   knowledge_review_reason?:string;
-  resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE" | "AUTO_ADMIT"; state_version:number;
+  knowledge_review?:{disposition:"DEFERRED"; actor_type:"HUMAN"};
+  resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE" | "AUTO_ADMIT" | "AUTO_LINK"; state_version:number;
     actor_type?:"POLICY"; selected_target_id?:number;
     finding_id?:string; scope_field?:ScopeField; scope_revision?:number} | null;
 };
 export type TrialTurn = {
+  state_version?:number;
   provider?: string;
   finding_requested?: boolean;
   warnings?: string[];
@@ -242,8 +245,8 @@ export function trialClient(context: LocalAnalystContext) {
     mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
     resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
       send(w, "/proposals/" + encodeURIComponent(id), action),
-    restore: (w: WorkflowRecord, restore_version: number) =>
-      send(w, "/memory/restore", {restore_version}),
+    restore: (w: WorkflowRecord, restore_version: number, entry_id?:number) =>
+      send(w, "/memory/restore", {restore_version,entry_id}),
     memory: (w: WorkflowRecord, edit: MemoryEdit) => send(w, "/memory", edit),
     message: (w: WorkflowRecord, message: string, request_finding = false) =>
       send(w, "", {message, request_finding}),

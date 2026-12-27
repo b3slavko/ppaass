@@ -8,8 +8,15 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
-from app.agent.knowledge_integration import admit_turn, routine_slot
+from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
+from app.agent.knowledge_review import (
+    confirm_entries,
+    confirmation_source_current,
+    defer_proposals,
+    parse_confirmation,
+    parse_deferral,
+)
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_findings import activity_context, save_trial_finding
@@ -49,15 +56,15 @@ def mock_reply(message, history, activities=()):
                 prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
                 proposals=(proposal,),
             )
-    if topic := routine_slot(message):
+    if spans := routine_spans(message):
         return CandidateSuggestions(
             ("Przechodzimy do kolejnego elementu procesu.",), model="trial-script-v1",
             prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
-            proposals=(Proposal(
+            proposals=tuple(Proposal(
                 category="FACT", area="PROCESS", status="DECLARED",
-                topic=topic, text=message.strip(), quote=message,
+                topic=topic, text=value, quote=message,
                 conflict=False, target_id=0, recommendation="", impact="Opis procesu.",
-            ),),
+            ) for _, value, topic in spans),
         )
     prompts = [
         "Najpierw ustalimy cel i źródła, potem interesariuszy i plan, a kartę analizy "
@@ -128,7 +135,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         elif "finding" in data:
             save_trial_finding(service, context.project_id, domain, turns, data, stamp)
         elif "restore_version" in data:
-            restore(events, data["restore_version"], stamp)
+            restore(events, data["restore_version"], stamp, entry_id=data.get("entry_id"))
         elif "scope" in data and "proposal_id" in data:
             save_scope_proposal(domain, turns, data, stamp)
         elif "proposal_id" in data:
@@ -150,6 +157,46 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             raise WorkflowPolicyError("Message cannot be blank.")
         events = snapshot.get("memory_events", [])
         finding_requested = data.get("request_finding", False)
+        confirmation = parse_confirmation(message)
+        deferral = parse_deferral(message)
+        if confirmation is not None or deferral is not None:
+            if finding_requested:
+                raise WorkflowPolicyError("Review knowledge separately from a finding request.")
+            if any(turn["mode"] != settings.ai_mode for turn in turns):
+                raise WorkflowConflict("Start a new trial after changing AI mode.")
+            confirmation_id = str(uuid4())
+            stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
+                     "author": context.analyst_id}
+            if confirmation is not None:
+                count = confirm_entries(
+                    snapshot, confirmation, stamp, confirmation_id,
+                    project_id=record.project_id, analysis_id=record.analysis_id,
+                    source_current=lambda entry: confirmation_source_current(
+                        repo, snapshot, record.project_id, entry,
+                    ),
+                )
+                domain.invalidate_quality()
+                reply = f"Potwierdzono ustalenia: {count}. Zapisano decyzję analityka."
+                action, refs = "CONFIRM", confirmation
+            else:
+                count = defer_proposals(snapshot, deferral, stamp, confirmation_id)
+                reply = f"Odłożono propozycje: {count}. Pozostają do rozstrzygnięcia."
+                action, refs = "DEFER", deferral
+            turns.append({
+                "id": confirmation_id, "operation_id": operation_id,
+                "state_version": version + 1, "started_at": stamp["at"], "finished_at": now(),
+                "duration_ms": 0, "mode": settings.ai_mode, "message": message,
+                "reply": reply,
+                "error_code": None, "outcome": "success", "warnings": [], "provider": "register",
+                "model": "local", "prompt_version": "knowledge-confirm-v1",
+                "schema_version": "register-text-v1", "invocation": None,
+                "reviews": [], "proposals": [], "context": [],
+                "knowledge_review": {"action": action, "actor_type": "HUMAN",
+                                     "entries": [list(ref) for ref in refs]},
+            })
+            record.snapshot = snapshot
+            record.step = "CONVERSATION"
+            return repo.save(record, version, operation_id, payload, {"next_version": version + 1})
         local = not finding_requested and summary_request(message)
         history = [] if local else list(coach_history(turns, events))
         memory = decision_context(events)
@@ -233,14 +280,29 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         if not failure and not result.warnings and not finding_requested and not local:
             policy_context = Context(record.project_id, record.analysis_id, record.state_version,
                                      version, True, record.status == "COMPLETED")
-            evidence = Evidence(record.project_id, record.analysis_id, turn["id"],
-                                str(version + 1), "message", message, "ANALYST", True)
+            spans = routine_spans(message)
+            evidence_by_text = {
+                value: Evidence(record.project_id, record.analysis_id, turn["id"],
+                                str(version + 1), "message" if len(spans) == 1
+                                else f"message:{offset}:{len(value)}", value, "ANALYST", True)
+                for offset, value, _ in spans
+            }
             stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                      "author": context.analyst_id}
-            if admit_turn(snapshot, turn, policy_context, lambda card: evidence, stamp):
+            count = 0
+            # A complete routine message must have a card for every source span.
+            if (len(result.proposals) == len(evidence_by_text)
+                    and {item.text for item in result.proposals} == set(evidence_by_text)):
+                count = admit_turn(snapshot, turn, policy_context,
+                                   lambda card: evidence_by_text.get(card["text"]), stamp)
+            elif evidence_by_text:
+                turn["warnings"].append("KNOWLEDGE_SOURCE_COVERAGE_REVIEW")
+                turn["outcome"] = "partial"
+            if count:
                 domain.invalidate_quality()
                 turn["reply"] += (
-                    "\n\n**Zapis automatyczny:** informacja robocza, niepotwierdzona."
+                    f"\n\n**Automatyczne operacje wiedzy: {count}.** "
+                    "Informacje robocze, niepotwierdzone."
                 )
     record.snapshot = snapshot
     record.step = "CONVERSATION"

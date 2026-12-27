@@ -34,7 +34,7 @@ type Props = {
 };
 
 export function TrialDecisions({events, disabled, save, restore}: Props & {
-  restore:(version:number)=>void;
+  restore:(version:number, entryId?:number)=>void;
 }) {
   const [history,setHistory] = useState(false);
   const versions = events.filter((event,i)=>event.status!=="WITHDRAWN" && areaOf(event)!=="LEGACY" &&
@@ -75,9 +75,13 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
         {[...entries].map(([topic,item])=>{
           const name = topics.get(topic) ?? topic;
           return <div key={topic}>
-            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" : statuses[item.status])}
+            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" :
+              item.human_confirmation ? "Potwierdzone przez analityka — deklaracja" : statuses[item.status])}
             {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
+            {item.knowledge_policy && item.entry_id && <small>
+              Potwierdzenie w rozmowie: <code>Potwierdzam ustalenie: {item.entry_id}@{item.state_version}</code>
+            </small>}
             <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
               {group==="LEGACY" ? "Przejrzyj" : "Edytuj"} · {name}
             </Button>
@@ -87,12 +91,13 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
     })}
     {versions.length>0 && <>
       <Button variant="secondary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
-      {history && versions.slice().reverse().map(v=><div key={v.state_version}>
+      {history && versions.slice().reverse().map(v=><div key={`${v.entry_id ?? v.topic}/${v.state_version}`}>
         <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
-        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? "Robocze — zapis automatyczny" : statuses[v.status])}</p>
+        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? "Robocze — zapis automatyczny" :
+          v.human_confirmation ? "Potwierdzone przez analityka — deklaracja" : statuses[v.status])}</p>
         <p>{v.text}</p>
         <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>{
-          if (confirm("Przywrócić tę wersję jako bieżącą? Obecna trafi do historii.")) restore(v.state_version);
+          if (confirm("Przywrócić tę wersję jako bieżącą? Obecna trafi do historii.")) restore(v.state_version,v.entry_id);
         }}>Przywróć wersję {v.state_version}</Button>
       </div>)}
     </>}
@@ -144,11 +149,12 @@ function activeEntries(events:Props["events"]) {
   return [...entries.values()].filter(e=>e.status!=="WITHDRAWN");
 }
 
-export function ProposalCard({card,events,disabled,resolve,scope,openScope,evidence}: Omit<Props,"save"> & {
+export function ProposalCard({card,events,disabled,resolve,scope,openScope,evidence,turnVersion}: Omit<Props,"save"> & {
   card:Proposal;
   scope:Partial<Record<ScopeField, ScopeItem>>;
   openScope:(field:ScopeField)=>void;
   evidence?:ReactNode;
+  turnVersion?:number;
   resolve:(action:ProposalAction)=>void;
 }) {
   const [draft,setDraft] = useState<string>();
@@ -157,7 +163,8 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
   const [status,setStatus] = useState<Status>(card.status ?? "OPEN");
   const stale = events.some(e=>areaOf(e)===area && e.topic.toLowerCase()===card.topic.toLowerCase() &&
     e.state_version>card.base_version);
-  const applied = events.find(e=>e.state_version===card.resolution?.state_version);
+  const applied = events.find(e=>e.proposal_id===card.id &&
+    e.state_version===card.resolution?.state_version);
   const title = topics.get(card.topic) ?? card.topic;
   const savedField = card.resolution?.scope_field;
   const entries = activeEntries(events);
@@ -183,8 +190,15 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
   return <section className="trial-proposal" aria-label={"Propozycja · "+title}>
     <div>{areas[area]}</div>
     <strong>{title}</strong>
-    <div>{card.conflict ? "Sprzeczność do sprawdzenia" :
+    <div>{card.resolution?.action === "AUTO_LINK" ? "Dodatkowe źródło" :
+      card.conflict ? "Sprzeczność do sprawdzenia" :
       card.previous ? "Proponowana zmiana" : "Nowe ustalenie"}</div>
+    {!card.resolution && card.knowledge_review?.disposition === "DEFERRED" &&
+      <p>Odroczone przez analityka — nadal do rozstrzygnięcia.</p>}
+    {!card.resolution && !card.knowledge_review && turnVersion && <details>
+      <summary>Odłóż do późniejszego przeglądu</summary>
+      <code>Odłóż propozycję: {card.id}@{turnVersion}</code>
+    </details>}
     {!card.resolution && card.knowledge_review_reason && <p>
       {card.knowledge_review_reason === "IDENTITY_OR_CONFLICT_REVIEW"
         ? "Sprawdź zgodność z wcześniejszymi ustaleniami."
@@ -201,6 +215,8 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
       <a href={"#scope-"+savedField} onClick={event => {event.preventDefault(); openScope(savedField);}}>
         {scopeLabels[savedField]}
       </a>
+    </p> : card.resolution?.action === "AUTO_LINK" ? <p className="trial-result">
+      Połączono automatycznie kolejne źródło z istniejącym ustaleniem. Status pozostaje roboczy.
     </p> : card.resolution?.action === "AUTO_ADMIT" ? <p className="trial-result">
       Robocze — zapis automatyczny. Nie jest to potwierdzenie faktu.
     </p> : card.resolution ? <p className="trial-result">{applied ?
