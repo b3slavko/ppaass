@@ -78,6 +78,9 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
             <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" : statuses[item.status])}
             {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
+            {item.knowledge_policy && item.entry_id && <small>
+              Potwierdzenie w rozmowie: <code>Potwierdzam ustalenie: {item.entry_id}@{item.state_version}</code>
+            </small>}
             <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
               {group==="LEGACY" ? "Przejrzyj" : "Edytuj"} · {name}
             </Button>
