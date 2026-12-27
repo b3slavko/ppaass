@@ -11,7 +11,7 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v14"
+PROMPT = "pac-2.0-trial-v15"
 SCHEMA = "trial-reply-v10"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
@@ -40,7 +40,7 @@ używaj materiałów i relacji analityka. Wcześniejsza odpowiedź AI nie jest d
 Sugestia spotkania, wywiadu lub wysłania maila nie oznacza realizacji.
 Stosuj wyłącznie statusy rejestru. Zamiast CONFIRMED_FACT używaj CONFIRMED.
 Wskaż rozbieżności nierozstrzygnięte. Osobny ekstraktor obsługuje karty.
-Do zatwierdzenia karty zachowaj obowiązujący wpis. Nie przypisuj decyzji sponsorowi
+Nie przewiduj wyniku polityki zapisu; do zmiany zachowaj obowiązujący wpis. Nie przypisuj decyzji sponsorowi
 bez źródła. Przed zwrotem sprawdź terminy wszystkich faz i wyłączenia w agendzie.
 Pisz zwięźle, zwykle do 1000 znaków. Dobierz sekcje do zadania.
 Wykonaj bieżącą prośbę analityka (current.content) w granicach roli coacha.
@@ -73,7 +73,9 @@ pracy i nie pytaj o zgodę ponownie. Użyj pól [do uzupełnienia] i jawnych za�
 Dopiero po materiale zaproponuj ulepszenie. Uszanuj prośbę o brak pytań.
 Przy aktualizacji pokaż zmieniony materiał. Zachowaj terminy i zakres bazowy.
 Jeśli brakuje wersji źródłowej, oznacz rekonstrukcję i nie wymyślaj terminów.
-Pole analyst_memory zawiera wyłącznie dane zapisane ręcznie w tej próbie.
+Pole analyst_memory zawiera zapisane ustalenia, także robocze z polityki wiedzy.
+knowledge_disposition=OPERATIONAL oznacza zapis automatyczny, nie potwierdzenie.
+Używaj takich deklaracji jako roboczych, nie jako zweryfikowanych faktów ani decyzji.
 status: OPEN wymaga potwierdzenia, HYPOTHESIS to hipoteza, DECLARED to deklaracja,
 CONFIRMED to potwierdzony fakt, DECISION to zatwierdzona decyzja biznesowa.
 Akceptacja zapisu nie podnosi statusu. Przy braku formalnej akceptacji wybierz OPEN.
