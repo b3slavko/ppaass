@@ -2122,3 +2122,109 @@ def test_policy_uses_exact_complete_model_output_only(document_api, monkeypatch,
         assert not snapshot.get("memory_events")
         assert snapshot["turns"][0]["proposals"][0]["resolution"] is None
     assert calls == ["COACH", "EXTRACTOR"]
+
+
+def test_multiple_automatic_entries_and_exact_duplicate_link_api(document_api):
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    text = "Konsultant rejestruje zgłoszenie w CRM."
+    second = "Zgłoszenie otrzymuje numer."
+    body = {"operation_id": "multi", "expected_version": 1, "message": text + "\n" + second}
+    response = client.post(thread, headers=HEADERS, json=body)
+    assert response.status_code == 200
+    record = response.json()
+    assert client.post(thread, headers=HEADERS, json=body).json() == record
+    events = record["snapshot"]["memory_events"]
+    assert len(events) == 2 and {e["state_version"] for e in events} == {2}
+    assert len({e["entry_id"] for e in events}) == 2
+    for event in events:
+        ref = event["knowledge_policy"]["source_ref"]
+        assert ref["locator"].startswith("message:")
+        _, offset, length = ref["locator"].split(":")
+        assert body["message"][int(offset):int(offset) + int(length)] == event["text"]
+    duplicate = client.post(thread, headers=HEADERS, json={
+        "operation_id": "duplicate", "expected_version": 2, "message": text,
+    })
+    assert duplicate.status_code == 200
+    snap = duplicate.json()["snapshot"]
+    linked = snap["memory_events"][-1]
+    assert len(snap["memory_events"]) == 3 and linked["entry_id"] == events[0]["entry_id"]
+    assert linked["knowledge_policy"] == events[0]["knowledge_policy"]
+    assert linked["evidence_associations"][0]["source_ref"]["source_id"] == snap["turns"][-1]["id"]
+    assert snap["turns"][-1]["proposals"][0]["resolution"]["action"] == "AUTO_LINK"
+    restore_body = {"operation_id": "restore-multi", "expected_version": 3, "restore_version": 2}
+    assert client.post(thread + "/memory/restore", headers=HEADERS, json=restore_body).status_code == 409
+    restored = client.post(thread + "/memory/restore", headers=HEADERS, json={
+        **restore_body, "entry_id": events[1]["entry_id"],
+    })
+    assert restored.status_code == 200
+    event = restored.json()["snapshot"]["memory_events"][-1]
+    assert event["entry_id"] == events[1]["entry_id"]
+    assert event["knowledge_policy"] == events[1]["knowledge_policy"]
+    assert event["text"] == second
+
+
+def test_conversation_batch_confirmation_is_explicit_atomic_and_replayable(document_api):
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+
+    def send(version, op, message):
+        return client.post(thread, headers=HEADERS, json={
+            "operation_id": op, "expected_version": version, "message": message,
+        })
+
+    first = send(1, "multi", "Konsultant rejestruje zgłoszenie w CRM.\nZgłoszenie otrzymuje numer.")
+    assert first.status_code == 200
+    a, b = first.json()["snapshot"]["memory_events"]
+    stale = f"Potwierdzam ustalenia: {a['entry_id']}@2, {b['entry_id']}@1"
+    assert send(2, "stale", stale).status_code == 409
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["memory_events"] == [a, b]
+    okay = send(2, "generic", "OK")
+    assert okay.status_code == 200
+    assert okay.json()["snapshot"]["memory_events"] == [a, b]
+    command = f"Potwierdzam ustalenia: {a['entry_id']}@2, {b['entry_id']}@2"
+    confirmed = send(3, "confirm", command)
+    assert confirmed.status_code == 200
+    record = confirmed.json()
+    assert send(3, "confirm", command).json() == record
+    snap = record["snapshot"]
+    assert snap["memory_events"][:2] == [a, b]
+    assert [e["status"] for e in snap["memory_events"][2:]] == ["CONFIRMED", "CONFIRMED"]
+    assert all(e["human_confirmation"]["actor_type"] == "HUMAN"
+               for e in snap["memory_events"][2:])
+    assert not snap["scope"]
+    assert snap["turns"][-1]["provider"] == "register"
+    assert snap["turns"][-1]["invocation"] is None
+    assert send(4, "again", command).status_code == 409
+
+
+def test_multiple_document_lines_share_transaction_and_stale_source_cannot_confirm(document_api):
+    files = "/api/v1/projects/project-local/documents/uploads"
+
+    def upload(text):
+        result = client.post(files, params={"filename": "routine-multi.txt"},
+                             headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                             content=text.encode())
+        assert result.status_code == 200
+        return result.json()
+
+    source = upload("Konsultant rejestruje zgłoszenie w CRM.\nZgłoszenie otrzymuje numer.")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    reviewed = client.post(thread + "/source-reviews", headers=HEADERS, json={
+        "document_id": source["document_id"], "version_id": source["version_id"],
+        "expected_version": 1, "operation_id": "review", "part": 1, "mode": "mock",
+    })
+    assert reviewed.status_code == 200
+    snap = reviewed.json()["snapshot"]
+    a, b = snap["memory_events"]
+    assert a["state_version"] == b["state_version"] == 3 and a["entry_id"] != b["entry_id"]
+    assert all(e["source"]["version_id"] == source["version_id"] for e in (a, b))
+    assert a["source"]["offset"] != b["source"]["offset"]
+    upload("Konsultant rejestruje zgłoszenie w ERP.")
+    rejected = client.post(thread, headers=HEADERS, json={
+        "expected_version": 3, "operation_id": "stale-evidence",
+        "message": f"Potwierdzam ustalenia: {a['entry_id']}@3, {b['entry_id']}@3",
+    })
+    assert rejected.status_code == 422
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["memory_events"] == [a, b]
