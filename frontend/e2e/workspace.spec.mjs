@@ -849,3 +849,35 @@ test('exception inbox groups and defers pending proposals with a reversible dril
   await page.getByRole('button',{name:'Wiedza — wyjątki (0)',exact:true}).click();
   await expect(inbox.getByText('Brak otwartych propozycji. Możesz kontynuować analizę.')).toBeVisible();
 });
+
+
+test('knowledge source drill-down opens the pinned uploaded version and correction remains available', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button',{name:'Ustalenia i źródła',exact:true}).click();
+  const panel = page.getByRole('region',{name:'Pliki źródłowe'});
+  const name = 'knowledge-source-'+Date.now()+'.txt';
+  await panel.getByLabel('Plik źródłowy',{exact:true}).setInputFiles({
+    name,mimeType:'application/octet-stream',
+    buffer:Buffer.from('Kanał zgłoszenia to telefon.'),
+  });
+  await panel.getByRole('button',{name:'Dodaj plik',exact:true}).click();
+  await expect(page.getByText('Automatyczne operacje wiedzy (1)',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Wiedza — wyjątki (0)',exact:true}).click();
+  const inbox = page.getByRole('region',{name:'Kolejka wiedzy'});
+  await inbox.getByText('Wiedza robocza (1)',{exact:true}).click();
+  await inbox.getByRole('button',{name:/Źródło i zapis ·/}).click();
+  const card = page.locator('.trial-proposal').filter({hasText:'Kanał zgłoszenia to telefon.'});
+  await expect(card).toBeVisible();
+  await card.getByText('Źródło · '+name+' · wersja 1 · Wiersz 1',{exact:true}).click();
+  await card.getByRole('button',{name:'Otwórz fragment źródła'}).click();
+  await expect(card.locator('.evidence-inspector')).toContainText('Kanał zgłoszenia to telefon.');
+  await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
+  const register = page.locator('.trial-decisions');
+  await register.getByRole('button',{name:'Edytuj · Kanał zgłoszenia'}).click();
+  await register.getByRole('button',{name:'Wycofaj wpis'}).click({trial:true});
+  page.once('dialog',dialog=>dialog.accept());
+  await register.getByRole('button',{name:'Wycofaj wpis'}).click();
+  await expect(register.getByRole('button',{name:'Historia ustaleń'})).toBeVisible();
+  await register.getByRole('button',{name:'Historia ustaleń'}).click();
+  await expect(register.getByText('Kanał zgłoszenia to telefon.',{exact:true})).toBeVisible();
+});
