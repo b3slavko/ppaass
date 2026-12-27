@@ -294,3 +294,20 @@
   .trial-history { min-height: 0; padding: 8px; }
   .trial button { min-height: 36px; padding: 7px; }
 }
+
+
+/* Knowledge Autopilot: compact turn receipts and exception-first review. */
+.knowledge-inbox { margin-top: 16px; overflow-wrap: anywhere; }
+.knowledge-inbox h3 { font-size: 1rem; color: var(--text-primary); margin: 0 0 8px; }
+.knowledge-group { border-top: 1px solid var(--border-subtle); padding: 12px 0; margin-top: 12px; }
+.knowledge-row { padding: 10px 0; border-bottom: 1px solid var(--border-subtle); }
+.knowledge-row p { white-space: pre-wrap; margin: 4px 0; }
+.knowledge-row small { display: block; }
+.knowledge-toolbar { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.knowledge-toolbar .btn[aria-pressed="true"] { border-color: var(--brand-primary); color: var(--brand-primary); }
+.knowledge-turn-summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 6px 0; margin: 8px 0; color: var(--text-secondary);
+  font-size: .875rem; border-top: 1px solid var(--border-subtle);
+}
+.trial [id^="knowledge-card-"]:focus { outline: 2px solid var(--brand-primary); outline-offset: 3px; }
