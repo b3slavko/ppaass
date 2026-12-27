@@ -146,11 +146,13 @@ export type Proposal = {
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;
   knowledge_review_reason?:string;
+  knowledge_review?:{disposition:"DEFERRED"; actor_type:"HUMAN"};
   resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE" | "AUTO_ADMIT" | "AUTO_LINK"; state_version:number;
     actor_type?:"POLICY"; selected_target_id?:number;
     finding_id?:string; scope_field?:ScopeField; scope_revision?:number} | null;
 };
 export type TrialTurn = {
+  state_version?:number;
   provider?: string;
   finding_requested?: boolean;
   warnings?: string[];
