@@ -40,7 +40,10 @@ def register_summary(events: list[dict], scope: dict | None = None) -> str:
         lines.extend(["", f"{label} ({len(rows)})"])
         for row in rows:
             topic = TOPICS.get(row["topic"], row["topic"])
-            lines.append(f'• {topic} · {STATUSES[row["status"]]}\n  {row["text"]}')
+            label = STATUSES[row["status"]]
+            if row.get("knowledge_policy"):
+                label = "Robocze — zapis automatyczny"
+            lines.append(f'• {topic} · {label}\n  {row["text"]}')
     lines.extend(["", "Statusy"])
     lines.extend(f"{label} ({counts[key]})" for key, label in STATUSES.items())
     pending = len(current) - counts.total()

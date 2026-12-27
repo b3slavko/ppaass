@@ -7,12 +7,15 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.knowledge_integration import admit_turn, routine_slot
+from app.agent.knowledge_policy import Context, Evidence
 from app.agent.trial_memory import decision_context, register
 from app.agent.trial_proposals import EXTRACTION_SCHEMA, closed_object, prepare, validate_cards
 from app.agent.trial_scope import scope_summary
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, ProviderCapabilityRegistry
 from app.config import settings
+from app.documents.errors import DocumentPipelineError
 from app.documents.uploads import UploadedDocuments
 
 PROMPT = "source-review-v1"
@@ -65,7 +68,8 @@ def _mock_output(passages):
     for passage in passages[:CARD_LIMIT]:
         excerpt = passage["text"].strip()[:500].strip()
         output.append({
-            "category": "FACT", "area": "PROCESS", "status": "OPEN",
+            "category": "FACT", "area": "PROCESS",
+            "status": "DECLARED" if routine_slot(passage["text"]) else "OPEN",
             "topic": excerpt.splitlines()[0][:72].strip(),
             "text": excerpt, "target_id": 0, "recommendation": "", "conflict": False,
             "impact": "Zweryfikuj informację ze źródłem.", "activity_id": None,
@@ -108,6 +112,35 @@ def _validate_output(raw, passages, memory):
     return candidates, sorted(warnings)
 
 
+def _whole_source_evidence(repo, current, turn, card):
+    """Only an entire, current, single-fragment source can auto-admit in B.2a."""
+    src = card["source"]
+    documents = UploadedDocuments.from_config(repo.session)
+    try:
+        document, version, extracted = documents.read_version(
+            current.project_id, src["document_id"], src["version_id"],
+        )
+    except DocumentPipelineError:
+        return None
+    # Serialize the current-version check with uploads of the same source key.
+    locked = documents.repository.get_by_source(current.project_id, document.source_key)
+    if locked is None or locked.id != document.id:
+        return None
+    versions = documents.repository.list_versions(document.id)
+    if (not versions or versions[-1].id != version.id
+            or version.checksum_sha256 != src["checksum_sha256"]
+            or extracted.status != "SUCCEEDED" or len(extracted.fragments) != 1
+            or src["number"] != 1 or src["offset"] != 0
+            or turn["source_review"].get("omitted_context")):
+        return None
+    fragment = extracted.fragments[0]
+    if fragment.text.strip() != card["quote"].strip() or src["location"] != fragment.location:
+        return None
+    return Evidence(current.project_id, current.analysis_id, document.id, version.id,
+                    f"1:{fragment.location}:0", fragment.text, "DOCUMENT", True,
+                    checksum=version.checksum_sha256)
+
+
 def _finish_review(service, context, workflow_id, turn, candidates):
     repo = service.repository
     for _ in range(3):
@@ -134,11 +167,26 @@ def _finish_review(service, context, workflow_id, turn, candidates):
                     offset=passage["offset"] + passage["text"].index(proposal.quote),
                 )
                 cards.append(card)
-        turn["proposals"] = cards
-        turns[index] = turn
+        # Rebuild a fresh turn on every optimistic retry, never reuse a previous
+        # attempt's resolution. Auto-admission is forbidden after intervening writes.
+        finished = {**turn, "proposals": cards}
+        turns[index] = finished
+        finish_id = str(uuid4())
+        if (finished["outcome"] == "success" and current.state_version == turn["state_version"]
+                and len(cards) == 1 and turn["source_review"]["parts"] == 1):
+            evidence = _whole_source_evidence(repo, current, finished, cards[0])
+            if evidence is not None:
+                ctx = Context(current.project_id, current.analysis_id, current.state_version,
+                              turn["state_version"], True, False)
+                stamp = {"at": now(), "state_version": current.state_version + 1,
+                         "operation_id": finish_id, "author": context.analyst_id}
+                if admit_turn(domain.snapshot, finished, ctx,
+                              lambda card, evidence=evidence: evidence, stamp):
+                    domain.invalidate_quality()
+                    finished["reply"] = "Zapis automatyczny: informacja robocza, niepotwierdzona."
         current.snapshot = domain.snapshot
         try:
-            return repo.save(current, current.state_version, str(uuid4()),
+            return repo.save(current, current.state_version, finish_id,
                              {"command": "finish_source_review", "turn_id": turn["id"]}, {})
         except WorkflowConflict:
             continue

@@ -2,6 +2,9 @@
 import json
 import re
 
+from app.agent.errors import WorkflowPolicyError
+from app.agent.knowledge_policy import read_dimensions
+
 SUMMARY_SOURCE = "trial-summary-v1"
 IMPORTANT = re.compile(
     r"\d|decyz|zatwier|nie ustal|nie potwier|uzgod|ryzyk|zakres|ogranicz|cel|KPI|sponsor",
@@ -108,9 +111,15 @@ def decision_context(events: list[dict]) -> str:
     active = {}
     for event in register(events).values():
         if event["status"] != "WITHDRAWN":
-            active.setdefault(event["area"], {})[event["topic"]] = {
+            entry = {
                 key: event[key]
                 for key in ("entry_id", "status", "text", "state_version", "category")
                 if event.get(key) is not None
             }
+            if "knowledge_policy" in event:
+                try:
+                    entry["knowledge_disposition"] = read_dimensions(event)["disposition"]
+                except ValueError as exc:
+                    raise WorkflowPolicyError("Invalid knowledge policy record.") from exc
+            active.setdefault(event["area"], {})[event["topic"]] = entry
     return encode(active) if active else ""

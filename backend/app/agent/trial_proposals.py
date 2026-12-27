@@ -279,4 +279,5 @@ def restore(events, version, stamp):
         raise WorkflowPolicyError("Choose a recorded active version.")
     entry = {k: source[k] for k in ("topic", "status", "text")}
     save_entry(events, {**entry, "area": area_of(source), "category": source.get("category"),
-                        "restored_from": version}, stamp)
+                        "restored_from": version,
+                        **({"source": source["source"]} if source.get("source") else {})}, stamp)

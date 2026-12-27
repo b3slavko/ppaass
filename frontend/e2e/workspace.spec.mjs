@@ -754,3 +754,21 @@ test('analyst uploads and reviews versioned sources', async ({page}, testInfo) =
   const {writeFile} = await import('node:fs/promises');
   await writeFile(testInfo.outputPath('dr-114-source-review-mock.json'), json, {mode:0o600});
 });
+
+
+test('routine knowledge is recorded without analyst approval and conflict remains pending', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
+  await page.getByLabel('Wiadomość').fill('Konsultant rejestruje zgłoszenie w CRM.');
+  await page.getByText('Wyślij').click();
+  const first = page.locator('.trial-proposal').first();
+  await expect(first.getByText('Robocze — zapis automatyczny. Nie jest to potwierdzenie faktu.')).toBeVisible();
+  await expect(first.getByRole('button',{name:'Dodaj ustalenie'})).toHaveCount(0);
+  await page.getByLabel('Wiadomość').fill('Konsultant rejestruje zgłoszenie w ERP.');
+  await page.getByText('Wyślij').click();
+  const second = page.locator('.trial-proposal').last();
+  await expect(second.getByRole('button',{name:'Odrzuć propozycję'})).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.trial-proposal').first()).toContainText('zapis automatyczny');
+  await expect(page.locator('.trial-proposal').last().getByRole('button',{name:'Odrzuć propozycję'})).toBeVisible();
+});

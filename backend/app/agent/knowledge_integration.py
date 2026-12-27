@@ -1,0 +1,101 @@
+"""Apply the approved narrow B admission policy to existing trial snapshots.
+
+No provider call, generic patch, or independent storage. Callers must hold the
+scoped workflow and commit the returned snapshot with optimistic concurrency.
+"""
+from app.agent.errors import WorkflowPolicyError
+from app.agent.knowledge_policy import (
+    Action,
+    Claim,
+    Context,
+    Decision,
+    Evidence,
+    Operation,
+    admission_metadata,
+    evaluate,
+    routine_slot,
+)
+from app.agent.trial_memory import area_of, register
+from app.agent.trial_proposals import save_entry
+from app.config import settings
+
+
+def _uncertain_identity(snapshot, card, topic):
+    # Unknown process/legacy statements can contradict a routine fact indirectly.
+    # Until a reviewed semantic resolver exists, do not guess their independence.
+    for event in register(snapshot.get("memory_events", [])).values():
+        if event["area"] == "ANALYSIS":
+            continue
+        slot = routine_slot(event["text"])
+        if (event["area"] == "LEGACY" or not slot or slot == topic
+                or event["topic"].casefold() == topic.casefold()):
+            return True
+    for turn in snapshot.get("turns", []):
+        for other in turn.get("proposals", []):
+            if other["id"] == card["id"] or area_of(other) == "ANALYSIS":
+                continue
+            resolution = other.get("resolution") or {}
+            if resolution.get("action") in ("APPROVE", "AUTO_ADMIT", "SAVE_FINDING", "SAVE_SCOPE"):
+                continue
+            # Rejected statements and unresolved alternatives cannot be resurrected.
+            slot = routine_slot(other["text"])
+            if not slot or slot == topic:
+                return True
+    return False
+
+
+def apply_admission(snapshot: dict, card: dict, ctx: Context, evidence: Evidence,
+                    stamp: dict) -> bool:
+    """Append at most one policy event per workflow revision; leave exceptions open."""
+    topic = routine_slot(card["text"])
+    if (card.get("resolution") is not None or not topic
+            or card.get("target_id") or card.get("model_target_id")
+            or card.get("previous") is not None or card.get("base_version") != 0
+            or card.get("conflict") or card.get("model_conflict")
+            or card.get("activity_id") or card.get("activity")
+            or stamp["state_version"] != ctx.state_version + 1):
+        return False
+    events = snapshot.get("memory_events", [])
+    if any(event["state_version"] >= stamp["state_version"] for event in events):
+        card["knowledge_review_reason"] = "REVISION_ADMISSION_LIMIT"
+        return False
+    if _uncertain_identity(snapshot, card, topic):
+        card["knowledge_review_reason"] = "IDENTITY_OR_CONFLICT_REVIEW"
+        return False
+    claim = Claim(card["area"], topic, card["text"], card["category"], card["status"])
+    op = Operation(Action.ADMIT, claim, evidence)
+    result = evaluate(ctx, op, profile=settings.knowledge_autonomy_profile)
+    if result.decision != Decision.ALLOW_OPERATIONAL:
+        card["knowledge_review_reason"] = result.reason
+        return False
+    metadata = admission_metadata(ctx, op, stamp["operation_id"])
+    # The existing context budget and stable-entry allocator are authoritative.
+    # On a rejected write, keep the card and the original snapshot unchanged.
+    candidate_events = list(events)
+    try:
+        save_entry(candidate_events, {
+            "area": claim.area, "topic": topic, "text": claim.text,
+            "status": "DECLARED", "category": "FACT", "proposal_id": card["id"],
+            "knowledge_policy": metadata,
+            **({"source": card["source"]} if card.get("source") else {}),
+        }, {**stamp, "author": "POLICY"})
+    except WorkflowPolicyError:
+        card["knowledge_review_reason"] = "REGISTER_POLICY_REVIEW"
+        return False
+    snapshot["memory_events"] = candidate_events
+    card["resolution"] = {
+        **stamp, "author": "POLICY", "actor_type": "POLICY", "action": "AUTO_ADMIT",
+        "selected_target_id": candidate_events[-1]["entry_id"],
+        "policy_version": metadata["policy_version"],
+    }
+    return True
+
+
+def admit_turn(snapshot, turn, ctx, evidence_for, stamp):
+    """Use one common path for conversations and resolved uploaded sources."""
+    count = 0
+    for card in turn.get("proposals", []):
+        evidence = evidence_for(card)
+        if evidence is not None and apply_admission(snapshot, card, ctx, evidence, stamp):
+            count += 1
+    return count
