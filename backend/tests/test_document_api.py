@@ -2153,7 +2153,8 @@ def test_multiple_automatic_entries_and_exact_duplicate_link_api(document_api):
     assert linked["evidence_associations"][0]["source_ref"]["source_id"] == snap["turns"][-1]["id"]
     assert snap["turns"][-1]["proposals"][0]["resolution"]["action"] == "AUTO_LINK"
     restore_body = {"operation_id": "restore-multi", "expected_version": 3, "restore_version": 2}
-    assert client.post(thread + "/memory/restore", headers=HEADERS, json=restore_body).status_code == 409
+    ambiguous = client.post(thread + "/memory/restore", headers=HEADERS, json=restore_body)
+    assert ambiguous.status_code == 409
     restored = client.post(thread + "/memory/restore", headers=HEADERS, json={
         **restore_body, "entry_id": events[1]["entry_id"],
     })
