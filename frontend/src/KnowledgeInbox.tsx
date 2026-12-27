@@ -1,4 +1,4 @@
-import {Button, Form, Modal} from "react-bootstrap";
+import {Alert, Button, Form, Modal} from "react-bootstrap";
 import {useState} from "react";
 import type {MemoryEvent, Proposal, TrialTurn} from "./api/client";
 
@@ -24,9 +24,10 @@ function isConflict(card:Proposal) {
   return card.conflict || card.knowledge_review_reason==="IDENTITY_OR_CONFLICT_REVIEW";
 }
 
-export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,openCard,submit}: {
+export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,openCard,openRegister,submit,error,blocked,refresh}: {
   turns:TrialTurn[]; events:MemoryEvent[]; locked:boolean; formalBlocked:boolean;
-  openQuality:()=>void; openCard:(id:string)=>void;
+  openQuality:()=>void; openCard:(id:string)=>void; openRegister:()=>void;
+  error:string; blocked:boolean; refresh:()=>void;
   submit:(message:string,done:()=>void)=>void;
 }) {
   const pending = pendingKnowledge(turns);
@@ -50,7 +51,7 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
   function selectControl(key:string,label:string) {
     return <Form.Check type="checkbox" label={label} checked={selected.includes(key)}
       disabled={locked || (selected.length>=4 && !selected.includes(key))}
-      onChange={()=>toggle(key)}/>;
+      id={"knowledge-select-"+kind+"-"+key} onChange={()=>toggle(key)}/>;
   }
   const groups = [
     {label:"Sprzeczności i zgodność", items:pending.filter(({card})=>isConflict(card))},
@@ -66,6 +67,10 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
   return <section className="knowledge-inbox" aria-label="Kolejka wiedzy">
     <h2>Wiedza — wyjątki</h2>
     <p role="status">{pending.length} do rozstrzygnięcia · {operational.length} roboczych</p>
+    <Button variant="secondary" onClick={openRegister}>Pełny rejestr i historia</Button>
+    {error && <Alert variant="danger" role="alert">{error}
+      {blocked && <Button variant="secondary" onClick={refresh}>Sprawdź stan wiedzy</Button>}
+    </Alert>}
     {formalBlocked && <div className="knowledge-group">
       <strong>Formalna bramka niespełniona</strong>
       <p>Weryfikacja wiedzy nie zastępuje wymaganych decyzji i reguł jakości.</p>
@@ -116,6 +121,7 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
         {kind==="confirm" ? "Potwierdzenie ustaleń" : "Odroczenie propozycji"}
       </Modal.Title></Modal.Header>
       <Modal.Body>
+        {error && <Alert variant="danger" role="alert">{error}</Alert>}
         <p>{kind==="confirm" ? "Potwierdzasz dokładnie te deklaracje, nie niezależną weryfikację ani decyzję biznesową."
           : "Te propozycje pozostaną nierozstrzygnięte i dostępne do przeglądu."}</p>
         <ul>{chosen.map(item=><li key={item.key}><strong>{item.label}</strong><p>{item.text}</p></li>)}</ul>
