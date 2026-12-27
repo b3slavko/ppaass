@@ -2198,7 +2198,8 @@ def test_conversation_batch_confirmation_is_explicit_atomic_and_replayable(docum
     assert send(4, "again", command).status_code == 409
 
 
-def test_multiple_document_lines_share_transaction_and_stale_source_cannot_confirm(document_api):
+@pytest.mark.parametrize("stale", [False, True])
+def test_multiple_document_lines_and_current_source_confirmation(document_api, stale):
     files = "/api/v1/projects/project-local/documents/uploads"
 
     def upload(text):
@@ -2221,10 +2222,19 @@ def test_multiple_document_lines_share_transaction_and_stale_source_cannot_confi
     assert a["state_version"] == b["state_version"] == 3 and a["entry_id"] != b["entry_id"]
     assert all(e["source"]["version_id"] == source["version_id"] for e in (a, b))
     assert a["source"]["offset"] != b["source"]["offset"]
-    upload("Konsultant rejestruje zgłoszenie w ERP.")
-    rejected = client.post(thread, headers=HEADERS, json={
+    if stale:
+        upload("Konsultant rejestruje zgłoszenie w ERP.")
+    reviewed = client.post(thread, headers=HEADERS, json={
         "expected_version": 3, "operation_id": "stale-evidence",
         "message": f"Potwierdzam ustalenia: {a['entry_id']}@3, {b['entry_id']}@3",
     })
-    assert rejected.status_code == 422
-    assert client.get(url, headers=HEADERS).json()["snapshot"]["memory_events"] == [a, b]
+    if stale:
+        assert reviewed.status_code == 422
+        assert client.get(url, headers=HEADERS).json()["snapshot"]["memory_events"] == [a, b]
+    else:
+        assert reviewed.status_code == 200
+        events = reviewed.json()["snapshot"]["memory_events"]
+        assert events[:2] == [a, b]
+        assert all(e["status"] == "CONFIRMED" for e in events[2:])
+        assert all(e["human_confirmation"]["source_ref"]["version"] == source["version_id"]
+                   for e in events[2:])
