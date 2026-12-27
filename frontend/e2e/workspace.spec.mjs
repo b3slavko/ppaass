@@ -762,6 +762,9 @@ test('routine knowledge is recorded without analyst approval and conflict remain
   await page.getByLabel('Wiadomość').fill('Konsultant rejestruje zgłoszenie w CRM.');
   await page.getByText('Wyślij').click();
   const first = page.locator('.trial-proposal').first();
+  await expect(page.getByText('Automatyczne operacje wiedzy (1)',{exact:true})).toBeVisible();
+  await expect(first).toBeHidden();
+  await page.getByText('Automatyczne operacje wiedzy (1)',{exact:true}).click();
   await expect(first.getByText('Robocze — zapis automatyczny. Nie jest to potwierdzenie faktu.')).toBeVisible();
   await expect(first.getByRole('button',{name:'Dodaj ustalenie'})).toHaveCount(0);
   await page.getByLabel('Wiadomość').fill('Konsultant rejestruje zgłoszenie w ERP.');
@@ -769,6 +772,8 @@ test('routine knowledge is recorded without analyst approval and conflict remain
   const second = page.locator('.trial-proposal').last();
   await expect(second.getByRole('button',{name:'Odrzuć propozycję'})).toBeVisible();
   await page.reload();
+  await expect(page.locator('.trial-proposal').first()).toBeHidden();
+  await page.getByText('Automatyczne operacje wiedzy (1)',{exact:true}).click();
   await expect(page.locator('.trial-proposal').first()).toContainText('zapis automatyczny');
   await expect(page.locator('.trial-proposal').last().getByRole('button',{name:'Odrzuć propozycję'})).toBeVisible();
 });
@@ -779,15 +784,100 @@ test('multiple routine entries have independent receipts and can be confirmed to
   await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByLabel('Wiadomość').fill('Konsultant rejestruje zgłoszenie w CRM.\nZgłoszenie otrzymuje numer.');
   await page.getByText('Wyślij').click();
-  await expect(page.getByText('Robocze — zapis automatyczny. Nie jest to potwierdzenie faktu.')).toHaveCount(2);
-  await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
-  const commands = await page.locator('.trial-decisions code').allTextContents();
-  expect(commands).toHaveLength(2);
-  const refs = commands.map(command=>command.split(': ')[1]);
-  await page.getByLabel('Wiadomość').fill('Potwierdzam ustalenia: '+refs.join(', '));
-  await page.getByText('Wyślij').click();
+  await expect(page.getByText('Automatyczne operacje wiedzy (2)',{exact:true})).toBeVisible();
+  await expect(page.locator('.trial-proposal:visible')).toHaveCount(0);
+  await page.getByRole('button',{name:'Wiedza — wyjątki (0)',exact:true}).click();
+  const inbox = page.getByRole('region',{name:'Kolejka wiedzy'});
+  await expect(inbox.getByText('0 do rozstrzygnięcia · 2 roboczych')).toBeVisible();
+  await inbox.getByRole('button',{name:'Potwierdź robocze'}).click();
+  const boxes = inbox.getByRole('checkbox');
+  await expect(boxes).toHaveCount(2);
+  await expect(boxes.first()).not.toBeChecked();
+  await expect(boxes.last()).not.toBeChecked();
+  await boxes.first().check();
+  await boxes.last().check();
+  await inbox.getByRole('button',{name:'Sprawdź wybór (2)'}).click();
+  const dialog = page.getByRole('dialog',{name:'Potwierdzenie ustaleń'});
+  await expect(dialog).toContainText('Konsultant rejestruje zgłoszenie w CRM.');
+  await expect(dialog).toContainText('Zgłoszenie otrzymuje numer.');
+  await dialog.getByRole('button',{name:'Anuluj',exact:true}).click();
+  await expect(inbox.getByText('0 do rozstrzygnięcia · 2 roboczych')).toBeVisible();
+  await inbox.getByRole('button',{name:'Sprawdź wybór (2)'}).click();
+  await dialog.getByRole('button',{name:'Potwierdź wybrane'}).click();
   await expect(page.getByText('Potwierdzono ustalenia: 2. Zapisano decyzję analityka.')).toBeVisible();
+  await expect(inbox.getByText('0 do rozstrzygnięcia · 0 roboczych')).toBeVisible();
   await page.reload();
   await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
   await expect(page.locator('.trial-decisions').getByText(/Potwierdzone przez analityka — deklaracja/)).toHaveCount(2);
+  await page.getByLabel('Szukaj w rejestrze ustaleń').fill('CRM');
+  await expect(page.locator('.trial-decisions').getByText(/Potwierdzone przez analityka — deklaracja/)).toHaveCount(1);
+});
+
+test('exception inbox groups and defers pending proposals with a reversible drill-down', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
+  const send = async (text) => {
+    await page.getByLabel('Wiadomość').fill(text);
+    await page.getByRole('button',{name:'Wyślij',exact:true}).click();
+  };
+  await send('Konsultant rejestruje zgłoszenie w CRM.');
+  await expect(page.getByText('Automatyczne operacje wiedzy (1)',{exact:true})).toBeVisible();
+  await send('Konsultant rejestruje zgłoszenie w ERP.');
+  await expect(page.getByRole('button',{name:'Wiedza — wyjątki (1)',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Wiedza — wyjątki (1)',exact:true}).click();
+  const inbox = page.getByRole('region',{name:'Kolejka wiedzy'});
+  await expect(inbox.getByRole('heading',{name:'Sprzeczności i zgodność (1)'})).toBeVisible();
+  const select = inbox.getByRole('checkbox',{name:/Wybierz propozycję/});
+  await expect(select).not.toBeChecked();
+  await select.check();
+  await inbox.getByRole('button',{name:'Sprawdź wybór (1)'}).click();
+  const dialog = page.getByRole('dialog',{name:'Odroczenie propozycji'});
+  await expect(dialog).toContainText('Konsultant rejestruje zgłoszenie w ERP.');
+  await dialog.getByRole('button',{name:'Odłóż wybrane'}).click();
+  await expect(inbox.getByText(/Odroczone — nadal nierozstrzygnięte/)).toBeVisible();
+  await expect(page.getByText('Odroczone propozycje (1)',{exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await inbox.getByRole('button',{name:/Przejrzyj ·/}).focus();
+  await page.keyboard.press('Enter');
+  const card = page.locator('.trial-proposal').filter({hasText:'Konsultant rejestruje zgłoszenie w ERP.'});
+  await expect(card).toBeVisible();
+  await expect(card.getByText('Odroczone przez analityka — nadal do rozstrzygnięcia.')).toBeVisible();
+  await card.getByRole('button',{name:'Odrzuć propozycję'}).click();
+  await expect(page.getByRole('button',{name:'Wiedza — wyjątki (0)',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  await page.reload();
+  await page.getByRole('button',{name:'Wiedza — wyjątki (0)',exact:true}).click();
+  await expect(inbox.getByText('Brak otwartych propozycji. Możesz kontynuować analizę.')).toBeVisible();
+});
+
+
+test('knowledge source drill-down opens the pinned uploaded version and correction remains available', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button',{name:'Ustalenia i źródła',exact:true}).click();
+  const panel = page.getByRole('region',{name:'Pliki źródłowe'});
+  const name = 'knowledge-source-'+Date.now()+'.txt';
+  await panel.getByLabel('Plik źródłowy',{exact:true}).setInputFiles({
+    name,mimeType:'application/octet-stream',
+    buffer:Buffer.from('Kanał zgłoszenia to telefon.'),
+  });
+  await panel.getByRole('button',{name:'Dodaj plik',exact:true}).click();
+  await expect(page.getByText('Automatyczne operacje wiedzy (1)',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Wiedza — wyjątki (0)',exact:true}).click();
+  const inbox = page.getByRole('region',{name:'Kolejka wiedzy'});
+  await inbox.getByText('Wiedza robocza (1)',{exact:true}).click();
+  await inbox.getByRole('button',{name:/Źródło i zapis ·/}).click();
+  const card = page.locator('.trial-proposal').filter({hasText:'Kanał zgłoszenia to telefon.'});
+  await expect(card).toBeVisible();
+  await card.getByText('Źródło · '+name+' · wersja 1 · Wiersz 1',{exact:true}).click();
+  await card.getByRole('button',{name:'Otwórz fragment źródła'}).click();
+  await expect(card.locator('.evidence-inspector')).toContainText('Kanał zgłoszenia to telefon.');
+  await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
+  const register = page.locator('.trial-decisions');
+  await register.getByRole('button',{name:'Edytuj · Kanał zgłoszenia'}).click();
+  await register.getByRole('button',{name:'Wycofaj wpis'}).click({trial:true});
+  page.once('dialog',dialog=>dialog.accept());
+  await register.getByRole('button',{name:'Wycofaj wpis'}).click();
+  await expect(register.getByRole('button',{name:'Historia ustaleń'})).toBeVisible();
+  await register.getByRole('button',{name:'Historia ustaleń'}).click();
+  await expect(register.getByText('Kanał zgłoszenia to telefon.',{exact:true})).toBeVisible();
 });
