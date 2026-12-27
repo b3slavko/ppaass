@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,6 +14,7 @@ class Settings(BaseSettings):
     document_storage_dir: str = "./data/documents"
     document_max_bytes: int = 20_000_000
     document_max_pages: int = 250
+    knowledge_autonomy_profile: Literal["risk_based"] = "risk_based"
     ai_live_authorized: bool = False
     ai_coach_model: str | None = None
     ai_extractor_model: str | None = None
@@ -36,9 +38,26 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="PPAASS_", env_file=Path(__file__).resolve().parents[2] / ".env",
-        env_file_encoding="utf-8-sig", env_ignore_empty=True, extra="ignore",
+        env_file_encoding="utf-8-sig", env_ignore_empty=False, extra="ignore",
         hide_input_in_errors=True,
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings,
+    ):
+        # The autonomy profile must reject an explicitly empty value. Preserve
+        # the previous ignore-empty behavior for every other environment setting.
+        def nonempty_except_profile(source):
+            return lambda: {
+                key: value for key, value in source().items()
+                if value != "" or key == "knowledge_autonomy_profile"
+            }
+
+        return (
+            init_settings, nonempty_except_profile(env_settings),
+            nonempty_except_profile(dotenv_settings), file_secret_settings,
+        )
 
 
 settings = Settings()
