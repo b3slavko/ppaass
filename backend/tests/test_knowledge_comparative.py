@@ -12,8 +12,12 @@ from app.agent.trial_memory import register
 from app.agent.trial_proposals import validate_cards
 from app.ai.gateway import AIResult, OpenAICompatibleAdapter
 from app.config import settings
-from test_document_api import HEADERS, client, start_workflow
-from test_document_api import document_api  # noqa: F401
+from test_document_api import (
+    HEADERS,
+    client,
+    document_api,  # noqa: F401
+    start_workflow,
+)
 
 BASELINE = "10c51034128b72d596fd19ae86e68404a8629b25"
 ROUTINE = [
