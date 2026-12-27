@@ -1935,3 +1935,65 @@ def test_conversation_continues_after_compressing_two_rejected_proposals(
     rejections = [json.loads(row["quote"]) for row in json.loads(summary["content"])["excerpts"]
                   if row["role"] == "REJECT"]
     assert {rejection["rejected_text"] for rejection in rejections} == {"5 dni", "2 tygodnie"}
+
+
+def test_knowledge_policy_metadata_persists_with_workflow_and_replay(document_api):
+    """K-B.1 storage contract on the existing SQLite/PostgreSQL repository."""
+    from app.agent.knowledge_policy import (
+        Action,
+        Claim,
+        Context,
+        Evidence,
+        Operation,
+        admission_metadata,
+        read_dimensions,
+    )
+    from app.agent.repository import WorkflowRepository
+
+    project, analysis = "project-local", "knowledge-policy-test"
+    text = "Konsultant rejestruje zgłoszenie w CRM."
+    old = {"status": "CONFIRMED", "topic": "Old", "text": "CRM", "state_version": 1}
+    ctx = Context(project, analysis, 1, 1, True, False)
+    op = Operation(
+        Action.ADMIT,
+        Claim("PROCESS", "Rejestracja", text, "FACT", "DECLARED"),
+        Evidence(project, analysis, "turn-1", "1", "message", text, "ANALYST", True),
+    )
+    metadata = admission_metadata(ctx, op, "knowledge-test-1")
+    event = {"status": "DECLARED", "topic": "Rejestracja", "text": text,
+             "state_version": 2, "knowledge_policy": metadata}
+    payload = {"command": "knowledge_policy_contract_test", "expected_version": 1}
+    session_factory = app.dependency_overrides[agent_session]
+    sessions = session_factory()
+    session = next(sessions)
+    try:
+        repo = WorkflowRepository(session)
+        record = repo.create(
+            analysis_id=analysis, project_id=project, analyst_id="analyst-local",
+            status="ACTIVE", step="CONVERSATION", state_version=1,
+            snapshot={"memory_events": [old]},
+        )
+        session.commit()
+        workflow_id = record.id
+        record.snapshot = {"memory_events": [old, event]}
+        saved = repo.save(record, 1, "knowledge-test-1", payload, {"next_version": 2})
+        assert saved.state_version == 2
+    finally:
+        sessions.close()
+
+    sessions = session_factory()
+    session = next(sessions)
+    try:
+        repo = WorkflowRepository(session)
+        record = repo.get(workflow_id, project)
+        assert record.snapshot["memory_events"] == [old, event]
+        assert read_dimensions(record.snapshot["memory_events"][0])["disposition"] != (
+            "OPERATIONAL"
+        )
+        assert read_dimensions(record.snapshot["memory_events"][1])["disposition"] == (
+            "OPERATIONAL"
+        )
+        replay = repo.replay_record(record, "knowledge-test-1", payload)
+        assert replay.snapshot == record.snapshot
+    finally:
+        sessions.close()
