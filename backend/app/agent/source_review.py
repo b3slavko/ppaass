@@ -15,7 +15,7 @@ from app.agent.trial_scope import scope_summary
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, ProviderCapabilityRegistry
 from app.config import settings
-from app.documents.errors import DocumentNotFound
+from app.documents.errors import DocumentPipelineError
 from app.documents.uploads import UploadedDocuments
 
 PROMPT = "source-review-v1"
@@ -120,7 +120,7 @@ def _whole_source_evidence(repo, current, turn, card):
         document, version, extracted = documents.read_version(
             current.project_id, src["document_id"], src["version_id"],
         )
-    except DocumentNotFound:
+    except DocumentPipelineError:
         return None
     # Serialize the current-version check with uploads of the same source key.
     locked = documents.repository.get_by_source(current.project_id, document.source_key)
