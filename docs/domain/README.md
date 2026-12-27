@@ -7,6 +7,8 @@
 
 This document defines a technology-neutral domain baseline for Process Analysis Coach. It is a design artifact, not a description of implemented software. It deliberately separates business concepts and invariants from persistence, HTTP, workflow-engine and LLM implementation details. Cross-component contract authors should also use the [Shared Contract Vocabulary and Cross-cutting Semantics](../architecture/contracts/shared-vocabulary.md); domain definitions in this document remain authoritative for domain concepts.
 
+> **Knowledge autonomy follow-up:** revised ADR-0003 approves risk-based autonomy for MVP and future configurable full autonomy. The [proposed policy contract](../architecture/contracts/knowledge-autopilot-policy.md) (#121) separates operational admission from human confirmation. The existing domain commands and invariants below remain the baseline until the reviewed extension is implemented.
+
 ## 1. Domain boundaries
 
 Process Analysis Coach helps an analyst discover, describe, validate and improve a business process. The domain must preserve the distinction between:
