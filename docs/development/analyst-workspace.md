@@ -197,3 +197,9 @@ UI controls use the precompiled Bootstrap 5.3 CSS, React-Bootstrap and a central
 On a proposal card, select **Uzupełnij zakres** and choose the field. The editor starts with the current field text followed by the new contribution. Review the full draft and the quoted analyst message. For a flagged or manually identified contradiction, edit the text to resolve it or reject the card. If the field changed while the editor was open, regenerate from the current revision and review again.
 
 Saving resolves the card and creates a scope draft with a reference to the original conversation turn and proposal. Earlier revisions remain in history. If the field is required, confirm the new revision before relying on it in Quality Review. Scope contributions appear in the knowledge summary, and a bounded status-labelled projection is available to PAC and the extractor. The JSON export contains the current scope and scope history. Existing knowledge register entries remain available for analyst review.
+
+### Adding source files
+
+Open **Ustalenia i źródła → Pliki źródłowe** in the project workspace. Select a PDF, UTF-8 TXT or UTF-8 WebVTT file and choose **Dodaj plik**. Select the file and version to preview an exact PDF page, TXT line range or VTT time range. The existing document byte limit applies to uploads. PDF extraction also uses the configured page limit. PDF pages without readable text display an explicit status. Submitting the same filename and bytes reuses the saved version. Submitting changed bytes with that filename creates a new immutable version.
+
+Uploaded files are project-scoped and separate from the pre-approved PDF catalogue used by the existing finding flow. The upload and preview endpoints extract text locally. Candidate proposal generation from uploaded sources is tracked as remaining work in Issue #114. Use the approved synthetic materials during prototype testing.

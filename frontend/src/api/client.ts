@@ -175,6 +175,15 @@ export function trialClient(context: LocalAnalystContext) {
   return {
     activities: (w:WorkflowRecord, label:string) => send(w, "/activities", {label}),
     catalogue: () => request<CatalogueDocument[]>(documents, context),
+    uploadedSources: () => request<components["schemas"]["UploadedSource"][]>(documents + "/uploads", context),
+    uploadSource: (file: File) => request<components["schemas"]["UploadResult"]>(
+      documents + "/uploads?" + new URLSearchParams({filename:file.name}), context, {
+        method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:file,
+      }),
+    uploadedFragment: (documentId: string, versionId: string, number: number) =>
+      request<components["schemas"]["UploadedFragment"]>(
+        `${documents}/uploads/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/fragments/${number}`,
+        context),
     page: (source:TrialSource) => request<{text:string}>(
       `${documents}/${encodeURIComponent(source.document_id)}/versions/${encodeURIComponent(source.version_id)}/pages/${source.page_number}`,
       context),

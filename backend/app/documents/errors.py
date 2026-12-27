@@ -25,3 +25,7 @@ class IntegrityFailure(DocumentPipelineError):
 
 class DocumentNotFound(DocumentPipelineError):
     code = "DOCUMENT_NOT_FOUND"
+
+
+class DocumentConflict(DocumentPipelineError):
+    code = "DOCUMENT_CONFLICT"

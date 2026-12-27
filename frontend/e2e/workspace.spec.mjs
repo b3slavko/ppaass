@@ -650,3 +650,64 @@ test('dry-run #111 preserves scope contributions and requires analyst confirmati
   const {writeFile} = await import('node:fs/promises');
   await writeFile(testInfo.outputPath('dr-111-mock-trace.json'), JSON.stringify(trace, null, 2), {mode:0o600});
 });
+
+test('analyst uploads and previews versioned sources without starting a conversation', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button', {name:'Ustalenia i źródła', exact:true}).click();
+  const panel = page.getByRole('region', {name:'Pliki źródłowe'});
+  const file = panel.getByLabel('Plik źródłowy', {exact:true});
+  const save = panel.getByRole('button', {name:'Dodaj plik', exact:true});
+  const title = 'notatka-test-' + Date.now() + '.txt';
+
+  async function upload(name, text) {
+    await expect(file).toBeEnabled();
+    await file.setInputFiles({name, mimeType:'application/octet-stream', buffer:Buffer.from(text)});
+    await save.click();
+  }
+
+  await upload(title, 'Wnioski z rozmowy\nDrugi wiersz');
+  await expect(panel.getByRole('status')).toContainText('zapisano wersję 1');
+  await panel.getByRole('button', {name:'Pokaż treść'}).click();
+  await expect(panel.getByText('Wiersze 1–2')).toBeVisible();
+  await expect(panel.getByText('Wnioski z rozmowy Drugi wiersz')).toBeVisible();
+
+  await upload(title, 'Uzupełniona notatka');
+  await expect(panel.getByRole('status')).toContainText('zapisano wersję 2');
+  await upload(title, 'Uzupełniona notatka');
+  await expect(panel.getByRole('status')).toContainText('identyczna wersja 2 już istnieje');
+
+  await upload('niepoprawny.vtt', 'Zwykły tekst');
+  await expect(panel.getByRole('alert')).toContainText('Nie można odczytać tego pliku');
+  await upload('spotkanie-test-' + Date.now() + '.vtt', [
+    'WEBVTT', '', '00:01.000 --> 00:04.000', 'Potwierdzenie zakresu',
+  ].join('\n'));
+  await expect(panel.getByRole('status')).toContainText('zapisano wersję 1');
+  await panel.getByRole('button', {name:'Pokaż treść'}).click();
+  await expect(panel.getByText('00:01.000 – 00:04.000')).toBeVisible();
+  await expect(panel.getByText('Potwierdzenie zakresu')).toBeVisible();
+
+  const { readFile } = await import('node:fs/promises');
+  const { resolve } = await import('node:path');
+  const corpus = process.env.PPAASS_PDF_CORPUS_DIR;
+  const fixture = corpus ? resolve(corpus, 'approved.pdf')
+    : new URL('../../data/approved-pdf-corpus/approved.pdf', import.meta.url);
+  const pdf = await readFile(fixture);
+  await page.setViewportSize({width:390, height:844});
+  await file.setInputFiles({name:'regulamin-test-' + Date.now() + '.pdf',
+    mimeType:'application/pdf', buffer:pdf});
+  await save.click();
+  await expect(panel.getByRole('status')).toContainText('zapisano wersję 1');
+  await panel.getByRole('button', {name:'Pokaż treść'}).click();
+  await expect(panel.getByText('Strona 1', {exact:true})).toBeVisible();
+  await expect(panel.getByText('Synthetic evidence')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await page.setViewportSize({width:1280, height:720});
+  await page.reload();
+  await page.getByRole('button', {name:'Ustalenia i źródła', exact:true}).click();
+  await panel.getByRole('combobox', {name:'Dodany plik', exact:true}).selectOption({label:title});
+  await panel.getByRole('combobox', {name:'Wersja dodanego pliku', exact:true}).selectOption({label:'Wersja 1'});
+  await panel.getByRole('button', {name:'Pokaż treść'}).click();
+  await expect(panel.getByText('Wnioski z rozmowy Drugi wiersz')).toBeVisible();
+  await expect(page.getByRole('button', {name:'Rozpocznij próbę', exact:true})).toBeVisible();
+});
