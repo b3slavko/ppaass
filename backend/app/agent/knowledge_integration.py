@@ -73,14 +73,17 @@ def apply_admission(snapshot: dict, card: dict, ctx: Context, evidence: Evidence
             or stamp["state_version"] != ctx.state_version + 1):
         return False
     events = snapshot.get("memory_events", [])
-    if (any(event["state_version"] >= stamp["state_version"] for event in events)
-            or _uncertain_identity(snapshot, card, topic)):
+    if any(event["state_version"] >= stamp["state_version"] for event in events):
+        card["knowledge_review_reason"] = "REVISION_ADMISSION_LIMIT"
+        return False
+    if _uncertain_identity(snapshot, card, topic):
+        card["knowledge_review_reason"] = "IDENTITY_OR_CONFLICT_REVIEW"
         return False
     claim = Claim(card["area"], topic, card["text"], card["category"], card["status"])
     op = Operation(Action.ADMIT, claim, evidence)
-    if evaluate(ctx, op, profile=settings.knowledge_autonomy_profile).decision != (
-        Decision.ALLOW_OPERATIONAL
-    ):
+    result = evaluate(ctx, op, profile=settings.knowledge_autonomy_profile)
+    if result.decision != Decision.ALLOW_OPERATIONAL:
+        card["knowledge_review_reason"] = result.reason
         return False
     metadata = admission_metadata(ctx, op, stamp["operation_id"])
     # The existing context budget and stable-entry allocator are authoritative.
@@ -94,6 +97,7 @@ def apply_admission(snapshot: dict, card: dict, ctx: Context, evidence: Evidence
             **({"source": card["source"]} if card.get("source") else {}),
         }, {**stamp, "author": "POLICY"})
     except WorkflowPolicyError:
+        card["knowledge_review_reason"] = "REGISTER_POLICY_REVIEW"
         return False
     snapshot["memory_events"] = candidate_events
     card["resolution"] = {
