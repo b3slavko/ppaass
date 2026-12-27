@@ -281,8 +281,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                      "author": context.analyst_id}
             count = 0
             # A complete routine message must have a card for every source span.
-            if (len(turn["proposals"]) == len(evidence_by_text)
-                    and {card["text"] for card in turn["proposals"]} == set(evidence_by_text)):
+            if (len(result.proposals) == len(evidence_by_text)
+                    and {item.text for item in result.proposals} == set(evidence_by_text)):
                 count = admit_turn(snapshot, turn, policy_context,
                                    lambda card: evidence_by_text.get(card["text"]), stamp)
             elif evidence_by_text:
