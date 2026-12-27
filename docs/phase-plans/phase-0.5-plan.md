@@ -386,3 +386,11 @@ DR-LIVE-16 completed the full synthetic scenario on `42a0783` after PR #107. Cod
 #### Pre-session UI polish — Agile Growth (Issue #106)
 
 The project owner requested the approved [Agile Growth design system](https://github.com/b3slavko/ppaass/issues/106) before the analyst sessions. Apply the shared palette to the conversation-first workspace and the legacy view, including primary and secondary actions, navigation, cards, inputs and status feedback. Verify the synthetic analyst journey, mobile layout and keyboard focus with the existing mock browser suite. The workflow, API and readiness gate retain their approved scope. The owner accepted [PR #108](https://github.com/b3slavko/ppaass/pull/108), squash merged at `2fabbc6` after all five CI jobs passed, including 18 browser tests. Issue #106 is closed. [Issue #109](https://github.com/b3slavko/ppaass/issues/109) tracks the follow-up to remove Bootstrap Sass deprecation warnings using the packaged CSS with the existing Agile Growth theme.
+
+#### Pre-session scope consolidation — Issue #111
+
+The owner approved an explicit scope destination on proposal cards. The editor starts with the full current scope value plus the new contribution. The analyst reviews the combined text, resolves flagged contradictions and saves a new draft revision. A separate confirmation preserves formal quality eligibility. Keep original message and proposal provenance, preserve earlier revisions and expose scope once in the knowledge summary and coaching context. Existing register entries remain available for analyst review.
+
+Validate with a synthetic mock dry-run before 82.4.3. Add two source contributions to one scope field, verify that the second proposal retains the first value, and check conflict handling, stale revisions, export, and the formal gate. External dispatch is outside this dry-run.
+
+Local mock browser dry-run passed on PostgreSQL. Two conversations citing different synthetic sources produced two linked revisions of the same role field, with no register entries. The formal role rule required explicit confirmation of the new revision. Contradiction rejection, stale-draft recalculation, reload, local summary and JSON export passed. See the [browser scenario](../../frontend/e2e/workspace.spec.mjs). No external provider requests were made. Readiness remains subject to 82.4.3.

@@ -563,3 +563,90 @@ test('Agile Growth styles primary actions, navigation, focus and status surfaces
     .toHaveCSS('background-color', 'rgb(79, 70, 229)');
   await expect(page.getByRole('complementary')).toHaveCSS('background-color', 'rgb(244, 246, 248)');
 });
+
+test('dry-run #111 preserves scope contributions and requires analyst confirmation', async ({page}, testInfo) => {
+  const first = 'Pracownik ewidencji wykrywa niezgodność i zgłasza reklamację.';
+  const second = 'Kierownik grupy przydziela korektę, a technik ją wykonuje.';
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button', {name:'Rozpocznij próbę', exact:true}).click();
+  const panel = page.getByRole('complementary', {name:'Artefakty analizy'});
+  const roles = panel.locator('#scope-roles');
+  const composer = page.getByRole('textbox', {name:'Wiadomość'});
+
+  async function propose(topic, contribution) {
+    await composer.fill(`ustalam: ${topic} = ${contribution}`);
+    await page.getByRole('button', {name:'Wyślij', exact:true}).click();
+    const card = page.getByRole('region', {name:`Propozycja · ${topic}`, exact:true});
+    await card.getByRole('button', {name:'Uzupełnij zakres', exact:true}).click();
+    await card.getByLabel('Pole zakresu').selectOption('roles');
+    return card;
+  }
+
+  const firstCard = await propose('wywiad z ewidencją', first);
+  await expect(firstCard.getByLabel('Pełna proponowana treść')).toHaveValue(first);
+  await firstCard.getByRole('button', {name:'Zapisz szkic zakresu'}).click();
+  await firstCard.getByRole('link', {name:'Role odpowiedzialne'}).click();
+  await expect(roles).toBeFocused();
+  await expect(roles).toContainText(first + ' · Szkic');
+  await roles.getByRole('button', {name:'Potwierdź · Role odpowiedzialne'}).click();
+  await expect(roles).toContainText(first + ' · Potwierdzone');
+
+  const secondCard = await propose('instrukcja techniczna', second);
+  const proposed = secondCard.getByLabel('Pełna proponowana treść');
+  await expect(proposed).toHaveValue(first + '\n\n' + second);
+  await secondCard.getByRole('button', {name:'Zapisz szkic zakresu'}).click();
+  await expect(secondCard).toContainText('Zapisano w zakresie · wersja 2');
+  await expect(roles).toContainText(second + ' · Szkic');
+
+  await page.getByRole('button', {name:'Jakość i dalsze kroki', exact:true}).click();
+  await panel.getByRole('button', {name:'Uruchom ocenę jakości'}).click();
+  const rolesRule = panel.getByRole('listitem').filter({has: page.getByRole('link', {name:'Role odpowiedzialne'})});
+  await expect(rolesRule).toContainText('Brak potwierdzonej wartości');
+  await rolesRule.getByRole('link', {name:'Role odpowiedzialne'}).click();
+  await roles.getByRole('button', {name:'Potwierdź · Role odpowiedzialne'}).click();
+  await page.getByRole('button', {name:'Jakość i dalsze kroki', exact:true}).click();
+  await panel.getByRole('button', {name:'Uruchom ocenę jakości'}).click();
+  await expect(rolesRule).toContainText('Spełniona');
+  await page.getByRole('button', {name:'Kontekst analizy', exact:true}).click();
+
+  const conflict = await propose('sporna instrukcja', 'Korekty wykonuje wyłącznie kierownik grupy.');
+  await conflict.getByRole('checkbox', {name:'Nowa informacja jest sprzeczna z zakresem'}).check();
+  await expect(conflict.getByRole('alert')).toContainText('Rozstrzygnij sprzeczność');
+  await expect(conflict.getByRole('button', {name:'Zapisz szkic zakresu'})).toBeDisabled();
+  await conflict.getByRole('button', {name:'Odrzuć propozycję'}).click();
+  await expect(conflict).toContainText('Odrzucono');
+
+  const stale = await propose('uzupełnienie instrukcji', 'Architekt zatwierdza wyjątki.');
+  await roles.getByRole('button', {name:'Edytuj · Role odpowiedzialne'}).click();
+  const refreshed = first + '\n\n' + second + '\n\nWłaściciel procesu zatwierdza zastępstwa.';
+  await roles.getByRole('textbox', {name:'Role odpowiedzialne', exact:true}).fill(refreshed);
+  await roles.getByRole('button', {name:'Zapisz zakres'}).click();
+  await expect(stale.getByRole('button', {name:'Zapisz szkic zakresu'})).toBeDisabled();
+  await stale.getByRole('button', {name:'Przelicz na aktualnej wersji'}).click();
+  await expect(stale.getByLabel('Pełna proponowana treść'))
+    .toHaveValue(refreshed + '\n\nArchitekt zatwierdza wyjątki.');
+  await stale.getByRole('button', {name:'Odrzuć propozycję'}).click();
+  await expect(stale).toContainText('Odrzucono');
+
+  await composer.fill('Podsumuj stan');
+  await page.getByRole('button', {name:'Wyślij', exact:true}).click();
+  await expect(page.getByRole('log', {name:'Rozmowa'}).locator('.trial-register')).toContainText(refreshed);
+  await page.reload();
+  await expect(roles).toContainText(second);
+  await expect(panel.getByText('Brak ustaleń', {exact:true})).toHaveCount(2);
+  await panel.getByRole('button', {name:'Pobierz ślad JSON'}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name:'Przygotuj JSON'}).click();
+  await dialog.getByText('Pokaż JSON do skopiowania').click();
+  const trace = JSON.parse(await dialog.getByLabel('Ślad JSON').inputValue());
+  expect(trace.memory_events).toEqual([]);
+  expect(trace.scope.roles).toMatchObject({text:refreshed, revision:3, status:'DRAFT'});
+  expect(trace.scope_history.map(item => item.revision)).toEqual([1, 2]);
+  expect(trace.scope_history.map(item => item.proposal_source.turn_id))
+    .toEqual(trace.turns.slice(0, 2).map(turn => turn.id));
+  expect(trace.turns[1].context.find(item => item.source_id === 'trial-scope-v1').content)
+    .toContain(first);
+  expect(trace.turns.at(-1)).toMatchObject({provider:'register', mode:'mock'});
+  const {writeFile} = await import('node:fs/promises');
+  await writeFile(testInfo.outputPath('dr-111-mock-trace.json'), JSON.stringify(trace, null, 2), {mode:0o600});
+});

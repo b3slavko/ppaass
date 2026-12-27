@@ -763,6 +763,7 @@ export interface components {
             expected_version: number;
             /** Operation Id */
             operation_id: string;
+            scope?: components["schemas"]["ScopeProposalTarget"] | null;
             /** Status */
             status?: ("OPEN" | "HYPOTHESIS" | "DECLARED" | "CONFIRMED" | "DECISION") | null;
             /** Target Id */
@@ -799,6 +800,23 @@ export interface components {
             note: string;
             /** Operation Id */
             operation_id: string;
+        };
+        /** ScopeProposalTarget */
+        ScopeProposalTarget: {
+            /**
+             * Conflict Resolved
+             * @default false
+             */
+            conflict_resolved: boolean;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "purpose" | "trigger" | "outcome" | "boundary" | "roles";
+            /** Text */
+            text: string;
         };
         /** ScopeRequest */
         ScopeRequest: {
@@ -912,6 +930,14 @@ export interface components {
             quality?: {
                 [key: string]: unknown;
             } | null;
+            /** Scope */
+            scope?: {
+                [key: string]: unknown;
+            };
+            /** Scope History */
+            scope_history?: {
+                [key: string]: unknown;
+            }[];
             /** State Version */
             state_version: number;
             /** Turns */

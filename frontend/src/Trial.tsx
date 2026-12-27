@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, getAnalysis, startAnalysis, trialClient,
-  type LocalAnalystContext, type ReviewChoice, type WorkflowRecord,
+  type LocalAnalystContext, type ReviewChoice, type ScopeField, type WorkflowRecord,
 } from "./api/client";
 import {TrialDecisions, ProposalCard} from "./TrialDecisions";
 import {FindingForm, FindingsPanel} from "./TrialFindings";
@@ -51,6 +51,16 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const [view,setArtifactView] = useState<"context"|"process"|"findings"|"quality">("context");
   function setView(kind: "context"|"process"|"findings"|"quality"){
     setArtifactView(kind);setMobilePane("artifacts");
+  }
+  function openScope(field: ScopeField) {
+    setView("context");
+    requestAnimationFrame(() => {
+      const row = document.getElementById("scope-"+field);
+      const details = row?.closest("details");
+      if (details) details.open = true;
+      row?.focus();
+      row?.scrollIntoView({block:"nearest"});
+    });
   }
   const [draft, setDraft] = useState("");
   const [requestFinding,setRequestFinding] = useState(false);
@@ -259,6 +269,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                     if (panel instanceof HTMLDetailsElement) panel.open = true;
                   }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
                     events={record?.snapshot.memory_events ?? []} disabled={locked}
+                    scope={record?.snapshot.scope ?? {}} openScope={openScope}
                     resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>}
                 {!card.resolution && card.area==="PROCESS" && card.category==="PROBLEM" &&
                   <details><summary>Przygotuj szkic ze źródłem</summary>
