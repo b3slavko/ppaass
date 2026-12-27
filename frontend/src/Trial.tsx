@@ -37,6 +37,7 @@ const diagnosticHints: Record<string,string> = {
   SOURCE_CONTEXT_OMITTED: "Część kontekstu analizy pominięto z powodu limitu.",
   SOURCE_CARD_LIMIT: "Osiągnięto limit czterech kart. Sprawdź również treść źródła.",
   INVALID_SOURCE_PROPOSAL: "Pominięto kartę o nieprawidłowym formacie.",
+  KNOWLEDGE_SOURCE_COVERAGE_REVIEW: "Nie wszystkie niezależne ustalenia mają karty. Sprawdź kompletność.",
   PROPOSAL_LIMIT_EXCEEDED: "Limit to cztery karty. Sprawdź notatkę i zgłoś brakujące ustalenia osobno.",
   INVALID_PROPOSAL_SCHEMA: "Co najmniej jedna propozycja ma nieprawidłowy format.",
   INVALID_JSON: "Nie udało się odczytać JSON odpowiedzi.",
@@ -275,7 +276,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 </Markdown>
               </div> : <p>Brak odpowiedzi · {t.error_code} {t.diagnostic && (diagnosticHints[t.diagnostic] ?? t.diagnostic)}</p>}
               {!!t.warnings?.length && <div role="alert">
-                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH","SOURCE_CARD_LIMIT","SOURCE_CONTEXT_OMITTED"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
+                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH","SOURCE_CARD_LIMIT","SOURCE_CONTEXT_OMITTED","KNOWLEDGE_SOURCE_COVERAGE_REVIEW"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
                 {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
               </div>}
               {!t.source_review && (t.error_code || !!t.warnings?.length) && <div>
