@@ -37,6 +37,10 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
   restore:(version:number, entryId?:number)=>void;
 }) {
   const [history,setHistory] = useState(false);
+  const [query,setQuery] = useState("");
+  const q = query.trim().toLocaleLowerCase("pl");
+  const matches = (item:MemoryEvent)=>!q || [item.topic,topics.get(item.topic),item.text]
+    .some(value=>value?.toLocaleLowerCase("pl").includes(q));
   const versions = events.filter((event,i)=>event.status!=="WITHDRAWN" && areaOf(event)!=="LEGACY" &&
     events.slice(i+1).some(later=>areaOf(later)===areaOf(event) && later.topic===event.topic));
   const [edit, setEdit] = useState<MemoryEdit>();
@@ -65,6 +69,8 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
   return <section className="trial-decisions">
     <h2>Ustalenia analityka</h2>
     <p>W tej próbie PAC otrzyma aktualne wpisy z każdą wiadomością. Zapis nie wysyła zapytania do AI.</p>
+    <Form.Label htmlFor="register-search">Szukaj w rejestrze ustaleń</Form.Label>
+    <Form.Control id="register-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
     {(Object.keys(areas) as Area[]).map(group=>{
       const entries = registers[group];
       if (group==="LEGACY" && !entries.size) return null;
@@ -72,7 +78,7 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
         <h3>{areas[group]}</h3>
         {!entries.size && <p>Brak ustaleń</p>}
         {group==="LEGACY" && <p>Przepisz starsze wpisy do właściwego obszaru i wycofaj stare wersje.</p>}
-        {[...entries].map(([topic,item])=>{
+        {[...entries].filter(([,item])=>matches(item)).map(([topic,item])=>{
           const name = topics.get(topic) ?? topic;
           return <div key={topic}>
             <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" :
@@ -91,7 +97,7 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
     })}
     {versions.length>0 && <>
       <Button variant="secondary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
-      {history && versions.slice().reverse().map(v=><div key={`${v.entry_id ?? v.topic}/${v.state_version}`}>
+      {history && versions.filter(matches).slice().reverse().map(v=><div key={`${v.entry_id ?? v.topic}/${v.state_version}`}>
         <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
         <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? "Robocze — zapis automatyczny" :
           v.human_confirmation ? "Potwierdzone przez analityka — deklaracja" : statuses[v.status])}</p>
