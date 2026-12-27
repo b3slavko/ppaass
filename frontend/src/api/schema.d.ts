@@ -829,6 +829,8 @@ export interface components {
         };
         /** RestoreRequest */
         RestoreRequest: {
+            /** Entry Id */
+            entry_id?: number | null;
             /** Expected Version */
             expected_version: number;
             /** Operation Id */
