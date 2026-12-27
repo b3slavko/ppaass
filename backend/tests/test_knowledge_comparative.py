@@ -70,15 +70,15 @@ def test_knowledge_comparative(scenario, monkeypatch):
     source = None
     clock = perf_counter()
 
-    def post(path, *, expected=200, method="POST", action="input", **fields):
+    def post(path, *, expected=200, method="POST", metric="input", **fields):
         nonlocal record
-        counts[action] += 1
+        counts[metric] += 1
         start = perf_counter()
         response = client.request(method, url + path, headers=HEADERS, json={
             "operation_id": "kc-" + str(sum(counts.values())),
             "expected_version": record["state_version"], **fields,
         })
-        timings[action] += perf_counter() - start
+        timings[metric] += perf_counter() - start
         assert response.status_code == expected, response.text
         if expected == 200:
             record = response.json()
@@ -111,7 +111,7 @@ def test_knowledge_comparative(scenario, monkeypatch):
             if not reject and card.get("target_id"):
                 fields.update(target_id=card["target_id"], target_version=card["base_version"])
             post("/conversation/proposals/" + card["id"],
-                 action="reject" if reject else "approve", **fields)
+                 metric="reject" if reject else "approve", **fields)
 
     def routine():
         turn = message("\n".join(text for _, text in ROUTINE),
@@ -175,33 +175,33 @@ def test_knowledge_comparative(scenario, monkeypatch):
         assert len([e for e in snapshot()["memory_events"] if e["topic"] == "SLA"]) == 2
 
     # Compare identical formal workflow steps, never count a draft as a decision.
-    post("/complete", expected=422, action="gate_probe")
-    post("/conversation/activities", label="Rejestracja zgłoszenia", action="artifact")
+    post("/complete", expected=422, metric="gate_probe")
+    post("/conversation/activities", label="Rejestracja zgłoszenia", metric="artifact")
     step = snapshot()["as_is"][0]
-    post("/artifacts", kind="BUSINESS_FINDING", action="artifact",
+    post("/artifacts", kind="BUSINESS_FINDING", metric="artifact",
          data={"problem": "Nieznane przyczyny opóźnień", "activity_ids": [step["id"]],
                "cause_hypothesis": "Obciążenie zespołu"})
     finding = snapshot()["business_findings"][0]
-    post("/artifacts", kind="RECOMMENDATION", action="artifact",
+    post("/artifacts", kind="RECOMMENDATION", metric="artifact",
          data={"change": "Zbadaj przyczyny opóźnień", "finding_ids": [finding["id"]]})
     recommendation = snapshot()["recommendations"][0]
     post("/artifacts/RECOMMENDATION/" + recommendation["id"] + "/decision",
-         expected=422, action="gate_probe", decision="CONFIRM", expected_revision=1)
-    post("/artifacts", kind="OPEN_QUESTION", action="artifact",
+         expected=422, metric="gate_probe", decision="CONFIRM", expected_revision=1)
+    post("/artifacts", kind="OPEN_QUESTION", metric="artifact",
          data={"question": "Jaka jest rzeczywista przyczyna opóźnień?",
                "reason": "Brak zweryfikowanego dowodu"})
     for field, text in (
         ("trigger", "Wpływ zgłoszenia"), ("outcome", "Zapis zgłoszenia"),
         ("roles", "Konsultant"), ("boundary", "Od wpływu do rejestracji"),
     ):
-        post("/scope", method="PUT", field=field, expected_revision=0, text=text, action="artifact")
+        post("/scope", method="PUT", field=field, expected_revision=0, text=text, metric="artifact")
         post(f"/artifacts/SCOPE/{field}/decision", expected_revision=1, decision="CONFIRM",
-             action="formal_confirm")
-    post("/quality/review", action="quality")
+             metric="formal_confirm")
+    post("/quality/review", metric="quality")
     assert snapshot()["quality_gate"]["allowed"]
-    post("/complete", action="complete")
+    post("/complete", metric="complete")
     assert record["status"] == "COMPLETED"
-    post("/conversation", expected=422, action="gate_probe", message="Późna zmiana")
+    post("/conversation", expected=422, metric="gate_probe", message="Późna zmiana")
 
     # Exact persisted source linkage for every active declaration, not just receipt counts.
     cards = {card["id"]: (turn, card) for turn in snapshot()["turns"]
