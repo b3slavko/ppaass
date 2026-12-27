@@ -20,12 +20,12 @@ def card(text=TEXT, **changes):
     return prepare([], proposals)[0]
 
 
-def run(snapshot, item, **changes):
-    ctx = Context("p", "a", 4, 4, True, False)
+def run(snapshot, item, version=4, **changes):
+    ctx = Context("p", "a", version, version, True, False)
     evidence = Evidence("p", "a", "turn-1", "5", "message", item["quote"],
                         "ANALYST", True)
     evidence = Evidence(**(evidence.__dict__ | changes))
-    stamp = {"state_version": 5, "operation_id": "op", "author": "analyst", "at": "now"}
+    stamp = {"state_version": version + 1, "operation_id": "op", "author": "analyst", "at": "now"}
     return apply_admission(snapshot, item, ctx, evidence, stamp)
 
 
@@ -78,7 +78,9 @@ def test_one_event_per_version_and_budget_guard():
          "state_version": i + 1} for i in range(7)
     ]}
     original = deepcopy(snapshot)
-    assert not run(snapshot, card())
+    item = card()
+    assert not run(snapshot, item, version=20)
+    assert item["knowledge_review_reason"] == "REGISTER_POLICY_REVIEW"
     assert snapshot == original
 
 
