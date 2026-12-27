@@ -1,5 +1,5 @@
 import {Button, Form, Alert} from "react-bootstrap";
-import {useState} from "react";
+import {useState, type ReactNode} from "react";
 import type {MemoryEdit, Proposal, ProposalAction, ScopeField, ScopeItem} from "./api/client";
 import { ScopeProposalEditor } from "./ScopeProposalEditor";
 import { scopeLabels } from "./scope-fields";
@@ -144,10 +144,11 @@ function activeEntries(events:Props["events"]) {
   return [...entries.values()].filter(e=>e.status!=="WITHDRAWN");
 }
 
-export function ProposalCard({card,events,disabled,resolve,scope,openScope}: Omit<Props,"save"> & {
+export function ProposalCard({card,events,disabled,resolve,scope,openScope,evidence}: Omit<Props,"save"> & {
   card:Proposal;
   scope:Partial<Record<ScopeField, ScopeItem>>;
   openScope:(field:ScopeField)=>void;
+  evidence?:ReactNode;
   resolve:(action:ProposalAction)=>void;
 }) {
   const [draft,setDraft] = useState<string>();
@@ -186,7 +187,7 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope}: Omi
       card.previous ? "Proponowana zmiana" : "Nowe ustalenie"}</div>
     {card.previous && <p><b>{card.previous.status==="OPEN" ? "Do wyjaśnienia" : "Poprzedni wpis"}</b> · {card.previous.text}</p>}
     <p><b>Proponowana treść</b> · {card.text}</p>
-    <details><summary>Źródło · wiadomość analityka</summary><p>{card.quote}</p></details>
+    {evidence ?? <details><summary>Źródło · wiadomość analityka</summary><p>{card.quote}</p></details>}
     {card.recommendation && <p><b>Proponowane działanie</b> · {card.recommendation}</p>}
     <p><b>Możliwy wpływ</b> · {card.impact}</p>
     {applied && <p>Zapisano w „{areas[areaOf(applied)]}” · {topics.get(applied.topic) ?? applied.topic}</p>}

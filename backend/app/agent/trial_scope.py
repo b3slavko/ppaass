@@ -63,7 +63,8 @@ def save_scope_proposal(domain, turns, data, stamp):
     if current and card["conflict"] and not target.get("conflict_resolved"):
         raise WorkflowPolicyError("Resolve the scope contradiction before saving.")
     item = domain.put_scope(field, text, target["expected_revision"])
-    item["proposal_source"] = {"turn_id": turn["id"], "proposal_id": card["id"]}
+    item["proposal_source"] = {"turn_id": turn["id"], "proposal_id": card["id"],
+                               **({"source": card["source"]} if card.get("source") else {})}
     card["resolution"] = {
         **stamp, "action": "SAVE_SCOPE", "scope_field": field,
         "scope_revision": item["revision"],

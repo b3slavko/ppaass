@@ -139,14 +139,17 @@ class UploadedDocuments(VersionedDocuments):
             len(result.fragments), result.status,
         )
 
-    def resolve_fragment(self, project_id: str, document_id: str, version_id: str, number: int):
+    def read_version(self, project_id: str, document_id: str, version_id: str):
         document = self.repository.get_document(document_id)
         version = self.repository.get_version(version_id)
         if (document is None or document.project_id != project_id or not is_upload(document)
-                or version is None or version.document_id != document_id
-                or not 1 <= number <= version.page_count):
-            raise DocumentNotFound("Source fragment does not resolve within this project")
+                or version is None or version.document_id != document_id):
+            raise DocumentNotFound("Source version does not resolve within this project")
         content = self.storage.get(version.binary_ref, version.checksum_sha256)
-        format = source_format(document.filename)
-        result = self.extract(format, content)
+        return document, version, self.extract(source_format(document.filename), content)
+
+    def resolve_fragment(self, project_id: str, document_id: str, version_id: str, number: int):
+        _, version, result = self.read_version(project_id, document_id, version_id)
+        if not 1 <= number <= len(result.fragments):
+            raise DocumentNotFound("Source fragment does not resolve within this project")
         return result.fragments[number - 1], version

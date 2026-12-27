@@ -11,6 +11,7 @@ from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation,
 from app.agent.conversation import apply_turn
 from app.agent.next_best_action import NextBestActionSelector
 from app.agent.service import AgentWorkflowService
+from app.agent.source_review import review_source
 from app.agent.trial_coach import readiness
 from app.agent.trial_proposals import Area, BusinessStatus, Category, Topic
 from app.agent.trial_register import register_summary
@@ -419,6 +420,29 @@ def review_turn(
         AgentWorkflowService(session), context, workflow_id, body.expected_version,
         body.operation_id, {"decision": body.decision, "note": body.note}, turn_id,
     ))
+
+
+class SourceReviewRequest(ArtifactCommandRequest):
+    document_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+    part: int = Field(ge=1, strict=True)
+    mode: Literal["mock", "live"]
+    consent: bool = Field(default=False, strict=True)
+
+
+@router.post("/{workflow_id}/conversation/source-reviews", response_model=WorkflowResponse)
+def analyze_uploaded_source(
+    workflow_id: str, body: SourceReviewRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    try:
+        return serialize(review_source(
+            AgentWorkflowService(session), context, workflow_id, body.expected_version,
+            body.operation_id, body.model_dump(exclude={"expected_version", "operation_id"}),
+        ))
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
 
 
 class TrialMemoryRequest(ArtifactCommandRequest):

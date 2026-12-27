@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
-import { ApiError, trialClient } from "./api/client";
+import { ApiError, trialClient, type TrialTurn } from "./api/client";
 import type { components } from "./api/schema";
 
 type Source = components["schemas"]["UploadedSource"];
@@ -14,7 +14,13 @@ const errors: Record<string, string> = {
   DOCUMENT_CONFLICT: "Źródło zmieniło się podczas zapisu. Ponów dodawanie pliku.",
 };
 
-export function TrialSourceUploads({ api }: { api: ReturnType<typeof trialClient> }) {
+export function TrialSourceUploads({ api, reviews, canReview, autoReview, review }: {
+  api: ReturnType<typeof trialClient>;
+  reviews: TrialTurn[];
+  canReview: boolean;
+  autoReview: boolean;
+  review: (source: Pick<Source, "document_id"> & {version_id:string}, part:number) => Promise<void>;
+}) {
   const [sources, setSources] = useState<Source[]>();
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
@@ -42,6 +48,12 @@ export function TrialSourceUploads({ api }: { api: ReturnType<typeof trialClient
   const source = sources?.find(item => item.document_id === documentId);
   const version = source?.versions.find(item => item.version_id === versionId);
   const disabled = busy || !sources;
+  const attempts = reviews.filter(turn => turn.source_review?.version_id === versionId);
+  const latest = attempts.at(-1);
+  const reviewedParts = latest?.source_review?.part ?? 0;
+  const totalParts = latest?.source_review?.parts;
+  const blocked = latest?.outcome === "failed" || latest?.outcome === "pending";
+  const complete = totalParts !== undefined && reviewedParts >= totalParts && !blocked;
 
   function select(id: string, version: string) {
     setDocumentId(id);
@@ -71,6 +83,10 @@ export function TrialSourceUploads({ api }: { api: ReturnType<typeof trialClient
       setFile(undefined);
       if (input.current) input.current.value = "";
       await refresh();
+      if (autoReview && canReview && result.extraction_status !== "LOW_CONFIDENCE"
+          && !reviews.some(turn => turn.source_review?.version_id === result.version_id)) {
+        await review(result, 1);
+      }
     } catch (failure) {
       setError(failure instanceof ApiError
         ? errors[failure.code ?? ""] ?? (failure.status === 0
@@ -135,6 +151,14 @@ export function TrialSourceUploads({ api }: { api: ReturnType<typeof trialClient
           <option value={item.version_id} key={item.version_id}>Wersja {item.version_number}</option>)}
       </Form.Select></label>}
       {version && <>
+        {latest?.outcome === "pending" && <p role="status">Próba analizy tej części trwa lub oczekuje na potwierdzenie wyniku.</p>}
+        {latest?.outcome === "failed" && <p role="status">Analiza tej części zakończyła się błędem. Szczegóły są w rozmowie.</p>}
+        {!!reviewedParts && !blocked && <p>Przeanalizowano części: {reviewedParts} z {totalParts}. Karty są w rozmowie.</p>}
+        {version.extraction_status !== "LOW_CONFIDENCE" && !blocked && !complete && <Button
+          type="button" variant="primary" disabled={disabled || !canReview}
+          onClick={() => void review({document_id:documentId, version_id:versionId}, reviewedParts + 1)}>
+          {reviewedParts > 0 ? "Przeanalizuj następną część" : "Przeanalizuj źródło"}
+        </Button>}
         {version.extraction_status === "LOW_CONFIDENCE" && <p>Brak tekstu do odczytu w tym PDF.</p>}
         <label>{source?.format === "pdf" ? "Strona pliku" : "Fragment pliku"}
           <Form.Control type="number" min={1} max={version.fragment_count} value={number || ""}

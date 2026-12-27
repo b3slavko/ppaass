@@ -54,7 +54,8 @@ def register_summary(events: list[dict], scope: dict | None = None) -> str:
 def coach_history(turns, events):
     active = register(events)
     for turn in turns:
-        if turn.get("error_code") or turn.get("provider") == "register":
+        if (turn.get("error_code") or turn.get("source_review")
+                or turn.get("provider") == "register"):
             continue
         rejected = []
         for card in turn.get("proposals", []):

@@ -11,6 +11,7 @@ import {FindingForm, FindingsPanel} from "./TrialFindings";
 import {RecommendationsPanel} from "./TrialRecommendations";
 import {TrialQuality} from "./TrialQuality";
 import { TrialSourceUploads } from "./TrialSourceUploads";
+import { SourceProposalEvidence } from "./SourceProposalEvidence";
 import "./trial.css";
 
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
@@ -33,6 +34,9 @@ const diagnosticHints: Record<string,string> = {
   DUPLICATE_TOPIC: "Temat powtórzył się w tej samej odpowiedzi.",
   PROVIDER_TIMEOUT: "Upłynął limit oczekiwania na odpowiedź dostawcy.",
   PROVIDER_TRANSPORT_FAILURE: "Połączenie z dostawcą zostało przerwane.",
+  SOURCE_CONTEXT_OMITTED: "Część kontekstu analizy pominięto z powodu limitu.",
+  SOURCE_CARD_LIMIT: "Osiągnięto limit czterech kart. Sprawdź również treść źródła.",
+  INVALID_SOURCE_PROPOSAL: "Pominięto kartę o nieprawidłowym formacie.",
   PROPOSAL_LIMIT_EXCEEDED: "Limit to cztery karty. Sprawdź notatkę i zgłoś brakujące ustalenia osobno.",
   INVALID_PROPOSAL_SCHEMA: "Co najmniej jedna propozycja ma nieprawidłowy format.",
   INVALID_JSON: "Nie udało się odczytać JSON odpowiedzi.",
@@ -154,6 +158,24 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     item=>item.status!=="REJECTED" && item.status!=="SUPERSEDED");
   const cannotSend = locked || unavailable;
 
+  async function reviewSource(source: {document_id:string; version_id:string}, part: number) {
+    if (cannotSend || (mode !== "mock" && mode !== "live")) return;
+    if (mode === "live" && !confirm(
+      "Wysłać tę część syntetycznego źródła do OpenAI? Analiza użyje jednego wywołania.",
+    )) return;
+    await update(async () => {
+      const current = record ?? await startAnalysis(context, crypto.randomUUID());
+      if (!record) {
+        setRecord(current);
+        localStorage.setItem(key, current.workflow_id);
+      }
+      return api.reviewSource(current, {
+        document_id:source.document_id, version_id:source.version_id,
+        part, mode, consent:mode === "live",
+      });
+    }, () => {});
+  }
+
   return <main className="trial" data-mobile-pane={mobilePane}>
     <header><strong><span>P</span> Process Analysis Coach</strong>
       <span className={unavailable ? "workspace-mode unavailable" : "workspace-mode"}>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</span>
@@ -181,7 +203,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           mode === "live" && unavailable ? "Wysyłanie do modelu jest zablokowane." :
           mode === "live" ? "LIVE • Do 2 płatnych wywołań OpenAI na wiadomość. PAC otrzyma historię, ekstraktor tylko wiadomość i aktywne ustalenia." : "Sprawdzanie trybu…"}</p>
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
-        {view === "findings" && <TrialSourceUploads api={api}/>}
+        {view === "findings" && <TrialSourceUploads api={api} reviews={turns}
+          canReview={!cannotSend} autoReview={mode==="mock"} review={reviewSource}/>}
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
           <Button variant="secondary" disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
@@ -233,14 +256,18 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             const latest = t.reviews.at(-1);
             return <article key={t.id}>
               <p className="trial-user">{t.message}</p>
-              <small>{t.provider === "register" ? "REJESTR" : "ASYSTENT"} · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
+              <small>{t.source_review ? "ŹRÓDŁO" : t.provider === "register" ? "REJESTR" : "ASYSTENT"} · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
               {t.context?.some(item=>item.source_id === "trial-summary-v1") &&
                 <details>
                   <summary>Skrót starszej rozmowy</summary>
                   <p>Kontekst tej wymiany zawiera wybrane cytaty. Część szczegółów może być pominięta.
                     Pełna rozmowa pozostaje w czacie i eksporcie JSON.</p>
                 </details>}
-              {t.provider === "register" && t.reply ? <pre className="trial-register">{t.reply}</pre> : t.reply ? <div className="trial-reply">
+              {t.source_review && <p>
+                Część {t.source_review.part} z {t.source_review.parts}
+                {t.outcome === "pending" && " · oczekuje na wynik"}
+              </p>}
+              {t.outcome === "pending" ? null : t.provider === "register" && t.reply ? <pre className="trial-register">{t.reply}</pre> : t.reply ? <div className="trial-reply">
                 <Markdown remarkPlugins={[remarkGfm]} skipHtml unwrapDisallowed
                   allowedElements={["p","ul","ol","li","strong","em","blockquote","pre","code","br","hr",
                     "h1","h2","h3","h4","h5","h6","table","thead","tbody","tr","th","td"]}>
@@ -248,10 +275,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 </Markdown>
               </div> : <p>Brak odpowiedzi · {t.error_code} {t.diagnostic && (diagnosticHints[t.diagnostic] ?? t.diagnostic)}</p>}
               {!!t.warnings?.length && <div role="alert">
-                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
+                {t.warnings.some(code=>!["EXTRACTION_FAILED","REGISTER_MISMATCH","SOURCE_CARD_LIMIT","SOURCE_CONTEXT_OMITTED"].includes(code)) && "Pominięto niepoprawne propozycje. "}{[...new Set(t.warnings)].map(code=>diagnosticHints[code] ?? code).join(" ")}
                 {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
               </div>}
-              {(t.error_code || !!t.warnings?.length) && <div>
+              {!t.source_review && (t.error_code || !!t.warnings?.length) && <div>
                 <Button variant="secondary" disabled={cannotSend || !!draft} onClick={()=>{
                   setDraft(t.message);
                   setRequestFinding(!!t.finding_requested);
@@ -272,8 +299,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                   }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
                     events={record?.snapshot.memory_events ?? []} disabled={locked}
                     scope={record?.snapshot.scope ?? {}} openScope={openScope}
+                    evidence={card.source && <SourceProposalEvidence source={card.source}
+                      quote={card.quote} api={api}/>}
                     resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>}
-                {!card.resolution && card.area==="PROCESS" && card.category==="PROBLEM" &&
+                {!card.source && !card.resolution && card.area==="PROCESS" && card.category==="PROBLEM" &&
                   <details><summary>Przygotuj szkic ze źródłem</summary>
                     <FindingForm card={card} activities={activities} load={api.catalogue}
                       read={api.page} disabled={locked}
@@ -281,7 +310,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                   </details>}
               </React.Fragment>)}
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
-              {!t.error_code && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
+              {!t.error_code && t.outcome!=="pending" && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
                 <Form.Control aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
                   disabled={locked} value={notes[t.id] ?? ""} onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>
                 {(Object.keys(decisions) as ReviewChoice[]).map(d=>
