@@ -5,7 +5,12 @@ import pytest
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import apply_admission, routine_slot, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
-from app.agent.knowledge_review import confirm_entries, parse_confirmation
+from app.agent.knowledge_review import (
+    confirm_entries,
+    defer_proposals,
+    parse_confirmation,
+    parse_deferral,
+)
 from app.agent.trial_memory import decision_context, register
 from app.agent.trial_proposals import prepare, restore, save_entry, validate_cards
 
@@ -186,3 +191,22 @@ def test_batch_confirmation_is_atomic_and_retains_evidence():
         assert new["human_confirmation"]["source_ref"] == old["knowledge_policy"]["source_ref"]
         assert new["human_confirmation"]["turn_id"] == "turn-confirm"
     assert snapshot["memory_events"][:2] == original
+
+
+def test_deferral_batch_is_atomic_and_does_not_resolve_proposals():
+    first, second = card(), card("Zgłoszenie otrzymuje numer.")
+    snapshot = {"turns": [{"state_version": 4, "proposals": [first, second]}]}
+    stamp = {"state_version": 5, "author": "analyst", "operation_id": "defer", "at": "now"}
+    command = f"Odłóż propozycje: {first['id']}@4, {second['id']}@4"
+    refs = parse_deferral(command)
+    assert refs == [(first["id"], 4), (second["id"], 4)]
+    before = deepcopy(snapshot)
+    with pytest.raises(WorkflowConflict):
+        defer_proposals(snapshot, [(first["id"], 4), (second["id"], 3)], stamp, "defer-turn")
+    assert snapshot == before
+    assert defer_proposals(snapshot, refs, stamp, "defer-turn") == 2
+    for item in (first, second):
+        assert item["resolution"] is None
+        assert item["knowledge_review"]["disposition"] == "DEFERRED"
+        assert item["knowledge_review"]["actor_type"] == "HUMAN"
+    assert not snapshot.get("memory_events")
