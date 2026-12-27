@@ -1,5 +1,4 @@
 import { Alert, Button, Form, Modal, Nav } from "react-bootstrap";
-import "./workspace-theme.scss";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import React, { useEffect, useMemo, useRef, useState } from "react";
