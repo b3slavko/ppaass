@@ -412,7 +412,7 @@ The synthetic source review dry-run passed locally in MOCK. The browser added al
 **Polish quality observations (#112):** use Polish for new MOCK findings, rule explanations and the natural-language fields of new LIVE quality reviews. The MVP has a fixed language. Existing saved model responses remain available as recorded. The quality gate, machine-readable codes and response schema retain their existing behavior. Verify the prompt and the Polish workspace using mock-only regression tests.
 
 
-### Knowledge Autopilot — K-A approved, K-B.1 active (2026-12-27)
+### Knowledge Autopilot — K-A and K-B.1 complete, K-B.2a active (2026-12-27)
 
 The project owner selected profile B (risk-based autonomy) for MVP and future configurable profile C (full knowledge autonomy), as recorded in [ADR-0003](../architecture/decisions/ADR-0003-structured-project-memory.md). The original explicit-confirmation baseline and earlier dry-run results remain historical evidence. Approved adjustment (PR #122): evaluate a bounded B slice before participant readiness under 82.4.3; C execution is out of scope. The 82.4.2 functional result is not evidence for the changed trust model.
 
@@ -423,4 +423,8 @@ Approved work, tracked by [Issue #121](https://github.com/b3slavko/ppaass/issues
 
 Use focused Issue/PRs; K-B.1 authorized by owner continuation on 2026-12-27; no new LIVE authorization from this record. Preserve exactly three participant sessions, prior test evidence and the existing explicit readiness gate. Reconcile the detailed evaluation rubric and remaining 82.4.3 prerequisites before readiness.
 
-**K-B.1:** policy kernel, strict profile setting, versioned admission metadata and legacy projection, test coverage of risk, scope, revision and persistence/replay. Actual register/conversation/source-review integration remains K-B.2. Existing workflow and Quality Gates unchanged. No LIVE calls. PR acceptance and CI evidence pending.
+**K-B.1 complete:** owner accepted [PR #123](https://github.com/b3slavko/ppaass/pull/123), squash merged at 7e07379 on 2026-12-27. PR CI 52121188677 and main CI 52149526721 passed. Policy kernel/configuration, versioned metadata and storage tests accepted.
+
+**K-B.2a:** integrate operational admission into conversation and current, complete single-fragment source review, with atomic write, conservative full-register identity checks, preserved context budget, quality invalidation and distinct UI receipt. One automatic event per workflow revision preserves the existing entry ID and restore contract. CI/PR acceptance pending.
+
+**K-B.2b (remaining):** multiple admissions per operation with independent entry/revision identity and safe migration of restore/selection contracts; exact-duplicate evidence association, revision-pinned conversation confirmations, dependency and compensating undo handling, batch/deferred commands and broader admission rules subject to test evidence. Then K-B.3 exception-first UX and K-C comparative validation. Neither K-B.2a nor K-B.2b changes the formal quality gates or authorizes LIVE or participant sessions.
