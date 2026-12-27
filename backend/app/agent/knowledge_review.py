@@ -2,9 +2,12 @@
 import re
 
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.knowledge_integration import routine_spans
 from app.agent.knowledge_policy import read_dimensions, routine_slot
 from app.agent.trial_memory import area_of, register
 from app.agent.trial_proposals import save_entry
+from app.documents.errors import DocumentPipelineError
+from app.documents.uploads import UploadedDocuments
 
 _CONFIRM_PREFIX = re.compile(r"Potwierdzam ustaleni(?:e|a)\s*:", re.IGNORECASE)
 _CONFIRM = re.compile(
@@ -85,3 +88,49 @@ def confirm_entries(snapshot, refs, stamp, turn_id, *, project_id, analysis_id, 
         }, stamp)
     snapshot["memory_events"] = candidate_events
     return len(selected)
+
+
+def confirmation_source_current(repo, snapshot, project_id, entry):
+    """Recheck the original pinned source without dispatching or changing evidence."""
+    ref = entry["knowledge_policy"]["source_ref"]
+    text = entry["text"]
+    if ref["origin"] == "ANALYST":
+        for turn in snapshot.get("turns", []):
+            if (turn["id"] != ref["source_id"]
+                    or str(turn["state_version"]) != ref["version"]
+                    or turn.get("source_review") or turn.get("error_code")):
+                continue
+            spans = routine_spans(turn["message"])
+            return any(value == text and ref["locator"] == (
+                "message" if len(spans) == 1 else f"message:{offset}:{len(value)}"
+            ) for offset, value, _ in spans)
+        return False
+
+    source = entry.get("source")
+    if not source or (source.get("document_id"), source.get("version_id"),
+                      source.get("checksum_sha256")) != (
+        ref["source_id"], ref["version"], ref["checksum"],
+    ):
+        return False
+    documents = UploadedDocuments.from_config(repo.session)
+    try:
+        document, version, extracted = documents.read_version(
+            project_id, ref["source_id"], ref["version"],
+        )
+    except DocumentPipelineError:
+        return False
+    locked = documents.repository.get_by_source(project_id, document.source_key)
+    if locked is None or locked.id != document.id:
+        return False
+    versions = documents.repository.list_versions(document.id)
+    if (not versions or versions[-1].id != version.id
+            or version.checksum_sha256 != ref["checksum"]
+            or extracted.status != "SUCCEEDED"
+            or not 1 <= source["number"] <= len(extracted.fragments)):
+        return False
+    fragment = extracted.fragments[source["number"] - 1]
+    return fragment.location == source["location"] and any(
+        offset == source["offset"] and value == text
+        and ref["locator"] == f"{source['number']}:{fragment.location}:{offset}"
+        for offset, value, _ in routine_spans(fragment.text)
+    )
