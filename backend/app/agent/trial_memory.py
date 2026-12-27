@@ -98,11 +98,20 @@ def area_of(entry: dict) -> str:
 
 
 def register(events: list[dict]) -> dict:
-    """The first event version identifies a topic within this workflow, including v5."""
-    latest = {}
+    """Stable explicit identity; legacy events fall back to their first workflow version."""
+    latest, identities = {}, {}
     for event in events:
         key = (area_of(event), event["topic"].casefold())
-        entry_id = latest[key]["entry_id"] if key in latest else event["state_version"]
+        entry_id = latest[key]["entry_id"] if key in latest else event.get(
+            "entry_id", event["state_version"],
+        )
+        if (type(entry_id) is not int or entry_id < 1
+                or event.get("entry_id", entry_id) != entry_id
+                or identities.get(entry_id, key) != key):
+            raise WorkflowPolicyError("Invalid register identity.")
+        if key in latest and event["state_version"] <= latest[key]["state_version"]:
+            raise WorkflowPolicyError("Invalid register revision.")
+        identities[entry_id] = key
         latest[key] = {**event, "area": key[0], "entry_id": entry_id}
     return latest
 
