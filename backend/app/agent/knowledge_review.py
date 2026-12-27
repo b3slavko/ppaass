@@ -59,7 +59,7 @@ def confirm_entries(snapshot, refs, stamp, turn_id, *, project_id, analysis_id, 
         if (entry["status"] != "DECLARED" or entry.get("category") != "FACT"
                 or entry["area"] != "PROCESS" or not metadata
                 or routine_slot(entry["text"]) is None or _has_pending_conflict(snapshot, entry)):
-            raise WorkflowPolicyError("Use explicit review for disputed or non-operational entries.")
+            raise WorkflowPolicyError("Review disputed or non-operational entries explicitly.")
         try:
             dimensions = read_dimensions(entry)
         except ValueError as exc:
