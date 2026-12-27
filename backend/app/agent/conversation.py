@@ -279,8 +279,15 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             }
             stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                      "author": context.analyst_id}
-            count = admit_turn(snapshot, turn, policy_context,
-                               lambda card: evidence_by_text.get(card["text"]), stamp)
+            count = 0
+            # A complete routine message must have a card for every source span.
+            if (len(turn["proposals"]) == len(evidence_by_text)
+                    and {card["text"] for card in turn["proposals"]} == set(evidence_by_text)):
+                count = admit_turn(snapshot, turn, policy_context,
+                                   lambda card: evidence_by_text.get(card["text"]), stamp)
+            elif evidence_by_text:
+                turn["warnings"].append("KNOWLEDGE_SOURCE_COVERAGE_REVIEW")
+                turn["outcome"] = "partial"
             if count:
                 domain.invalidate_quality()
                 turn["reply"] += (
