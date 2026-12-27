@@ -41,7 +41,7 @@ def test_quality_requires_structured_output_capability():
                       ai_quality_model="gpt-4.1-mini")
     task = live_task(config, "QUALITY_REVIEW")
     assert task.output_schema is not None
-    assert task.versions == ("quality-review-v3", "quality-findings-v3")
+    assert task.versions == ("quality-review-v4", "quality-findings-v3")
     config.ai_quality_model = "gpt-4.1-unknown"
     with pytest.raises(AIError) as exc:
         live_task(config, "QUALITY_REVIEW")

@@ -1,7 +1,7 @@
 """Versioned provider output contract for quality candidates, not decisions."""
 
-PROMPT = "quality-review-v3"
-ARTIFACT_PROMPT = "quality-artifact-v4"
+PROMPT = "quality-review-v4"
+ARTIFACT_PROMPT = "quality-artifact-v5"
 SCHEMA_VERSION = "quality-findings-v3"
 CATEGORIES = {
     "OMISSION", "AMBIGUITY", "INCONSISTENCY", "CONTRADICTION",

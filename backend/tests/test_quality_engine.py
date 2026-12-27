@@ -14,6 +14,7 @@ class FakeAdapter:
 
     def complete(self, task, system, user, timeout=45):
         self.calls += 1
+        self.system = system
         if self.error:
             raise self.error
         return AIResult(
@@ -37,6 +38,13 @@ def test_rule_fail_not_applicable_and_unknown_are_distinct():
     assert outcomes[0].status == "FAIL"
     assert outcomes[1].status == "NOT_APPLICABLE"
     assert outcomes[2].status == "INSUFFICIENT_EVIDENCE"
+    assert outcomes[0].rationale == (
+        "Potwierdzone dane nie spełniają reguły dla pola „Zdarzenie uruchamiające”."
+    )
+    assert outcomes[1].rationale == (
+        "Analityk oznaczył pole „Rezultat procesu” jako niedotyczące procesu."
+    )
+    assert outcomes[2].rationale == "Wartość pola „Role odpowiedzialne” oznaczono jako nieznaną."
 
 
 def test_finding_normalizer_preserves_candidate_and_checks_exact_evidence():
@@ -121,6 +129,7 @@ def test_quality_service_records_provider_provenance():
         "synthetic context",
         set(),
     )
+    assert "Write description, rationale and next_action in Polish" in adapter.system
     assert assessment.provider == "fake"
     assert assessment.findings[0].verification_status == "UNVERIFIED_CANDIDATE"
 

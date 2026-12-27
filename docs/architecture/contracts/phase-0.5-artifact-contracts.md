@@ -168,7 +168,7 @@ A trial can add an AS-IS draft through `POST /conversation/activities`. The curr
 
 ### A06 • versioned quality review and completion
 
-POST `/{workflow_id}/quality/review` reviews a versioned snapshot with the existing mandatory rules and a bounded projection of scoped artifact text and exact revisions. The contextual task uses prompt version `quality-artifact-v2`. Artifact references must resolve against this projection. PDF content stays outside the projection. Untrusted observations are nonblocking until analyst confirmation.
+POST `/{workflow_id}/quality/review` reviews a versioned snapshot with the existing mandatory rules and a bounded projection of scoped artifact text and exact revisions. The contextual LIVE task uses prompt version `quality-artifact-v5` and requests Polish descriptions, rationales and next actions. Machine-readable codes and the response schema retain their existing contract. Artifact references must resolve against this projection. PDF content stays outside the projection. Untrusted observations are nonblocking until analyst confirmation.
 
 POST `/{workflow_id}/quality/findings/{finding_id}/decision` requires the current assessment ID, an expected workflow version, a decision and a reason. CONFIRM applies to a pending blocker candidate. DISMISS declines a candidate or withdraws a confirmed blocker. RESOLVE records closure of an existing confirmed blocker. Confirmed blockers retain stable IDs across re-reviews, including when a later model result omits them. Decisions retain actor, reason, assessment ID and workflow version.
 
