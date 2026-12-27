@@ -101,7 +101,7 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
           <Button variant="secondary" onClick={()=>openCard(card.id)}>Przejrzyj · {card.topic}</Button>
         </div>)}
     </section>)}
-    <details open={kind==="confirm" || undefined} className="knowledge-group">
+    <details key={kind} open={kind==="confirm" || undefined} className="knowledge-group">
       <summary>Wiedza robocza ({operational.length})</summary>
       {operational.filter(event=>matches(event.topic,event.text)).map(event=>
         <div className="knowledge-row" key={event.entry_id}>
@@ -112,6 +112,8 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
           </Button>}
         </div>)}
     </details>
+    {q && !pending.some(({card})=>matches(card.topic,card.text)) &&
+      !operational.some(event=>matches(event.topic,event.text)) && <p>Brak wyników wyszukiwania.</p>}
     <p role="status">Wybrano {chosen.length} z maks. 4</p>
     <Button variant="primary" disabled={locked || !chosen.length} onClick={()=>setPreview(true)}>
       Sprawdź wybór ({chosen.length})
