@@ -134,7 +134,8 @@ def test_knowledge_comparative(scenario, monkeypatch):
             assert counts["AUTO_ADMIT"] == 3
             assert counts["AUTO_LINK"] == 1
             linked = current()["PROCESS", ROUTINE[0][0].casefold()]
-            assert linked["evidence_associations"][0]["source_ref"]["version"] == source["version_id"]
+            ref = linked["evidence_associations"][0]["source_ref"]
+            assert ref["version"] == source["version_id"]
     else:
         text = "Pracownik przyjmuje reklamację w systemie obsługi."
         review(message(text, [row("Przyjęcie reklamacji", text)]))
