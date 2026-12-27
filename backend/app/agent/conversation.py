@@ -10,6 +10,11 @@ from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
+from app.agent.knowledge_review import (
+    confirmation_source_current,
+    confirm_entries,
+    parse_confirmation,
+)
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_findings import activity_context, save_trial_finding
@@ -150,6 +155,38 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             raise WorkflowPolicyError("Message cannot be blank.")
         events = snapshot.get("memory_events", [])
         finding_requested = data.get("request_finding", False)
+        confirmation = parse_confirmation(message)
+        if confirmation is not None:
+            if finding_requested:
+                raise WorkflowPolicyError("Confirm entries separately from a finding request.")
+            if any(turn["mode"] != settings.ai_mode for turn in turns):
+                raise WorkflowConflict("Start a new trial after changing AI mode.")
+            confirmation_id = str(uuid4())
+            stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
+                     "author": context.analyst_id}
+            count = confirm_entries(
+                snapshot, confirmation, stamp, confirmation_id,
+                project_id=record.project_id, analysis_id=record.analysis_id,
+                source_current=lambda entry: confirmation_source_current(
+                    repo, snapshot, record.project_id, entry,
+                ),
+            )
+            domain.invalidate_quality()
+            turns.append({
+                "id": confirmation_id, "operation_id": operation_id,
+                "state_version": version + 1, "started_at": stamp["at"], "finished_at": now(),
+                "duration_ms": 0, "mode": settings.ai_mode, "message": message,
+                "reply": f"Potwierdzono ustalenia: {count}. Zapisano decyzję analityka.",
+                "error_code": None, "outcome": "success", "warnings": [], "provider": "register",
+                "model": "local", "prompt_version": "knowledge-confirm-v1",
+                "schema_version": "register-text-v1", "invocation": None,
+                "reviews": [], "proposals": [], "context": [],
+                "knowledge_review": {"action": "CONFIRM", "actor_type": "HUMAN",
+                                     "entries": [list(ref) for ref in confirmation]},
+            })
+            record.snapshot = snapshot
+            record.step = "CONVERSATION"
+            return repo.save(record, version, operation_id, payload, {"next_version": version + 1})
         local = not finding_requested and summary_request(message)
         history = [] if local else list(coach_history(turns, events))
         memory = decision_context(events)
