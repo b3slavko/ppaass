@@ -1,11 +1,11 @@
-"""K-B.2a: application policy boundary, independent of provider."""
+"""K-B.2: application policy boundary, independent of provider."""
 from copy import deepcopy
 
 import pytest
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import apply_admission, routine_slot, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
 from app.agent.knowledge_review import confirm_entries, parse_confirmation
-from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.trial_memory import decision_context, register
 from app.agent.trial_proposals import prepare, restore, save_entry, validate_cards
 
