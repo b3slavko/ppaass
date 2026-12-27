@@ -1,4 +1,5 @@
 """K-B.1 policy boundary tests (KA01–05, KA07, KA10–11, KA14)."""
+import json
 from dataclasses import replace
 
 import pytest
@@ -14,8 +15,10 @@ from app.agent.knowledge_policy import (
     Profile,
     Risk,
     Use,
+    admission_metadata,
     evaluate,
     legacy_dimensions,
+    read_dimensions,
 )
 from app.config import Settings
 from pydantic import ValidationError
@@ -116,10 +119,12 @@ def test_non_destructive_and_human_reserved_operations():
 
 
 def test_exact_duplicate_requires_matching_revision_and_qualifiers():
-    previous = Admission(claim(), 12, 3, Disposition.OPERATIONAL)
+    previous = Admission(claim(), 12, 3, Disposition.OPERATIONAL, "p", "a")
     op = operation(action=Action.ATTACH_EVIDENCE, prior=previous, expected_revision=3)
     assert evaluate(context(), op).decision == Decision.ALLOW_NONDESTRUCTIVE
     assert evaluate(context(), replace(op, expected_revision=2)).decision == Decision.DENY
+    other = replace(previous, project_id="other")
+    assert evaluate(context(), replace(op, prior=other)).decision == Decision.DENY
     assert evaluate(context(), replace(op, claim=claim(topic="Other"))).decision != (
         Decision.ALLOW_NONDESTRUCTIVE
     )
@@ -159,3 +164,31 @@ def test_profile_configuration(monkeypatch, tmp_path):
 def test_unavailable_policy_c_and_unknown_values_fail_closed():
     for profile in (Profile.FULL_AUTONOMY, "unknown", ""):
         assert evaluate(context(), operation(), profile=profile).decision == Decision.DENY
+
+
+def test_policy_metadata_roundtrip_and_legacy_compatibility():
+    metadata = admission_metadata(context(), operation(), "op-1")
+    assert metadata["source_ref"]["source_id"] == "turn-1"
+    assert metadata["input_state_version"] == 4
+    assert metadata["actor_type"] == "POLICY"
+    assert metadata["allowed_uses"] == ["WORKING_CONTEXT", "DRAFT_ARTIFACT"]
+    event = {"status": "DECLARED", "knowledge_policy": metadata}
+    restored = json.loads(json.dumps(event))
+    assert read_dimensions(restored)["disposition"] == "OPERATIONAL"
+    assert read_dimensions({"status": "DECLARED"})["disposition"] == "CANDIDATE"
+    for changes in ({"schema_version": 2}, {"allowed_uses": ["FORMAL_GATE"]},
+                    {"actor_type": "HUMAN"}, {"epistemic_state": "VERIFIED"}):
+        with pytest.raises(ValueError):
+            read_dimensions({"status": "DECLARED", "knowledge_policy": metadata | changes})
+    with pytest.raises(ValueError):
+        admission_metadata(context(authorized=False), operation(), "op-1")
+
+
+def test_document_requires_resolved_checksum_and_full_alignment():
+    source = evidence(origin="DOCUMENT")
+    assert evaluate(context(), operation(evidence=source)).decision == Decision.DEFER
+    source = replace(source, checksum="a" * 64)
+    assert evaluate(context(), operation(evidence=source)).decision == Decision.ALLOW_OPERATIONAL
+    assert evaluate(context(), operation(evidence=replace(source, text="CRM"))).decision == (
+        Decision.DEFER
+    )
