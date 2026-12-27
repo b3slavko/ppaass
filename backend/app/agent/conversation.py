@@ -8,7 +8,7 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
-from app.agent.knowledge_integration import admit_turn, routine_slot
+from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
@@ -49,15 +49,15 @@ def mock_reply(message, history, activities=()):
                 prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
                 proposals=(proposal,),
             )
-    if topic := routine_slot(message):
+    if spans := routine_spans(message):
         return CandidateSuggestions(
             ("Przechodzimy do kolejnego elementu procesu.",), model="trial-script-v1",
             prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
-            proposals=(Proposal(
+            proposals=tuple(Proposal(
                 category="FACT", area="PROCESS", status="DECLARED",
-                topic=topic, text=message.strip(), quote=message,
+                topic=topic, text=value, quote=message,
                 conflict=False, target_id=0, recommendation="", impact="Opis procesu.",
-            ),),
+            ) for _, value, topic in spans),
         )
     prompts = [
         "Najpierw ustalimy cel i źródła, potem interesariuszy i plan, a kartę analizy "
@@ -233,14 +233,22 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         if not failure and not result.warnings and not finding_requested and not local:
             policy_context = Context(record.project_id, record.analysis_id, record.state_version,
                                      version, True, record.status == "COMPLETED")
-            evidence = Evidence(record.project_id, record.analysis_id, turn["id"],
-                                str(version + 1), "message", message, "ANALYST", True)
+            spans = routine_spans(message)
+            evidence_by_text = {
+                value: Evidence(record.project_id, record.analysis_id, turn["id"],
+                                str(version + 1), "message" if len(spans) == 1
+                                else f"message:{offset}:{len(value)}", value, "ANALYST", True)
+                for offset, value, _ in spans
+            }
             stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                      "author": context.analyst_id}
-            if admit_turn(snapshot, turn, policy_context, lambda card: evidence, stamp):
+            count = admit_turn(snapshot, turn, policy_context,
+                               lambda card: evidence_by_text.get(card["text"]), stamp)
+            if count:
                 domain.invalidate_quality()
                 turn["reply"] += (
-                    "\n\n**Zapis automatyczny:** informacja robocza, niepotwierdzona."
+                    f"\n\n**Automatyczne operacje wiedzy: {count}.** "
+                    "Informacje robocze, niepotwierdzone."
                 )
     record.snapshot = snapshot
     record.step = "CONVERSATION"
