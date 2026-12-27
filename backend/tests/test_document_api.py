@@ -1836,3 +1836,40 @@ def test_long_source_requires_explicit_continuation(document_api):
     last = second.json()["snapshot"]["turns"][-1]
     assert last["source_review"]["part"] == 2
     assert "Second" in last["context"][0]["content"]
+
+
+def test_unknown_source_review_is_recorded_and_never_redispatched(document_api, monkeypatch):
+    url, _ = start_workflow()
+    upload = client.post("/api/v1/projects/project-local/documents/uploads",
+                         params={"filename": "notatka.txt"},
+                         headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                         content=b"Operator registers the order.").json()
+    calls = []
+
+    def interrupted(self, task, system, user):
+        calls.append(task.task_type)
+        raise AIError("AI_UNKNOWN_OUTCOME", "Connection dropped after dispatch.",
+                      invocation={"request_id": "possible-charge"})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", interrupted)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    endpoint = url + "/conversation/source-reviews"
+    data = {"expected_version": 1, "operation_id": "initial-attempt", "part": 1,
+            "mode": "live", "consent": True,
+            "document_id": upload["document_id"], "version_id": upload["version_id"]}
+    result = client.post(endpoint, headers=HEADERS, json=data)
+    assert result.status_code == 200
+    turn, = result.json()["snapshot"]["turns"]
+    assert turn["outcome"] == "failed"
+    assert turn["error_code"] == "AI_UNKNOWN_OUTCOME"
+    assert turn["invocation"]["request_id"] == "possible-charge"
+    assert not turn["proposals"]
+    assert client.post(endpoint, headers=HEADERS, json=data).json() == result.json()
+    retry = client.post(endpoint, headers=HEADERS, json={
+        **data, "expected_version": 3, "operation_id": "repeat-attempt",
+    })
+    assert retry.status_code == 409
+    assert calls == ["EXTRACTOR"]
