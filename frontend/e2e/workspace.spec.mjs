@@ -509,3 +509,47 @@ test('artifact navigation is read-only and preserves authoritative session conte
   }
   expect(mutations).toEqual([]);
 });
+
+test('Agile Growth styles primary actions, navigation, focus and status surfaces', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  const start = page.getByRole('button', {name: 'Rozpocznij próbę', exact: true});
+  await expect(start).toBeEnabled();
+  await expect(start).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  await expect(start).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(start).toHaveCSS('border-radius', '8px');
+  await expect(start).toHaveCSS('font-weight', '600');
+  await start.hover();
+  await expect(start).toHaveCSS('background-color', 'rgb(67, 56, 202)');
+
+  const artifacts = page.getByRole('complementary', {name: 'Artefakty analizy'});
+  await expect(artifacts.getByText('SESJA TESTOWA')).toHaveCSS('color', 'rgb(75, 85, 99)');
+
+  const nav = page.getByRole('navigation', {name: 'Nawigacja workspace'});
+  const context = nav.getByRole('button', {name: 'Kontekst analizy', exact: true});
+  const process = nav.getByRole('button', {name: 'Model procesu', exact: true});
+  await expect(context).toHaveAttribute('aria-pressed', 'true');
+  await expect(context).toHaveCSS('background-color', 'rgb(238, 242, 255)');
+  await expect(process).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(process).toHaveCSS('border-top-color', 'rgb(229, 231, 235)');
+  await process.hover();
+  await expect(process).toHaveCSS('background-color', 'rgb(244, 246, 248)');
+  await nav.getByRole('link', {name: 'Rozmowa', exact: true}).focus();
+  await page.keyboard.press('Tab');
+  await expect(context).toBeFocused();
+  await expect(context).toHaveCSS('outline-color', 'rgb(79, 70, 229)');
+  await expect(context).toHaveCSS('outline-width', '2px');
+
+  await page.setViewportSize({width: 320, height: 640});
+  await expect(start).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.route('**/trial/mode', route => route.fulfill({json: {mode: 'live', configuration: 'missing_key'}}));
+  await page.reload();
+  await expect(page.getByRole('alert')).toHaveCSS('background-color', 'rgb(255, 251, 235)');
+
+  await page.setViewportSize({width: 1280, height: 800});
+  await page.goto('http://127.0.0.1:5173/legacy');
+  await page.getByLabel('Analysis identifier').fill('agile-growth-theme');
+  await expect(page.getByRole('button', {name: 'Start analysis', exact: true}))
+    .toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  await expect(page.getByRole('complementary')).toHaveCSS('background-color', 'rgb(244, 246, 248)');
+});

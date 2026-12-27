@@ -1,5 +1,4 @@
-import {Form, Alert, Modal} from "react-bootstrap";
-import {Button, Nav, Badge} from "react-bootstrap";
+import { Alert, Button, Form, Modal, Nav } from "react-bootstrap";
 import "./workspace-theme.scss";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -147,15 +146,15 @@ export function Trial({context}: {context: LocalAnalystContext}) {
 
   return <main className="trial" data-mobile-pane={mobilePane}>
     <header><strong><span>P</span> Process Analysis Coach</strong>
-      <Badge bg="warning" text="dark">{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</Badge>
+      <span className={unavailable ? "workspace-mode unavailable" : "workspace-mode"}>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</span>
       <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
-    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><Button variant={view===kind?"primary":"outline-primary"} key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</Button>)}</Nav>
+    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><Button variant="secondary" key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</Button>)}</Nav>
     <section className="workspace-next" aria-label="Kolejny krok">
       <strong>Kolejny krok</strong>
       {blocked ? <p>Sprawdź stan po niepewnym wyniku operacji.</p> : !record ? <p>Brak aktywnej analizy.</p> : (()=>{
         const action=record.snapshot.next_action?.action;
         const labels:Record<string,string>={CONFIRM_SCOPE:"Uzupełnij i potwierdź zakres",REVIEW_QUALITY:"Uruchom aktualną ocenę jakości",RESOLVE_QUALITY_BLOCKER:"Rozstrzygnij formalną blokadę",COMPLETE_ANALYSIS:"Podejmij decyzję o zakończeniu",ANALYSIS_COMPLETED:"Analiza zakończona"};
-        return action && labels[action] ? <><span>{labels[action]}</span>{action!=="ANALYSIS_COMPLETED" && <Button variant="outline-primary" type="button" onClick={()=>setView(action==="CONFIRM_SCOPE"?"context":"quality")}>Przejdź do kroku</Button>}</> : <span>Brak aktualnej rekomendacji. Kontynuuj rozmowę.</span>;
+        return action && labels[action] ? <><span>{labels[action]}</span>{action!=="ANALYSIS_COMPLETED" && <Button variant="secondary" type="button" onClick={()=>setView(action==="CONFIRM_SCOPE"?"context":"quality")}>Przejdź do kroku</Button>}</> : <span>Brak aktualnej rekomendacji. Kontynuuj rozmowę.</span>;
       })()}
       {record?.snapshot.quality_gate && !record.snapshot.quality_gate.allowed && <small>Formalna bramka: niespełniona. Szczegóły w widoku jakości.</small>}
     </section>
@@ -174,10 +173,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
-          <Button variant="outline-primary" disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
+          <Button variant="secondary" disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
                 !record.snapshot.quality_assessment && !record.snapshot.quality_error &&
                 !record.snapshot.quality_assessments?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</Button>
-          <Button variant="outline-primary" disabled={busy || unavailable} onClick={()=>{
+          <Button variant="secondary" disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</Button>
           <div hidden={view!=="context"}>
@@ -242,7 +241,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 {" "}Sprawdź widoczne karty lub dodaj ustalenie ręcznie.
               </div>}
               {(t.error_code || !!t.warnings?.length) && <div>
-                <Button variant="outline-primary" disabled={cannotSend || !!draft} onClick={()=>{
+                <Button variant="secondary" disabled={cannotSend || !!draft} onClick={()=>{
                   setDraft(t.message);
                   setRequestFinding(!!t.finding_requested);
                   input.current?.focus();
@@ -274,7 +273,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 <Form.Control aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
                   disabled={locked} value={notes[t.id] ?? ""} onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>
                 {(Object.keys(decisions) as ReviewChoice[]).map(d=>
-                  <Button variant="outline-primary" disabled={locked} key={d} onClick={e=>{
+                  <Button variant="secondary" disabled={locked} key={d} onClick={e=>{
                     const panel = e.currentTarget.closest("details");
                     void update(()=>api.review(record!,t.id,d,notes[t.id]??""),()=>{
                       if(panel) panel.open=false;
@@ -291,19 +290,19 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             "Sprawdź tryb, zgodę na LIVE, klasę danych i adres API."}
           {" "}Popraw konfigurację backendu, uruchom go ponownie i odśwież stronę.
         </Alert>}
-        {error && <div role="alert">{error} {blocked && record &&
-          <Button variant="outline-primary" disabled={busy} onClick={()=>void update(async ()=>{
+        {error && <Alert variant="danger" role="alert">{error} {blocked && record &&
+          <Button variant="secondary" disabled={busy} onClick={()=>void update(async ()=>{
             const fresh = await getAnalysis(context,record.workflow_id);
             const last = fresh.snapshot.turns?.at(-1);
             if(fresh.state_version > record.state_version && last?.message === draft) setDraft("");
             return fresh;
-          },()=>{})}>Sprawdź stan</Button>}</div>}
+          },()=>{})}>Sprawdź stan</Button>}</Alert>}
         {record && record.status!=="COMPLETED" && <Form onSubmit={e=>{
           e.preventDefault();
           if (mode === "live" && !turns.length && !confirm("Wysłać syntetyczną rozmowę do OpenAI w trybie LIVE?")) return;
           if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft,requestFinding),()=>{setDraft("");setRequestFinding(false);});
         }}>
-          <div>{actions.map(text=><Button variant="outline-primary" type="button" key={text} disabled={cannotSend || !!draft}
+          <div>{actions.map(text=><Button variant="secondary" type="button" key={text} disabled={cannotSend || !!draft}
             onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</Button>)}</div>
           <Form.Check id="request-finding" type="checkbox" aria-label="Poproś o propozycję ustalenia biznesowego" checked={requestFinding} disabled={busy}
             onChange={event=>setRequestFinding(event.target.checked)} label="Poproś o propozycję ustalenia biznesowego"/>
@@ -336,7 +335,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           <Form.Control as="textarea" readOnly aria-label="Ślad JSON" value={file.json} onFocus={e=>e.target.select()}/>
         </details>
       </>}
-      </Modal.Body><Modal.Footer><Button variant="outline-primary" disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</Button>
+      </Modal.Body><Modal.Footer><Button variant="secondary" disabled={busy} onClick={closeExport}>{file ? "Zamknij" : "Anuluj"}</Button>
       {!file && <Button variant="primary" className="send" disabled={busy} onClick={()=>void prepareExport()}>Przygotuj JSON</Button>}
     </Modal.Footer></Modal>}
   </main>;

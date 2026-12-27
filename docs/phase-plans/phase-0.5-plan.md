@@ -382,3 +382,7 @@ DR-LIVE-16 completed the full synthetic scenario on `42a0783` after PR #107. Cod
 - Campaign stopped at the first full PASS under the authorized stop rule. Historical DR-LIVE-12 through DR-LIVE-15 usage remains separate at 18 attempts. No remediation required for this run.
 
 82.4.2 execution is complete. Recommend advancing to the owner readiness review under 82.4.3. The run is functional evidence for one synthetic scenario. Participant sessions and Phase 1 still require their respective approvals; Issue #82 remains open.
+
+#### Pre-session UI polish — Agile Growth (Issue #106)
+
+The project owner requested the approved [Agile Growth design system](https://github.com/b3slavko/ppaass/issues/106) before the analyst sessions. Apply the shared palette to the conversation-first workspace and the legacy view, including primary and secondary actions, navigation, cards, inputs and status feedback. Verify the synthetic analyst journey, mobile layout and keyboard focus with the existing mock browser suite. The workflow, API and readiness gate retain their approved scope. Implementation awaits PR review and owner acceptance before integration.
