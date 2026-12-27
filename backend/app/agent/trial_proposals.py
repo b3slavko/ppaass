@@ -182,7 +182,8 @@ def prepare(events, proposals):
                  else latest(events, item.topic, item.area))
         active = prior and prior["status"] != "WITHDRAWN"
         if (active and prior["text"] == item.text and prior["status"] == item.status
-                and prior.get("category") == item.category):
+                and prior.get("category") == item.category
+                and not prior.get("knowledge_policy")):
             continue
         cards.append({
             **item.model_dump(), "id": str(uuid4()),
