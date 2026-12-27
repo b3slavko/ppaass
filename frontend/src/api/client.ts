@@ -125,12 +125,21 @@ export type Recommendation = RecommendationDraft & {id:string; revision:number; 
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic" | "scope">;
+export type UploadedSourceRef = {
+  document_id:string; version_id:string; checksum_sha256:string; filename:string;
+  version_number:number; number:number; location:string; offset:number;
+};
+export type SourceReview = Pick<UploadedSourceRef, "document_id" | "version_id" | "filename"> & {
+  part:number; parts:number;
+};
+
 export type Proposal = {
   category?:NonNullable<ProposalAction["category"]>;
   target_id?:number; recommendation?:string;
   activity?: Pick<TrialActivity,"id"|"revision"|"label"> | null;
   area?:MemoryEdit["area"]; status?:NonNullable<ProposalAction["status"]>;
   id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
+  source?:UploadedSourceRef;
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;
   resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE"; state_version:number;
@@ -141,13 +150,15 @@ export type TrialTurn = {
   finding_requested?: boolean;
   warnings?: string[];
   diagnostic?: string | null;
+  outcome?: "pending" | "success" | "partial" | "failed";
+  source_review?:SourceReview;
   proposals?: Proposal[];
   context?: {source_id: string; content: string}[];
   id: string;
   message: string;
   reply: string | null;
   error_code?: string | null;
-  finished_at: string;
+  finished_at: string | null;
   mode: string;
   model: string;
   prompt_version: string;
@@ -175,6 +186,8 @@ export function trialClient(context: LocalAnalystContext) {
   return {
     activities: (w:WorkflowRecord, label:string) => send(w, "/activities", {label}),
     catalogue: () => request<CatalogueDocument[]>(documents, context),
+    reviewSource: (w:WorkflowRecord, data: Omit<components["schemas"]["SourceReviewRequest"],
+      "expected_version" | "operation_id">) => send(w, "/source-reviews", data),
     uploadedSources: () => request<components["schemas"]["UploadedSource"][]>(documents + "/uploads", context),
     uploadSource: (file: File) => request<components["schemas"]["UploadResult"]>(
       documents + "/uploads?" + new URLSearchParams({filename:file.name}), context, {

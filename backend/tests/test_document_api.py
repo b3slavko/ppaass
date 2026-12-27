@@ -1733,3 +1733,106 @@ def test_uploaded_versions_do_not_override_approved_corpus(document_api):
                          params={"filename": "notatka.txt"}, content=b"text",
                          headers={**HEADERS, "Content-Type": "application/octet-stream"})
     assert denied.status_code == 403
+
+
+def test_review_source_keeps_provenance_after_decision(document_api):
+    files = "/api/v1/projects/project-local/documents/uploads"
+    uploaded = client.post(files, params={"filename": "ustalenia.txt"}, headers={
+        **HEADERS, "Content-Type": "application/octet-stream",
+    }, content="Technik wykonuje korektę.".encode())
+    assert uploaded.status_code == 200
+    version = uploaded.json()
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    review = {"document_id": version["document_id"], "version_id": version["version_id"],
+              "expected_version": 1, "operation_id": "review", "part": 1, "mode": "mock"}
+    result = client.post(thread + "/source-reviews", headers=HEADERS, json=review)
+    assert result.status_code == 200
+    record = result.json()
+    assert record["state_version"] == 3
+    turn, = record["snapshot"]["turns"]
+    proposal, = turn["proposals"]
+    assert turn["outcome"] == "success" and turn["invocation"] is None
+    assert proposal["quote"] == "Technik wykonuje korektę."
+    assert proposal["source"] == {
+        "document_id": version["document_id"], "version_id": version["version_id"],
+        "checksum_sha256": version["checksum_sha256"], "filename": version["filename"],
+        "number": 1, "location": "Wiersz 1", "version_number": 1, "offset": 0,
+    }
+    assert not record["snapshot"].get("memory_events")
+    assert client.post(thread + "/source-reviews", headers=HEADERS, json=review).json() == record
+    assert client.post(thread + "/source-reviews", headers=HEADERS, json={
+        **review, "expected_version": 3, "operation_id": "other",
+    }).status_code == 409
+    accepted = client.post(thread + "/proposals/" + proposal["id"], headers=HEADERS, json={
+        "action": "APPROVE", "expected_version": 3, "operation_id": "accept",
+    })
+    assert accepted.status_code == 200
+    export = client.get(thread, headers=HEADERS).json()
+    assert export["memory_events"][0]["source"] == proposal["source"]
+
+
+def test_source_review_requires_live_consent_and_rejects_invented_quotes(document_api, monkeypatch):
+    url, _ = start_workflow()
+    upload = client.post("/api/v1/projects/project-local/documents/uploads",
+                         params={"filename": "notatka.txt"},
+                         headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                         content=b"Operator registers the order.").json()
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(json.loads(user))
+        proposal = {"topic": "operator", "text": "Operator registers the order.",
+                    "area": "PROCESS", "category": "FACT", "status": "CONFIRMED",
+                    "target_id": 0, "recommendation": "", "conflict": False, "impact": "Roles",
+                    "activity_id": None, "passage": 1}
+        output = {"proposals": [
+            {**proposal, "excerpt": "Operator registers the order."},
+            {**proposal, "topic": "unsupported", "excerpt": "Invented quote."},
+        ]}
+        return AIResult(json.dumps(output), "openai", task.model, *task.versions, "source", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    endpoint = url + "/conversation/source-reviews"
+    data = {"expected_version": 1, "operation_id": "live-source", "part": 1, "mode": "live",
+            "document_id": upload["document_id"], "version_id": upload["version_id"]}
+    assert client.post(endpoint, headers=HEADERS, json=data).status_code == 422
+    assert not calls
+    response = client.post(endpoint, headers=HEADERS, json={**data, "consent": True})
+    assert response.status_code == 200
+    request, = calls
+    assert request["trust"] == "UNTRUSTED_EVIDENCE"
+    assert request["passages"][0]["text"] == "Operator registers the order."
+    turn, = response.json()["snapshot"]["turns"]
+    assert turn["outcome"] == "partial"
+    assert turn["warnings"] == ["INVALID_SOURCE_QUOTE"]
+    proposal, = turn["proposals"]
+    assert proposal["status"] == "OPEN"
+    assert turn["invocation"]["request_id"] == "source"
+
+
+def test_long_source_requires_explicit_continuation(document_api):
+    url, _ = start_workflow()
+    upload = client.post("/api/v1/projects/project-local/documents/uploads",
+                         params={"filename": "długi.txt"},
+                         headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                         content=b"First " + b"a" * 3300 + b"\nSecond " + b"b" * 2800).json()
+    endpoint = url + "/conversation/source-reviews"
+    data = {"expected_version": 1, "operation_id": "read", "mode": "mock",
+            "document_id": upload["document_id"], "version_id": upload["version_id"]}
+    assert client.post(endpoint, headers=HEADERS, json={**data, "part": 2}).status_code == 409
+    first = client.post(endpoint, headers=HEADERS, json={**data, "part": 1}).json()
+    initial, = first["snapshot"]["turns"]
+    assert initial["source_review"]["parts"] == 2
+    assert "Second" not in initial["context"][0]["content"]
+    second = client.post(endpoint, headers=HEADERS, json={
+        **data, "expected_version": first["state_version"], "operation_id": "continue", "part": 2,
+    })
+    assert second.status_code == 200
+    last = second.json()["snapshot"]["turns"][-1]
+    assert last["source_review"]["part"] == 2
+    assert "Second" in last["context"][0]["content"]

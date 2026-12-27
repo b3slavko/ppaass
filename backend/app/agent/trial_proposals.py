@@ -261,7 +261,8 @@ def resolve(turns, events, data, stamp):
         save_entry(events, {"topic": topic, "text": text, "area": area,
                             "status": data.get("status") or card.get("status", "OPEN"),
                             "category": data.get("category") or card.get("category"),
-                            "proposal_id": card["id"]}, stamp)
+                            "proposal_id": card["id"],
+                            **({"source": card["source"]} if card.get("source") else {})}, stamp)
     elif any(data.get(k) is not None for k in (
         "text", "status", "area", "topic", "target_id", "target_version", "category"
     )):

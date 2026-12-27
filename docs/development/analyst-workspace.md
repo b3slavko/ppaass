@@ -202,4 +202,10 @@ Saving resolves the card and creates a scope draft with a reference to the origi
 
 Open **Ustalenia i źródła → Pliki źródłowe** in the project workspace. Select a PDF, UTF-8 TXT or UTF-8 WebVTT file and choose **Dodaj plik**. Select the file and version to preview an exact PDF page, TXT line range or VTT time range. The existing document byte limit applies to uploads. PDF extraction also uses the configured page limit. PDF pages without readable text display an explicit status. Submitting the same filename and bytes reuses the saved version. Submitting changed bytes with that filename creates a new immutable version.
 
-Uploaded files are project-scoped and separate from the pre-approved PDF catalogue used by the existing finding flow. The upload and preview endpoints extract text locally. Candidate proposal generation from uploaded sources is tracked as remaining work in Issue #114. Use the approved synthetic materials during prototype testing.
+Uploaded files are project-scoped and separate from the pre-approved PDF catalogue used by the existing finding flow. The upload and preview endpoints extract text locally. Use the approved synthetic materials during prototype testing.
+
+### Reviewing an uploaded source
+
+In MOCK, adding a new readable version starts review of its first part. If no analysis exists, the workspace starts a trial for the review. In LIVE, select **Przeanalizuj źródło** and confirm the transfer of synthetic text. The server checks LIVE configuration and the confirmation before dispatch. One analysis part uses one extractor request. For longer sources, the UI shows progress and **Przeanalizuj następną część**. Each part can yield up to four review cards and warns when the limit is reached.
+
+Review and accept, reject or route each card to the scope editor. The card shows the exact file revision, quote, page, line range or timestamp, and can open the same fragment for inspection. Saving an accepted card preserves the reference in the register or scope history. Failed or pending attempts remain visible in the conversation and export; the app never automatically sends the same part again. MOCK cards use deterministic excerpts for workflow testing.

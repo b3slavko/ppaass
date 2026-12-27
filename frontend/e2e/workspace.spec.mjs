@@ -651,7 +651,7 @@ test('dry-run #111 preserves scope contributions and requires analyst confirmati
   await writeFile(testInfo.outputPath('dr-111-mock-trace.json'), JSON.stringify(trace, null, 2), {mode:0o600});
 });
 
-test('analyst uploads and previews versioned sources without starting a conversation', async ({page}) => {
+test('analyst uploads and reviews versioned sources', async ({page}, testInfo) => {
   await page.goto('http://127.0.0.1:5173/coach');
   await page.getByRole('button', {name:'Ustalenia i źródła', exact:true}).click();
   const panel = page.getByRole('region', {name:'Pliki źródłowe'});
@@ -670,6 +670,13 @@ test('analyst uploads and previews versioned sources without starting a conversa
   await panel.getByRole('button', {name:'Pokaż treść'}).click();
   await expect(panel.getByText('Wiersze 1–2')).toBeVisible();
   await expect(panel.getByText('Wnioski z rozmowy Drugi wiersz')).toBeVisible();
+  const firstCard = page.getByRole('region', {name:'Propozycja · Wnioski z rozmowy', exact:true});
+  await expect(firstCard).toBeVisible();
+  await firstCard.getByText(`Źródło · ${title} · wersja 1 · Wiersze 1–2`, {exact:true}).click();
+  await firstCard.getByRole('button', {name:'Otwórz fragment źródła'}).click();
+  await expect(firstCard.locator('.evidence-inspector')).toContainText('Drugi wiersz');
+  await firstCard.getByRole('button', {name:'Dodaj ustalenie', exact:true}).click();
+  await expect(firstCard).toContainText('Zapisano w');
 
   await upload(title, 'Uzupełniona notatka');
   await expect(panel.getByRole('status')).toContainText('zapisano wersję 2');
@@ -685,6 +692,8 @@ test('analyst uploads and previews versioned sources without starting a conversa
   await panel.getByRole('button', {name:'Pokaż treść'}).click();
   await expect(panel.getByText('00:01.000 – 00:04.000')).toBeVisible();
   await expect(panel.getByText('Potwierdzenie zakresu')).toBeVisible();
+  await expect(page.getByRole('region', {name:'Propozycja · Potwierdzenie zakresu'}))
+    .toContainText('00:01.000 – 00:04.000');
 
   const { readFile } = await import('node:fs/promises');
   const { resolve } = await import('node:path');
@@ -701,6 +710,9 @@ test('analyst uploads and previews versioned sources without starting a conversa
   await expect(panel.getByText('Strona 1', {exact:true})).toBeVisible();
   await expect(panel.getByText('Synthetic evidence')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole('link', {name:'Rozmowa', exact:true}).click();
+  await expect(page.getByRole('region', {name:'Propozycja · Synthetic evidence'}))
+    .toContainText('Strona 1');
 
   await page.setViewportSize({width:1280, height:720});
   await page.reload();
@@ -709,5 +721,19 @@ test('analyst uploads and previews versioned sources without starting a conversa
   await panel.getByRole('combobox', {name:'Wersja dodanego pliku', exact:true}).selectOption({label:'Wersja 1'});
   await panel.getByRole('button', {name:'Pokaż treść'}).click();
   await expect(panel.getByText('Wnioski z rozmowy Drugi wiersz')).toBeVisible();
-  await expect(page.getByRole('button', {name:'Rozpocznij próbę', exact:true})).toBeVisible();
+  await expect(firstCard).toContainText('Zapisano w');
+  await expect(page.getByRole('log').getByText(/Analiza źródła ·/)).toHaveCount(4);
+  await page.getByRole('button', {name:'Pobierz ślad JSON', exact:true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name:'Przygotuj JSON'}).click();
+  await dialog.getByText('Pokaż JSON do skopiowania').click();
+  const json = await dialog.getByLabel('Ślad JSON').inputValue();
+  const trace = JSON.parse(json);
+  expect(trace.turns.every(turn => turn.mode === 'mock' && turn.invocation === null)).toBe(true);
+  expect(trace.memory_events).toHaveLength(1);
+  expect(trace.memory_events[0].source).toMatchObject({filename:title,version_number:1,number:1});
+  expect(trace.turns.map(turn => turn.proposals[0].source.location))
+    .toEqual(['Wiersze 1–2','Wiersz 1','00:01.000 – 00:04.000','Strona 1']);
+  const {writeFile} = await import('node:fs/promises');
+  await writeFile(testInfo.outputPath('dr-114-source-review-mock.json'), json, {mode:0o600});
 });
