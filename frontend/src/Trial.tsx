@@ -266,7 +266,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             refresh={()=>void update(()=>getAnalysis(context,record.workflow_id),()=>{})}
             submit={(message,done)=>void update(()=>api.message(record,message),done)}/>}
           <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
-            restore={(version,entryId)=>void update(()=>api.restore(record,version,entryId),()=>{})}
+            openCard={openKnowledgeCard} restore={(version,entryId)=>void update(()=>api.restore(record,version,entryId),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>
         </>}
       </aside>
@@ -340,7 +340,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 <p>Wyświetlono cztery karty. Porównaj je z notatką i dodaj osobno brakujące ustalenia.</p>}
               {!!cards.length && <div className="knowledge-turn-summary">
                 <span>{automatic.length} automatycznie zapisanych lub powiązanych · {pending.length} do rozstrzygnięcia</span>
-                {!!pending.length && <Button variant="secondary" onClick={()=>setView("knowledge")}>Otwórz kolejkę wiedzy</Button>}
+                {!!pending.length && <Button variant="secondary" onClick={()=>{setView("knowledge");requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>Otwórz kolejkę wiedzy</Button>}
               </div>}
               {visible.map(renderCard)}
               {!!deferred.length && <details><summary>Odroczone propozycje ({deferred.length})</summary>
