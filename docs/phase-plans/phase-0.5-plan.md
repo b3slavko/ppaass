@@ -410,3 +410,15 @@ The synthetic source review dry-run passed locally in MOCK. The browser added al
 **Conversation regression (#116):** history compression raised an error when several rejected proposals shared the same turn and sort position. The fix sorts excerpts using their ordering keys. Unit and API regressions reproduced the failure on the baseline and verified that the next message is saved with each rejection retained in bounded context. Validation used a fake provider with zero external requests.
 
 **Polish quality observations (#112):** use Polish for new MOCK findings, rule explanations and the natural-language fields of new LIVE quality reviews. The MVP has a fixed language. Existing saved model responses remain available as recorded. The quality gate, machine-readable codes and response schema retain their existing behavior. Verify the prompt and the Polish workspace using mock-only regression tests.
+
+
+### Knowledge Autopilot — owner direction approved, detailed prototype scope proposed (2026-12-27)
+
+The project owner selected profile B (risk-based autonomy) for MVP and future configurable profile C (full knowledge autonomy), as recorded in [ADR-0003](../architecture/decisions/ADR-0003-structured-project-memory.md). The original explicit-confirmation baseline and earlier dry-run results remain historical evidence. Proposed adjustment: evaluate a bounded B slice before participant readiness under 82.4.3; C execution is out of scope. The 82.4.2 functional result is not evidence for the changed trust model.
+
+Proposed work, pending detailed scope approval and a dedicated Issue linked to [#82](https://github.com/b3slavko/ppaass/issues/82):
+- K-A: operation/authority matrix, risk and evidence rules, profile configuration contract, independent knowledge dimensions and migration/rollback semantics; reconcile artifact/domain contracts and UX with ADR-0003.
+- K-B: test-first bounded policy engine, operational admission for eligible low-risk sourced knowledge, deduplication/consolidated views, version-pinned explicit conversation confirmations, batch/deferred review and exception queue. Preserve audit history, source references, human business decisions, mandatory gates and fail-closed behavior; C remains disabled.
+- K-C: comparative synthetic mock dry-run and risk-based regressions (incorrect admission, conflict, stale version, provenance, dependencies, unauthorized action, policy switch and reversal). Measure manual confirmations and questions, total task time, correction effort, unsupported claims and traceability. Proposed targets for owner review: at least 80% fewer manual confirmations and 30% less total task time, zero unauthorized human-reserved decisions or silent overwrites, 100% traceability for admitted material claims. These are hypotheses, not observed results or approved exit thresholds.
+
+Use focused Issue/PRs; no implementation or new LIVE authorization from this record. Preserve exactly three participant sessions, prior test evidence and the existing explicit readiness gate. Reconcile the detailed evaluation rubric and remaining 82.4.3 prerequisites after scope approval.
