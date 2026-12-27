@@ -898,6 +898,18 @@
       "RestoreRequest": {
         "additionalProperties": false,
         "properties": {
+          "entry_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
