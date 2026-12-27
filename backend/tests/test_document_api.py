@@ -1997,3 +1997,120 @@ def test_knowledge_policy_metadata_persists_with_workflow_and_replay(document_ap
         assert replay.snapshot == record.snapshot
     finally:
         sessions.close()
+
+
+def test_policy_admits_conversation_once_and_preserves_conflict(document_api):
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    text = "Konsultant rejestruje zgłoszenie w CRM."
+    body = {"operation_id": "routine", "expected_version": 1, "message": text}
+    first = client.post(thread, headers=HEADERS, json=body)
+    assert first.status_code == 200
+    record = first.json()
+    assert client.post(thread, headers=HEADERS, json=body).json() == record
+    event, = record["snapshot"]["memory_events"]
+    turn, = record["snapshot"]["turns"]
+    proposal, = turn["proposals"]
+    assert event["status"] == "DECLARED"
+    assert event["knowledge_policy"]["source_ref"]["source_id"] == turn["id"]
+    assert event["knowledge_policy"]["disposition"] == "OPERATIONAL"
+    assert event["proposal_id"] == proposal["id"]
+    assert proposal["resolution"]["action"] == "AUTO_ADMIT"
+    assert not record["snapshot"]["scope"]
+    assert client.post(thread + "/proposals/" + proposal["id"], headers=HEADERS, json={
+        "operation_id": "double-approval", "expected_version": 2, "action": "APPROVE",
+    }).status_code == 409
+    conflict = client.post(thread, headers=HEADERS, json={
+        "operation_id": "conflict", "expected_version": 2,
+        "message": "Konsultant rejestruje zgłoszenie w ERP.",
+    })
+    assert conflict.status_code == 200
+    snap = conflict.json()["snapshot"]
+    assert snap["memory_events"] == [event]
+    assert snap["turns"][-1]["proposals"][0]["resolution"] is None
+    projection = next(x for x in snap["turns"][-1]["context"]
+                      if x["source_id"] == "trial-decisions-v3")
+    entry = json.loads(projection["content"])["PROCESS"][event["topic"]]
+    assert entry["knowledge_disposition"] == "OPERATIONAL"
+    assert entry["status"] == "DECLARED"
+    trace = client.get(thread, headers=HEADERS).json()
+    assert trace["memory_events"] == [event]
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["memory_events"] == [event]
+
+
+def test_policy_admits_current_single_fragment_source_and_not_old_version(document_api):
+    files = "/api/v1/projects/project-local/documents/uploads"
+
+    def upload(text):
+        response = client.post(files, params={"filename": "routine.txt"},
+                               headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                               content=text.encode())
+        assert response.status_code == 200
+        return response.json()
+
+    old = upload("Kanał zgłoszenia to telefon.")
+    new = upload("Kanał zgłoszenia to e-mail.")
+    url, _ = start_workflow()
+    endpoint = url + "/conversation/source-reviews"
+
+    def review(source, version, operation_id):
+        return client.post(endpoint, headers=HEADERS, json={
+            "document_id": source["document_id"], "version_id": source["version_id"],
+            "expected_version": version, "operation_id": operation_id, "part": 1, "mode": "mock",
+        })
+
+    # Review of a superseded source preserves the proposal, without admitting it.
+    response = review(old, 1, "old-source")
+    assert response.status_code == 200
+    assert not response.json()["snapshot"].get("memory_events")
+    proposal, = response.json()["snapshot"]["turns"][0]["proposals"]
+    assert proposal["resolution"] is None
+
+    # A separate workflow has no pending conflicting proposal.
+    separate = client.post(ANALYSES, headers=HEADERS, json={"analysis_id": "routine-source"})
+    endpoint = ANALYSES + "/" + separate.json()["workflow_id"] + "/conversation/source-reviews"
+    response = review(new, 1, "new-source")
+    assert response.status_code == 200
+    record = response.json()
+    event, = record["snapshot"]["memory_events"]
+    turn, = record["snapshot"]["turns"]
+    proposal, = turn["proposals"]
+    assert record["state_version"] == 3
+    assert event["state_version"] == 3
+    assert event["source"]["version_id"] == new["version_id"]
+    assert event["knowledge_policy"]["source_ref"]["checksum"] == new["checksum_sha256"]
+    assert proposal["resolution"]["action"] == "AUTO_ADMIT"
+    assert review(new, 1, "new-source").json() == record
+    assert turn["invocation"] is None
+
+
+def test_policy_never_admits_partial_or_paraphrased_model_output(document_api, monkeypatch):
+    text = "Konsultant rejestruje zgłoszenie w CRM."
+    calls = []
+
+    def complete(self, task, system, user):
+        calls.append(task.task_type)
+        if task.task_type == "COACH":
+            result = {"reply": "Opis procesu.", "references": [], "extract_knowledge": True}
+        else:
+            result = {"proposals": [{
+                "category": "FACT", "area": "PROCESS", "status": "DECLARED",
+                "topic": "Rejestracja", "text": text, "target_id": 0, "recommendation": "",
+                "conflict": False, "impact": "Opis procesu", "activity_id": None,
+            }]}
+        return AIResult(json.dumps(result), "openai", task.model, *task.versions, "mock-id", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    url, _ = start_workflow()
+    response = client.post(url + "/conversation", headers=HEADERS, json={
+        "operation_id": "fake-live", "expected_version": 1,
+        "message": "Czy to prawda, że " + text,
+    })
+    assert response.status_code == 200
+    assert not response.json()["snapshot"].get("memory_events")
+    assert response.json()["snapshot"]["turns"][0]["proposals"][0]["resolution"] is None
+    assert calls == ["COACH", "EXTRACTOR"]
