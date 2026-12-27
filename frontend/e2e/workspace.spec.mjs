@@ -542,6 +542,16 @@ test('Agile Growth styles primary actions, navigation, focus and status surfaces
   await page.setViewportSize({width: 320, height: 640});
   await expect(start).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await start.click();
+  const checkbox = page.getByRole('checkbox', {name: 'Poproś o propozycję ustalenia biznesowego'});
+  await checkbox.check();
+  await expect(checkbox).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  const composer = page.getByRole('textbox', {name: 'Wiadomość'});
+  await composer.focus();
+  await expect(composer).toHaveCSS('border-top-color', 'rgb(209, 213, 219)');
+  await expect(page.getByRole('button', {name: 'Wyślij', exact: true}))
+    .toHaveCSS('background-color', 'rgb(79, 70, 229)');
   await page.route('**/trial/mode', route => route.fulfill({json: {mode: 'live', configuration: 'missing_key'}}));
   await page.reload();
   await expect(page.getByRole('alert')).toHaveCSS('background-color', 'rgb(255, 251, 235)');

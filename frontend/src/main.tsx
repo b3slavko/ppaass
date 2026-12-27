@@ -1,3 +1,6 @@
+import "bootstrap/dist/css/bootstrap.min.css";
+import "bootstrap-icons/font/bootstrap-icons.css";
+import "./workspace-theme.scss";
 import { Trial } from "./Trial";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";

@@ -1,3 +1,4 @@
+@use "sass:color";
 @use "sass:map";
 
 $agile-growth: (
@@ -24,41 +25,55 @@ $agile-growth: (
   "status-info-soft": #EFF6FF,
 );
 
-$enable-dark-mode: false;
-$primary: map.get($agile-growth, "brand-primary");
-$secondary: map.get($agile-growth, "text-secondary");
-$success: map.get($agile-growth, "accent-secondary");
-$warning: map.get($agile-growth, "status-warning");
-$danger: map.get($agile-growth, "status-error");
-$info: map.get($agile-growth, "status-info");
-$body-bg: map.get($agile-growth, "bg-canvas");
-$body-color: map.get($agile-growth, "text-primary");
-$body-secondary-color: $secondary;
-$body-tertiary-bg: map.get($agile-growth, "bg-surface");
-$border-color: map.get($agile-growth, "border-subtle");
-$border-radius: 8px;
-$btn-font-weight: 600;
-$link-hover-color: map.get($agile-growth, "brand-primary-hover");
-$input-placeholder-color: map.get($agile-growth, "text-muted");
-$input-focus-border-color: map.get($agile-growth, "border-strong");
-
-@import "bootstrap/scss/bootstrap";
-@import "bootstrap-icons/font/bootstrap-icons.css";
+$bootstrap-colors: (
+  "primary": "brand-primary",
+  "secondary": "text-secondary",
+  "success": "accent-secondary",
+  "warning": "status-warning",
+  "danger": "status-error",
+  "info": "status-info",
+  "body-bg": "bg-canvas",
+  "body-color": "text-primary",
+  "secondary-bg": "bg-surface-hover",
+  "secondary-color": "text-secondary",
+  "tertiary-bg": "bg-surface",
+  "link-color": "brand-primary",
+  "link-hover-color": "brand-primary-hover",
+);
 
 :root {
   @each $name, $value in $agile-growth {
     --#{$name}: #{$value};
   }
+  @each $name, $token in $bootstrap-colors {
+    $value: map.get($agile-growth, $token);
+    --bs-#{$name}: var(--#{$token});
+    --bs-#{$name}-rgb: #{color.channel($value, "red", $space: rgb)}, #{color.channel($value, "green", $space: rgb)}, #{color.channel($value, "blue", $space: rgb)};
+  }
+  --bs-border-color: var(--border-subtle);
+  --bs-border-radius: 8px;
+  --bs-focus-ring-color: rgba(var(--bs-primary-rgb), .25);
   --card-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
+
+.btn {
+  --bs-btn-font-weight: 600;
 }
 
 .btn-primary {
   --bs-btn-color: var(--text-on-brand);
+  --bs-btn-bg: var(--brand-primary);
+  --bs-btn-border-color: var(--brand-primary);
   --bs-btn-hover-color: var(--text-on-brand);
   --bs-btn-hover-bg: var(--brand-primary-hover);
   --bs-btn-hover-border-color: var(--brand-primary-hover);
+  --bs-btn-active-color: var(--text-on-brand);
   --bs-btn-active-bg: var(--brand-primary-hover);
   --bs-btn-active-border-color: var(--brand-primary-hover);
+  --bs-btn-disabled-color: var(--text-on-brand);
+  --bs-btn-disabled-bg: var(--brand-primary);
+  --bs-btn-disabled-border-color: var(--brand-primary);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
 }
 
 .btn-secondary {
@@ -87,4 +102,19 @@ $input-focus-border-color: map.get($agile-growth, "border-strong");
   --bs-alert-color: var(--text-primary);
   --bs-alert-bg: var(--status-error-soft);
   --bs-alert-border-color: var(--status-error);
+}
+
+.form-control::placeholder {
+  color: var(--text-muted);
+}
+
+:is(.form-control, .form-select, .form-check-input):focus {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color);
+}
+
+.form-check-input:checked,
+.form-check-input[type="checkbox"]:indeterminate {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
 }
