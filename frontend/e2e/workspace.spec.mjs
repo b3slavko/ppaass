@@ -425,11 +425,28 @@ test('quality gate keeps confirmed blockers until resolved and closes v2 read-on
   await scope('Granice procesu','Od zgłoszenia do aktualizacji zasobów');
   await panel.getByText('Uruchom ocenę jakości',{exact:true}).click();
   await expect(panel.getByText('Uzupełnij i potwierdź wymagane pola zakresu')).toBeVisible();
+  await expect(panel.getByText('Sprawdź, kto odpowiada za zatwierdzenie procesu.')).toBeVisible();
+  await expect(panel.getByText(/Przykładowa uwaga do weryfikacji przez analityka/)).toBeVisible();
   await expect(panel.getByRole('link',{name:'Rezultat procesu'})).toHaveAttribute('href','#scope-outcome');
   await expect(panel.getByRole('link',{name:'Przejdź do artefaktu'})).toHaveCount(1);
   await panel.getByLabel('Uzasadnienie decyzji').fill('Raport nie wskazuje odpowiedzialności');
   await panel.getByText('Potwierdź jako blokadę',{exact:true}).click();
   await expect(panel.getByRole('heading',{name:'Potwierdzone blokady'})).toBeVisible();
+
+  await page.route(/\/analyses\/[\w-]+$/, async route => {
+    const response = await route.fetch();
+    const recorded = await response.json();
+    for (const finding of recorded.snapshot.quality_blockers) {
+      finding.description = 'Verify the process approval responsibility.';
+      finding.rationale = 'Synthetic candidate for analyst review.';
+    }
+    await route.fulfill({response, json:recorded});
+  }, {times:1});
+  await page.reload();
+  await page.getByRole('button',{name:'Jakość i dalsze kroki',exact:true}).click();
+  await expect(panel.getByText('Sprawdź, kto odpowiada za zatwierdzenie procesu.')).toBeVisible();
+  await expect(panel.getByText(/Przykładowa uwaga do weryfikacji przez analityka/)).toBeVisible();
+  await expect(panel.getByText('Verify the process approval responsibility.')).toHaveCount(0);
 
   await scope('Rezultat procesu','Zaktualizowana ewidencja sieci');
   await expect(nba).toContainText('Uruchom aktualną ocenę jakości');

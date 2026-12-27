@@ -387,7 +387,7 @@ def main():
                     "schema_version": current["schema_version"],
                     "invocation": current["invocation"],
                 })
-                require(current["prompt_version"] == "quality-artifact-v4"
+                require(current["prompt_version"] == "quality-artifact-v5"
                         and current["schema_version"] == "quality-findings-v3",
                         "Quality response contract version mismatch.")
                 provenance(current["invocation"], "QUALITY_REVIEW")

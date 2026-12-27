@@ -120,13 +120,13 @@ class FakeQualityGatewayAdapter:
                 if item["kind"] in {"AS_IS", "BUSINESS_FINDING"}:
                     evidence = [{k: item[k] for k in ("source_id", "source_version")}]
                     break
-        prompt, schema = task.versions or ("quality-review-v1", "quality-findings-v1")
+        prompt, schema = task.versions or ("quality-review-v2", "quality-findings-v1")
         return AIResult(
             json.dumps({"findings": [{
-                "description": "Verify the process approval responsibility.",
+                "description": "Sprawdź, kto odpowiada za zatwierdzenie procesu.",
                 "category": "RESPONSIBILITY",
                 "severity": "BLOCKER",
-                "rationale": "Synthetic candidate for analyst review.",
+                "rationale": "Przykładowa uwaga do weryfikacji przez analityka.",
                 "confidence": 0.5,
                 "evidence_refs": evidence,
             }]}),
@@ -155,13 +155,13 @@ class QualityEngineAssessmentAdapter:
                     for ref in workflow_snapshot.get("evidence_refs", [])}
         if workflow_snapshot.get("schema_version") == 2:
             versions = ((ARTIFACT_PROMPT, SCHEMA_VERSION) if task.output_schema is not None
-                        else ("quality-artifact-v2", "quality-findings-v1"))
+                        else ("quality-artifact-v3", "quality-findings-v1"))
             task = replace(task, versions=versions)
             context_text, refs = quality_context(workflow_snapshot)
             evidence = set(refs)
         assessment = QualityAnalysisService(gateway, task).assess(
             confirmed_scope_facts(workflow_snapshot),
-            context_text or "No structured process facts.", evidence,
+            context_text or "Brak uporządkowanych informacji o procesie.", evidence,
         )
         payload = asdict(assessment)
         if workflow_snapshot.get("schema_version") == 2:

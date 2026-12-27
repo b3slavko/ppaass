@@ -9,11 +9,13 @@ const fieldByRule:Record<string,ScopeField> = {
 };
 const resultLabels:Record<string,string> = {
   PASS:"Spełniona", FAIL:"Niespełniona", INSUFFICIENT_EVIDENCE:"Brak potwierdzonej wartości",
+  NOT_APPLICABLE:"Nie dotyczy",
 };
 const gateLabels:Record<string,string> = {
   NO_FORMAL_BLOCKERS:"Można zamknąć analizę",
   MANDATORY_RULE_FAILED:"Reguła obowiązkowa niespełniona",
   INSUFFICIENT_EVIDENCE:"Uzupełnij i potwierdź wymagane pola zakresu",
+  CURRENT_ASSESSMENT_REQUIRED:"Uruchom aktualną ocenę jakości",
   ANALYST_CONFIRMED_BLOCKER:"Rozstrzygnij potwierdzoną blokadę",
 };
 const anchors:Record<string,string> = {
@@ -51,11 +53,16 @@ function QualityObservation({finding,active,locked,decide}: {
   decide:(decision:QualityDecision, reason:string, done:()=>void)=>void;
 }) {
   const [reason,setReason] = useState("");
+  // Keep the text of saved observations intact; localize the old canned fixture for display.
+  const legacyFixture = finding.description === "Verify the process approval responsibility."
+    && finding.rationale === "Synthetic candidate for analyst review.";
+  const description = legacyFixture ? "Sprawdź, kto odpowiada za zatwierdzenie procesu." : finding.description;
+  const rationale = legacyFixture ? "Przykładowa uwaga do weryfikacji przez analityka." : finding.rationale;
   const ref = finding.artifact_ref;
   const anchor = ref && anchors[ref.kind] ? anchors[ref.kind]+ref.id : undefined;
   return <li>
-    <strong>{finding.description}</strong>
-    <p>{active ? "Potwierdzona blokada" : "Obserwacja do oceny"} · {finding.rationale}</p>
+    <strong>{description}</strong>
+    <p>{active ? "Potwierdzona blokada" : "Obserwacja do oceny"} · {rationale}</p>
     {finding.next_action && <p>{finding.next_action}</p>}
     {ref && <p>{anchor ? <a href={"#"+anchor} onClick={()=>{
       const target = document.getElementById(anchor);
@@ -109,10 +116,15 @@ export function TrialQuality({view,record,locked,scope,confirmScope,review,decid
     {completed && <p className="workspace-completed" role="status">Analiza zamknięta · tylko do odczytu</p>}
     <Button variant="secondary" disabled={locked || (!record.snapshot.scope && !record.snapshot.turns)}
       onClick={review}>Uruchom ocenę jakości</Button>
-    {failure && <Alert variant="warning" role="alert">Nie zapisano nowej oceny · {failure.diagnostic ?? failure.code}.
+    {failure && <Alert variant="warning" role="alert">Nie zapisano nowej oceny.
       {failure.code==="AI_UNKNOWN_OUTCOME" ?
         " Dostawca mógł przetworzyć zapytanie. Ponów świadomie, jeśli potrzebujesz nowej oceny." :
-        " Sprawdź konfigurację dostawcy lub ponów ocenę po usunięciu błędu."}</Alert>}
+        " Sprawdź konfigurację dostawcy lub ponów ocenę po usunięciu błędu."}
+      <details>
+        <summary>Szczegóły techniczne</summary>
+        <code>{failure.diagnostic ?? failure.code}</code>
+      </details>
+    </Alert>}
     {current ? <>
       <p>Ocena wersji {current.assessed_state_version} · {current.provider} / {current.model}</p>
       {!!current.context_coverage?.omitted_artifacts && <Alert variant="warning" role="alert">

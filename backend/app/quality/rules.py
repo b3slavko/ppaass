@@ -12,6 +12,14 @@ RULES = (
 )
 
 
+_FACT_LABELS = {
+    "trigger": "Zdarzenie uruchamiające",
+    "outcome": "Rezultat procesu",
+    "roles": "Role odpowiedzialne",
+    "scope": "Granice procesu",
+}
+
+
 class RuleSetRegistry:
     def resolve(
         self,
@@ -30,24 +38,25 @@ class DeterministicRuleEvaluator:
         outcomes = []
         for rule in rules:
             value = facts.get(rule.required_fact)
+            label = _FACT_LABELS.get(rule.required_fact, rule.required_fact)
             if value is None or value == "" or value == []:
                 status = "INSUFFICIENT_EVIDENCE"
-                rationale = f"No validated evidence supplied for '{rule.required_fact}'."
+                rationale = f"Brak potwierdzonej wartości pola „{label}”."
             elif value is False:
                 status = "FAIL"
-                rationale = f"Validated process facts explicitly fail '{rule.required_fact}'."
+                rationale = f"Potwierdzone dane nie spełniają reguły dla pola „{label}”."
             elif isinstance(value, str) and value.strip().lower() in {
                 "unknown", "not known", "unsupported",
             }:
                 status = "INSUFFICIENT_EVIDENCE"
-                rationale = f"The '{rule.required_fact}' fact is explicitly unknown."
+                rationale = f"Wartość pola „{label}” oznaczono jako nieznaną."
             elif isinstance(value, str) and value.strip().lower() in {
                 "not applicable", "n/a",
             }:
                 status = "NOT_APPLICABLE"
-                rationale = "The analyst marked this fact not applicable."
+                rationale = f"Analityk oznaczył pole „{label}” jako niedotyczące procesu."
             else:
                 status = "PASS"
-                rationale = f"Validated process input contains '{rule.required_fact}'."
+                rationale = f"Pole „{label}” ma potwierdzoną wartość."
             outcomes.append(RuleOutcome(rule.rule_id, status, rationale))
         return tuple(outcomes)

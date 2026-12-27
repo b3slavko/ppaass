@@ -231,9 +231,15 @@ def test_pdf_to_quality_workflow(document_api):
     assessment = ready["snapshot"]["quality_assessment"]
     assert assessment["provider"] == "fake"
     assert assessment["model"] == "fixture-v1"
-    assert assessment["prompt_version"] == "quality-review-v1"
+    assert assessment["prompt_version"] == "quality-review-v2"
     assert assessment["schema_version"] == "quality-findings-v1"
     assert assessment["findings"][0]["verification_status"] == "UNVERIFIED_CANDIDATE"
+    assert assessment["findings"][0]["description"] == (
+        "Sprawdź, kto odpowiada za zatwierdzenie procesu."
+    )
+    assert assessment["findings"][0]["rationale"] == (
+        "Przykładowa uwaga do weryfikacji przez analityka."
+    )
     assert ready["snapshot"]["quality_gate"]["reason"] == "INSUFFICIENT_EVIDENCE"
     fact = ready["snapshot"]["confirmed_facts"][0]
     edit_url = url + "/process-facts/" + fact["fact_id"]
