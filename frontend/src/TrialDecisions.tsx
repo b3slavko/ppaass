@@ -149,11 +149,12 @@ function activeEntries(events:Props["events"]) {
   return [...entries.values()].filter(e=>e.status!=="WITHDRAWN");
 }
 
-export function ProposalCard({card,events,disabled,resolve,scope,openScope,evidence}: Omit<Props,"save"> & {
+export function ProposalCard({card,events,disabled,resolve,scope,openScope,evidence,turnVersion}: Omit<Props,"save"> & {
   card:Proposal;
   scope:Partial<Record<ScopeField, ScopeItem>>;
   openScope:(field:ScopeField)=>void;
   evidence?:ReactNode;
+  turnVersion?:number;
   resolve:(action:ProposalAction)=>void;
 }) {
   const [draft,setDraft] = useState<string>();
@@ -192,6 +193,12 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
     <div>{card.resolution?.action === "AUTO_LINK" ? "Dodatkowe źródło" :
       card.conflict ? "Sprzeczność do sprawdzenia" :
       card.previous ? "Proponowana zmiana" : "Nowe ustalenie"}</div>
+    {!card.resolution && card.knowledge_review?.disposition === "DEFERRED" &&
+      <p>Odroczone przez analityka — nadal do rozstrzygnięcia.</p>}
+    {!card.resolution && !card.knowledge_review && turnVersion && <details>
+      <summary>Odłóż do późniejszego przeglądu</summary>
+      <code>Odłóż propozycję: {card.id}@{turnVersion}</code>
+    </details>}
     {!card.resolution && card.knowledge_review_reason && <p>
       {card.knowledge_review_reason === "IDENTITY_OR_CONFLICT_REVIEW"
         ? "Sprawdź zgodność z wcześniejszymi ustaleniami."
