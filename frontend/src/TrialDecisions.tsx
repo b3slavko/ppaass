@@ -185,6 +185,11 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
     <strong>{title}</strong>
     <div>{card.conflict ? "Sprzeczność do sprawdzenia" :
       card.previous ? "Proponowana zmiana" : "Nowe ustalenie"}</div>
+    {!card.resolution && card.knowledge_review_reason && <p>
+      {card.knowledge_review_reason === "IDENTITY_OR_CONFLICT_REVIEW"
+        ? "Sprawdź zgodność z wcześniejszymi ustaleniami."
+        : "Wymaga przeglądu przed zapisem."}
+    </p>}
     {card.previous && <p><b>{card.previous.status==="OPEN" ? "Do wyjaśnienia" : "Poprzedni wpis"}</b> · {card.previous.text}</p>}
     <p><b>Proponowana treść</b> · {card.text}</p>
     {evidence ?? <details><summary>Źródło · wiadomość analityka</summary><p>{card.quote}</p></details>}
