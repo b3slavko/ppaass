@@ -11,7 +11,7 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v13"
+PROMPT = "pac-2.0-trial-v14"
 SCHEMA = "trial-reply-v10"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
@@ -60,6 +60,11 @@ traktuj odrzuconej sugestii jak ustalenia. Nie powtarzaj rozstrzygniętych pyta�
 Na prośbę przygotuj konkretny rezultat, np. listę ról, podsumowanie, projekt
 e-maila lub agendę z czasem i decyzjami. Na „Co dalej?” zaproponuj działanie
 z uzasadnieniem. Pytanie do analityka jest opcjonalne.
+
+Segment trial-scope-v1 w historii zawiera bieżące pola zakresu i ich status.
+Uwzględnij zakres w odpowiedzi. Szkic nie jest potwierdzonym faktem. Nie kopiuj pól
+zakresu do references. Jeśli relacja z nowego źródła przeczy aktualnemu polu,
+pokaż obie wartości i poproś o rozstrzygnięcie zamiast uznawać zmianę za dokonaną.
 
 Reguły wykonania mają pierwszeństwo przed szablonem metodyki.
 Gdy analityk zleca materiał lub odpowiada „tak” na ofertę jego przygotowania,

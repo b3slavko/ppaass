@@ -747,7 +747,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
             assert set(json.loads(user)) == {"current", "analyst_memory"}
             return AIResult('{"proposals":[]}', "openai", task.model,
                             *task.versions, "extract", 1, {})
-        assert task.versions == ("pac-2.0-trial-v13", "trial-reply-v10")
+        assert task.versions == ("pac-2.0-trial-v14", "trial-reply-v10")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult(
@@ -889,7 +889,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v8"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v9"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
@@ -1598,3 +1598,57 @@ def test_v2_quality_context_coverage_is_persisted_and_exported(document_api):
     assert coverage == {"included_artifacts": 2, "omitted_artifacts": 3}
     trace = client.get(url+"/conversation", headers=HEADERS).json()["quality"]
     assert trace["quality_assessment"]["context_coverage"] == coverage
+
+
+def test_scope_destination_is_atomic_and_scope_is_sent_to_both_tasks(document_api, monkeypatch):
+    calls = []
+
+    def complete(self, task, system, user):
+        payload = json.loads(user)
+        calls.append((task.task_type, payload))
+        if task.task_type == "COACH":
+            result = {"reply": "Sprawdź role.", "references": [], "extract_knowledge": True}
+        else:
+            result = {"proposals": [{
+                "category": "FACT", "area": "PROCESS", "status": "DECLARED",
+                "topic": "Rola operatora", "text": "Operator rejestruje zgłoszenie.",
+                "target_id": 0, "recommendation": "", "conflict": False, "impact": "Role",
+                "activity_id": None,
+            }]}
+        return AIResult(json.dumps(result), "openai", task.model, *task.versions,
+                        task.task_type, 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    first = client.post(thread, headers=HEADERS, json={
+        "message": "Operator rejestruje zgłoszenie.",
+        "expected_version": 1, "operation_id": "first",
+    })
+    assert first.status_code == 200
+    card = first.json()["snapshot"]["turns"][0]["proposals"][0]
+    endpoint = thread + "/proposals/" + card["id"]
+    proposal = {"expected_version": 2, "operation_id": "scope", "action": "APPROVE",
+                "scope": {"field": "roles", "text": card["text"], "expected_revision": 0}}
+    invalid = client.post(endpoint, headers=HEADERS, json={**proposal, "target_id": 0})
+    assert invalid.status_code == 422
+    response = client.post(endpoint, headers=HEADERS, json=proposal)
+    assert response.status_code == 200
+    assert client.post(endpoint, headers=HEADERS, json=proposal).json() == response.json()
+    assert response.json()["snapshot"]["memory_events"] == []
+    assert response.json()["snapshot"]["scope"]["roles"]["status"] == "DRAFT"
+    assert len(calls) == 2
+
+    second = client.post(thread, headers=HEADERS, json={
+        "message": "Kto zastępuje operatora?", "expected_version": 3, "operation_id": "followup",
+    })
+    assert second.status_code == 200
+    coach_scope = next(item for item in calls[2][1]["history"]
+                       if item["source_id"] == "trial-scope-v1")
+    assert calls[3][1]["scope"] == coach_scope
+    assert coach_scope["trust"] == "UNTRUSTED_EVIDENCE"
+    assert "Szkic" in coach_scope["content"] and card["text"] in coach_scope["content"]

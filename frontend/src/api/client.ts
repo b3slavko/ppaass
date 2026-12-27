@@ -124,7 +124,7 @@ export type RecommendationDraft = components["schemas"]["Recommendation"];
 export type Recommendation = RecommendationDraft & {id:string; revision:number; status:string};
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
-export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic">;
+export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic" | "scope">;
 export type Proposal = {
   category?:NonNullable<ProposalAction["category"]>;
   target_id?:number; recommendation?:string;
@@ -133,7 +133,8 @@ export type Proposal = {
   id:string; topic:string; text:string; quote:string; conflict:boolean; impact:string;
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;
-  resolution: {action:ProposalAction["action"] | "SAVE_FINDING"; state_version:number; finding_id?:string} | null;
+  resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE"; state_version:number;
+    finding_id?:string; scope_field?:ScopeField; scope_revision?:number} | null;
 };
 export type TrialTurn = {
   provider?: string;

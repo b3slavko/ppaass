@@ -1,6 +1,8 @@
 import {Button, Form, Alert} from "react-bootstrap";
 import {useState} from "react";
-import type {MemoryEdit, Proposal, ProposalAction} from "./api/client";
+import type {MemoryEdit, Proposal, ProposalAction, ScopeField, ScopeItem} from "./api/client";
+import { ScopeProposalEditor } from "./ScopeProposalEditor";
+import { scopeLabels } from "./scope-fields";
 
 const topics = new Map(Object.entries({
   deadline: "Termin i harmonogram", scope: "Zakres", metrics: "Mierniki",
@@ -142,17 +144,21 @@ function activeEntries(events:Props["events"]) {
   return [...entries.values()].filter(e=>e.status!=="WITHDRAWN");
 }
 
-export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> & {
+export function ProposalCard({card,events,disabled,resolve,scope,openScope}: Omit<Props,"save"> & {
   card:Proposal;
+  scope:Partial<Record<ScopeField, ScopeItem>>;
+  openScope:(field:ScopeField)=>void;
   resolve:(action:ProposalAction)=>void;
 }) {
   const [draft,setDraft] = useState<string>();
+  const [scopeEditor, setScopeEditor] = useState(false);
   const area = areaOf(card);
   const [status,setStatus] = useState<Status>(card.status ?? "OPEN");
   const stale = events.some(e=>areaOf(e)===area && e.topic.toLowerCase()===card.topic.toLowerCase() &&
     e.state_version>card.base_version);
   const applied = events.find(e=>e.state_version===card.resolution?.state_version);
   const title = topics.get(card.topic) ?? card.topic;
+  const savedField = card.resolution?.scope_field;
   const entries = activeEntries(events);
   const [category,setCategory] = useState(card.category);
   const [group,setGroup] = useState<Area>(area);
@@ -184,9 +190,20 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
     {card.recommendation && <p><b>Proponowane działanie</b> · {card.recommendation}</p>}
     <p><b>Możliwy wpływ</b> · {card.impact}</p>
     {applied && <p>Zapisano w „{areas[areaOf(applied)]}” · {topics.get(applied.topic) ?? applied.topic}</p>}
-    {card.resolution ? <p className="trial-result">{applied ?
+    {savedField ? <p className="trial-result">
+      Zapisano w zakresie · wersja {card.resolution?.scope_revision} ·{" "}
+      <a href={"#scope-"+savedField} onClick={event => {event.preventDefault(); openScope(savedField);}}>
+        {scopeLabels[savedField]}
+      </a>
+    </p> : card.resolution ? <p className="trial-result">{applied ?
       "Zatwierdzono w wersji "+applied.state_version+" · "+(applied.status==="WITHDRAWN" ? "" : statuses[applied.status])+" · "+applied.text : "Odrzucono"}</p> : <>
-      {area==="LEGACY" ? <p>Dodaj wpis ręcznie we właściwym obszarze.</p> : stale ? <p>Wpis zmienił się później. Ta propozycja jest nieaktualna.</p> :
+      {area!=="LEGACY" && !scopeEditor &&
+        <Button variant="secondary" disabled={disabled} onClick={()=>setScopeEditor(true)}>
+          Uzupełnij zakres
+        </Button>}
+      {scopeEditor ? <ScopeProposalEditor card={card} scope={scope} disabled={disabled}
+        save={resolve} cancel={()=>setScopeEditor(false)}/> :
+        area==="LEGACY" ? <p>Dodaj wpis ręcznie we właściwym obszarze.</p> : stale ? <p>Wpis zmienił się później. Ta propozycja jest nieaktualna.</p> :
         <>
           <label>Obszar zapisu<Form.Select disabled={disabled} value={group} onChange={e=>{
             setGroup(e.target.value as Area); setTarget(0);

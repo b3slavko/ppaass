@@ -2,10 +2,8 @@ import {Button, Form, Alert} from "react-bootstrap";
 import {useState} from "react";
 import type {QualityDecision, QualityFinding, ScopeField, ScopeItem, WorkflowRecord} from "./api/client";
 
-const scopeLabels = {
-  trigger:"Zdarzenie uruchamiające", outcome:"Rezultat procesu",
-  roles:"Role odpowiedzialne", boundary:"Granice procesu", purpose:"Cel analizy",
-} satisfies Record<ScopeField,string>;
+import { scopeLabels } from "./scope-fields";
+
 const fieldByRule:Record<string,ScopeField> = {
   "PROC-001":"trigger","PROC-002":"outcome","PROC-003":"roles","PROC-004":"boundary",
 };

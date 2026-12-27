@@ -3,6 +3,7 @@ import re
 from collections import Counter
 
 from app.agent.trial_memory import area_of, register
+from app.agent.trial_scope import scope_summary
 
 AREAS = {"ANALYSIS": "Organizacja analizy", "PROCESS": "Analizowany proces"}
 STATUSES = {
@@ -30,7 +31,7 @@ def summary_request(message: str) -> bool:
     ))
 
 
-def register_summary(events: list[dict]) -> str:
+def register_summary(events: list[dict], scope: dict | None = None) -> str:
     current = [e for e in register(events).values() if e["status"] != "WITHDRAWN"]
     counts = Counter(e["status"] for e in current if e["area"] in AREAS)
     lines = [f"Aktywne ustalenia ({counts.total()})"]
@@ -45,6 +46,8 @@ def register_summary(events: list[dict]) -> str:
     pending = len(current) - counts.total()
     if pending:
         lines.append(f"Poza bilansem · do klasyfikacji ({pending})")
+    if scope:
+        lines.extend(["", "Zakres procesu", scope_summary(scope)])
     return "\n".join(lines)
 
 

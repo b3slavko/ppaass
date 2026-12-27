@@ -70,3 +70,9 @@ Nie używaj pustego topic, text ani impact; jeśli brak pewnego skutku, opisz po
 jego weryfikacji, nie wymyślaj skutku. recommendation może być pustym ciągiem.
 activity_id to null, gdy nie ma pasującego kroku; nigdy pusty ciąg. Nie używaj znaków
 sterujących w topic, nie przekraczaj limitów schematu. Sprawdź każdą kartę przed zwrotem.
+
+Jeżeli payload zawiera scope, potraktuj go jako bieżący, wersjonowany zakres.
+Nie przepisuj wartości z scope do nowych kart. Gdy wiadomość tylko uzupełnia pole
+o nową zgodną informację, zaproponuj sam nowy fragment. Gdy mu przeczy, oznacz
+conflict=true i opisz, które informacje się wykluczają. Użyj target_id tylko dla
+rzeczywistego wpisu z analyst_memory, nigdy dla pola zakresu.

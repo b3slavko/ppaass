@@ -5,11 +5,12 @@ from importlib.resources import files
 
 from app.agent.context import FINDING_REQUEST_SOURCE, TaskContext
 from app.agent.trial_proposals import EXTRACTION_SCHEMA, validate_cards
+from app.agent.trial_scope import SCOPE_SOURCE_ID
 from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, TaskModel
 from app.config import settings
 
-PROMPT = "knowledge-extractor-v8"
+PROMPT = "knowledge-extractor-v9"
 SCHEMA = "knowledge-cards-v3"
 SYSTEM = files("app.agent").joinpath("extractor.md").read_text(encoding="utf-8")
 
@@ -34,6 +35,11 @@ def extract(context: TaskContext):
              "sources": [current.source_id] + (["trial-decisions-v3"] if entries else [])}
     if activities:
         trace["sources"].append("trial-activities-v1")
+    scope = next((segment for segment in context.segments
+                  if segment.source_id == SCOPE_SOURCE_ID), None)
+    if scope:
+        payload["scope"] = asdict(scope)
+        trace["sources"].append(SCOPE_SOURCE_ID)
     try:
         task = extraction_task()
         result = AIGateway().invoke(task, SYSTEM, json.dumps(payload, ensure_ascii=False))

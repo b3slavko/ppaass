@@ -170,3 +170,34 @@ def test_revised_finding_reopens_confirmed_recommendation():
     assert rec["status"] == "DRAFT"
     domain.decide("RECOMMENDATION", rec["id"], 2, "CONFIRM")
     assert rec["status"] == "CONFIRMED"
+
+
+def test_scope_proposal_requires_current_revision_and_keeps_source_history():
+    from app.agent.trial_scope import save_scope_proposal
+
+    domain = ArtifactSnapshot({}, "analyst")
+    domain.put_scope("roles", "Operator registers the request.", 0)
+    domain.decide("SCOPE", "roles", 1, "CONFIRM")
+    card = {"id": "p1", "text": "Supervisor assigns the work.", "conflict": True,
+            "resolution": None}
+    turns = [{"id": "t1", "proposals": [card]}]
+    stamp = {"state_version": 7}
+    data = {"action": "APPROVE", "proposal_id": "p1", "text": None, "scope": {
+        "field": "roles", "text": "Operator registers it. Supervisor assigns the work.",
+        "expected_revision": 0, "conflict_resolved": True,
+    }}
+    with pytest.raises(WorkflowConflict):
+        save_scope_proposal(domain, turns, data, stamp)
+    assert card["resolution"] is None
+    data["scope"].update(expected_revision=1, conflict_resolved=False)
+    with pytest.raises(WorkflowPolicyError):
+        save_scope_proposal(domain, turns, data, stamp)
+    data["scope"]["conflict_resolved"] = True
+    save_scope_proposal(domain, turns, data, stamp)
+    current = domain.snapshot["scope"]["roles"]
+    assert current["text"] == data["scope"]["text"]
+    assert current["revision"] == 2 and current["status"] == "DRAFT"
+    assert current["proposal_source"] == {"turn_id": "t1", "proposal_id": "p1"}
+    assert domain.snapshot["artifact_history"][-1]["text"] == "Operator registers the request."
+    assert card["resolution"]["scope_revision"] == 2
+    assert "roles" not in confirmed_scope_facts(domain.snapshot)

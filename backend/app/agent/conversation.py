@@ -19,6 +19,7 @@ from app.agent.trial_register import (
     rejection_notice,
     summary_request,
 )
+from app.agent.trial_scope import SCOPE_SOURCE_ID, save_scope_proposal, scope_summary
 from app.ai.gateway import AIError
 from app.config import settings
 
@@ -115,6 +116,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             save_trial_finding(service, context.project_id, domain, turns, data, stamp)
         elif "restore_version" in data:
             restore(events, data["restore_version"], stamp)
+        elif "scope" in data and "proposal_id" in data:
+            save_scope_proposal(domain, turns, data, stamp)
         elif "proposal_id" in data:
             resolve(turns, events, data, stamp)
         else:
@@ -137,6 +140,9 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         memory = decision_context(events)
         activities = activity_context(snapshot)
         budget = MAX_CONTEXT_CHARS - len(message) - len(memory) - len(activities)
+        scope = snapshot.get("scope", {})
+        scope_context = scope_summary(scope, min(budget, 2000))
+        budget -= len(scope_context)
         segments = [
             {"project_id": context.project_id, "source_id": source,
              "source_version": str(version), "content": content}
@@ -146,6 +152,11 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             segments.append({
                 "project_id": context.project_id, "source_id": "trial-activities-v1",
                 "source_version": str(version), "content": activities,
+            })
+        if scope_context:
+            segments.append({
+                "project_id": context.project_id, "source_id": SCOPE_SOURCE_ID,
+                "source_version": str(version), "content": scope_context,
             })
         if memory:
             segments.append({
@@ -167,8 +178,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         try:
             if local:
                 result = CandidateSuggestions(
-                    (register_summary(events),), provider="register", model="local",
-                    prompt_version="register-v1", schema_version="register-text-v1",
+                    (register_summary(events, scope),), provider="register", model="local",
+                    prompt_version="register-v2", schema_version="register-text-v1",
                 )
             elif mode == "mock":
                 result = mock_reply(message, turns, json.loads(activities) if activities else ())

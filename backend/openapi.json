@@ -807,6 +807,16 @@
             "title": "Operation Id",
             "type": "string"
           },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScopeProposalTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "anyOf": [
               {
@@ -949,6 +959,45 @@
           "decision"
         ],
         "title": "ReviewRequest",
+        "type": "object"
+      },
+      "ScopeProposalTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "conflict_resolved": {
+            "default": false,
+            "title": "Conflict Resolved",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "field": {
+            "enum": [
+              "purpose",
+              "trigger",
+              "outcome",
+              "boundary",
+              "roles"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "text",
+          "expected_revision"
+        ],
+        "title": "ScopeProposalTarget",
         "type": "object"
       },
       "ScopeRequest": {
@@ -1297,6 +1346,19 @@
               }
             ],
             "title": "Quality"
+          },
+          "scope": {
+            "additionalProperties": true,
+            "title": "Scope",
+            "type": "object"
+          },
+          "scope_history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Scope History",
+            "type": "array"
           },
           "state_version": {
             "title": "State Version",

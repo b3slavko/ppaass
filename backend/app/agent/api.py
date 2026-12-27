@@ -14,6 +14,7 @@ from app.agent.service import AgentWorkflowService
 from app.agent.trial_coach import readiness
 from app.agent.trial_proposals import Area, BusinessStatus, Category, Topic
 from app.agent.trial_register import register_summary
+from app.agent.trial_scope import ScopeField
 from app.agent.versioned_quality import apply_quality
 from app.auth.context import (
     LocalProjectMembershipResolver,
@@ -94,7 +95,7 @@ def get_context(
 def serialize(record):
     snapshot = record.snapshot
     if "turns" in snapshot:
-        summary = register_summary(snapshot.get("memory_events", []))
+        summary = register_summary(snapshot.get("memory_events", []), snapshot.get("scope"))
         snapshot = {**snapshot, "register_summary": summary}
     if snapshot.get("schema_version") == 2:
         snapshot = {**snapshot, "next_action": asdict(
@@ -253,7 +254,7 @@ def decide_quality_finding(
 
 
 class ScopeRequest(ArtifactCommandRequest):
-    field: Literal["purpose", "trigger", "outcome", "boundary", "roles"]
+    field: ScopeField
     text: str = Field(min_length=1, max_length=4000)
     expected_revision: int = Field(ge=0, strict=True)
 
@@ -501,6 +502,15 @@ def create_trial_finding(
     ))
 
 
+class ScopeProposalTarget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: ScopeField
+    text: str = Field(min_length=1, max_length=4000)
+    expected_revision: int = Field(ge=0, strict=True)
+    conflict_resolved: bool = Field(default=False, strict=True)
+
+
 class ResolveProposalRequest(ArtifactCommandRequest):
     action: Literal["APPROVE", "REJECT"]
     target_id: int | None = Field(default=None, ge=0, strict=True)
@@ -510,6 +520,7 @@ class ResolveProposalRequest(ArtifactCommandRequest):
     topic: Topic | None = None
     status: BusinessStatus | None = None
     text: str | None = Field(default=None, min_length=1, max_length=500)
+    scope: ScopeProposalTarget | None = None
 
 
 @router.post("/{workflow_id}/conversation/proposals/{proposal_id}", response_model=WorkflowResponse)
@@ -533,6 +544,8 @@ class TrialExport(BaseModel):
     state_version: int
     turns: list[dict[str, object]]
     quality: dict[str, object] | None = None
+    scope: dict[str, object] = Field(default_factory=dict)
+    scope_history: list[dict[str, object]] = Field(default_factory=list)
 
 
 @router.get("/{workflow_id}/conversation")
@@ -550,7 +563,10 @@ def export_trial(
     ) if snapshot.get(key)}
     return TrialExport(workflow_id=record.id, state_version=record.state_version,
                        memory_events=snapshot.get("memory_events", []),
-                       turns=snapshot.get("turns", []), quality=quality or None)
+                       turns=snapshot.get("turns", []), quality=quality or None,
+                       scope=snapshot.get("scope", {}),
+                       scope_history=[item for item in snapshot.get("artifact_history", [])
+                                      if item["kind"] == "SCOPE"])
 
 
 @router.get("/trial/mode")
