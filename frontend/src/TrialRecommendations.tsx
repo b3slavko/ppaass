@@ -34,8 +34,8 @@ function DraftFields({findings,item,save,disabled,cancel}: {
         value={benefit} onChange={event=>setBenefit(event.target.value)}/></label>
       <label>Warunki wdrożenia i kompromisy<Form.Control as="textarea" required maxLength={4000}
         value={tradeoff} onChange={event=>setTradeoff(event.target.value)}/></label>
-      <Button type="submit" variant="outline-primary" disabled={!valid}>{item ? "Zapisz nową wersję rekomendacji" : "Zapisz szkic rekomendacji"}</Button>
-      <Button variant="outline-primary" type="button" onClick={cancel}>Anuluj</Button>
+      <Button type="submit" variant="secondary" disabled={!valid}>{item ? "Zapisz nową wersję rekomendacji" : "Zapisz szkic rekomendacji"}</Button>
+      <Button variant="secondary" type="button" onClick={cancel}>Anuluj</Button>
     </fieldset>
   </Form>;
 }
@@ -57,7 +57,7 @@ export function RecommendationsPanel({findings,items,history,disabled,save,confi
     {!confirmed.length && <p>Potwierdź ustalenie biznesowe, aby przygotować rekomendację.</p>}
     {creating ? <DraftFields findings={confirmed} disabled={disabled} save={save}
       cancel={()=>setCreating(false)}/> :
-      <Button variant="outline-primary" disabled={disabled || !confirmed.length} onClick={()=>setCreating(true)}>Dodaj rekomendację</Button>}
+      <Button variant="secondary" disabled={disabled || !confirmed.length} onClick={()=>setCreating(true)}>Dodaj rekomendację</Button>}
     {items.map(item=>{
       const prior = history.filter(old=>old.id===item.id);
       const needsReview = item.status==="DRAFT" && prior.some(old=>old.status==="CONFIRMED");
@@ -80,8 +80,8 @@ export function RecommendationsPanel({findings,items,history,disabled,save,confi
         {editing===item.id ? <DraftFields key={item.revision} item={item} findings={confirmed}
           disabled={disabled} save={save} cancel={()=>setEditing(undefined)}/> : <>
           {(item.status==="DRAFT" || item.status==="CONFIRMED") &&
-            <Button variant="outline-primary" disabled={disabled} onClick={()=>setEditing(item.id)}>Edytuj rekomendację</Button>}
-          {item.status==="DRAFT" && <Button variant="outline-primary" disabled={disabled || !canConfirm}
+            <Button variant="secondary" disabled={disabled} onClick={()=>setEditing(item.id)}>Edytuj rekomendację</Button>}
+          {item.status==="DRAFT" && <Button variant="secondary" disabled={disabled || !canConfirm}
             onClick={()=>confirm(item)}>Potwierdź rekomendację</Button>}
         </>}
         {prior.length>0 && <details><summary>Historia rekomendacji</summary>

@@ -33,7 +33,7 @@ function PagePreview({source, read, context}: {source:TrialSource; read:PageRead
     }
   }
   return <>
-    <Button variant="outline-primary" ref={trigger} type="button" aria-expanded={open} disabled={busy} onClick={()=>void inspect()}>
+    <Button variant="secondary" ref={trigger} type="button" aria-expanded={open} disabled={busy} onClick={()=>void inspect()}>
       Odczytaj stronę {source.page_number}
     </Button>
     {open && <section className="evidence-inspector" aria-label="Podgląd źródła">
@@ -45,7 +45,7 @@ function PagePreview({source, read, context}: {source:TrialSource; read:PageRead
       {busy && <p role="status">Odczyt wskazanej wersji…</p>}
       {result && ("error" in result ? <Alert variant="warning" role="alert">Źródło niedostępne. Nie zastąpiono go inną wersją.</Alert> :
         <pre className="trial-register">{result.text}</pre>)}
-      <Button variant="outline-primary" type="button" onClick={close}>Wróć do artefaktu</Button>
+      <Button variant="secondary" type="button" onClick={close}>Wróć do artefaktu</Button>
     </section>}
   </>;
 }
@@ -133,7 +133,7 @@ export function FindingsPanel({section,activities,findings,history,disabled,add,
     }}>
       <label>Nazwa kroku AS-IS<Form.Control maxLength={120} value={label}
         onChange={event=>setLabel(event.target.value)} disabled={disabled}/></label>
-      <Button type="submit" variant="outline-primary" disabled={disabled || !label.trim()}>Dodaj krok AS-IS</Button>
+      <Button type="submit" variant="secondary" disabled={disabled || !label.trim()}>Dodaj krok AS-IS</Button>
     </Form></>}
     {section!=="process" && findings.length>0 && <h2>Ustalenia biznesowe</h2>}
     {findings.map(item=><FindingView key={item.id+"/"+item.revision} item={item}
@@ -162,10 +162,10 @@ function FindingView({item,activities,history,disabled,read,confirm,edit}: {
     {item.status==="DRAFT" && item.source_refs.length>0 && <>
       <Form.Check id={`reviewed-source-${item.id}`} type="checkbox" aria-label="Sprawdziłem źródła" checked={reviewed} disabled={disabled}
         onChange={event=>setReviewed(event.target.checked)} label="Sprawdziłem źródła"/>
-      <Button variant="outline-primary" disabled={disabled || !reviewed} onClick={()=>confirm(item)}>Potwierdź ustalenie</Button>
+      <Button variant="secondary" disabled={disabled || !reviewed} onClick={()=>confirm(item)}>Potwierdź ustalenie</Button>
     </>}
     {(item.status==="DRAFT" || item.status==="CONFIRMED") && (problem===undefined ?
-      <Button variant="outline-primary" disabled={disabled} onClick={()=>setProblem(item.problem)}>Edytuj ustalenie biznesowe</Button> :
+      <Button variant="secondary" disabled={disabled} onClick={()=>setProblem(item.problem)}>Edytuj ustalenie biznesowe</Button> :
       <Form onSubmit={event=>{
         event.preventDefault();
         if (problem.trim() && problem.trim()!==item.problem) {
@@ -175,10 +175,10 @@ function FindingView({item,activities,history,disabled,read,confirm,edit}: {
         <label>Nowa treść ustalenia<Form.Control as="textarea" maxLength={4000} value={problem}
           disabled={disabled} onChange={event=>setProblem(event.target.value)} required/></label>
         <p>Nowa wersja wymaga ponownego potwierdzenia. Potwierdzone rekomendacje wrócą do przeglądu.</p>
-        <Button type="submit" variant="outline-primary" disabled={disabled || !problem.trim() || problem.trim()===item.problem}>
+        <Button type="submit" variant="secondary" disabled={disabled || !problem.trim() || problem.trim()===item.problem}>
           Zapisz nową wersję ustalenia
         </Button>
-        <Button variant="outline-primary" type="button" disabled={disabled} onClick={()=>setProblem(undefined)}>Anuluj</Button>
+        <Button variant="secondary" type="button" disabled={disabled} onClick={()=>setProblem(undefined)}>Anuluj</Button>
       </Form>)}
     {history.length>0 && <details><summary>Historia wersji</summary>
       <ul>{history.map(old=><li key={old.revision}>Wersja {old.revision} · {old.problem}</li>)}</ul>

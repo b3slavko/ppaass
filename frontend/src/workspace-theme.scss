@@ -1,5 +1,90 @@
-$primary: #086956;
-$body-color: #152f42;
-$border-radius: .625rem;
+@use "sass:map";
+
+$agile-growth: (
+  "bg-canvas": #FFFFFF,
+  "bg-surface": #F4F6F8,
+  "bg-surface-hover": #E9EEF2,
+  "border-subtle": #E5E7EB,
+  "border-strong": #D1D5DB,
+  "text-primary": #111827,
+  "text-secondary": #4B5563,
+  "text-muted": #6B7280,
+  "text-on-brand": #FFFFFF,
+  "brand-primary": #4F46E5,
+  "brand-primary-hover": #4338CA,
+  "brand-primary-soft": #EEF2FF,
+  "accent-secondary": #10B981,
+  "accent-secondary-soft": #ECFDF5,
+  "text-positive": #047857,
+  "status-warning": #F59E0B,
+  "status-warning-soft": #FFFBEB,
+  "status-error": #EF4444,
+  "status-error-soft": #FEF2F2,
+  "status-info": #3B82F6,
+  "status-info-soft": #EFF6FF,
+);
+
+$enable-dark-mode: false;
+$primary: map.get($agile-growth, "brand-primary");
+$secondary: map.get($agile-growth, "text-secondary");
+$success: map.get($agile-growth, "accent-secondary");
+$warning: map.get($agile-growth, "status-warning");
+$danger: map.get($agile-growth, "status-error");
+$info: map.get($agile-growth, "status-info");
+$body-bg: map.get($agile-growth, "bg-canvas");
+$body-color: map.get($agile-growth, "text-primary");
+$body-secondary-color: $secondary;
+$body-tertiary-bg: map.get($agile-growth, "bg-surface");
+$border-color: map.get($agile-growth, "border-subtle");
+$border-radius: 8px;
+$btn-font-weight: 600;
+$link-hover-color: map.get($agile-growth, "brand-primary-hover");
+$input-placeholder-color: map.get($agile-growth, "text-muted");
+$input-focus-border-color: map.get($agile-growth, "border-strong");
+
 @import "bootstrap/scss/bootstrap";
 @import "bootstrap-icons/font/bootstrap-icons.css";
+
+:root {
+  @each $name, $value in $agile-growth {
+    --#{$name}: #{$value};
+  }
+  --card-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
+
+.btn-primary {
+  --bs-btn-color: var(--text-on-brand);
+  --bs-btn-hover-color: var(--text-on-brand);
+  --bs-btn-hover-bg: var(--brand-primary-hover);
+  --bs-btn-hover-border-color: var(--brand-primary-hover);
+  --bs-btn-active-bg: var(--brand-primary-hover);
+  --bs-btn-active-border-color: var(--brand-primary-hover);
+}
+
+.btn-secondary {
+  --bs-btn-color: var(--text-primary);
+  --bs-btn-bg: var(--bg-canvas);
+  --bs-btn-border-color: var(--border-subtle);
+  --bs-btn-hover-color: var(--text-primary);
+  --bs-btn-hover-bg: var(--bg-surface);
+  --bs-btn-hover-border-color: var(--border-subtle);
+  --bs-btn-active-color: var(--text-primary);
+  --bs-btn-active-bg: var(--bg-surface-hover);
+  --bs-btn-active-border-color: var(--border-strong);
+  --bs-btn-disabled-color: var(--text-primary);
+  --bs-btn-disabled-bg: var(--bg-canvas);
+  --bs-btn-disabled-border-color: var(--border-subtle);
+  --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+.alert-warning {
+  --bs-alert-color: var(--text-primary);
+  --bs-alert-bg: var(--status-warning-soft);
+  --bs-alert-border-color: var(--status-warning);
+}
+
+.alert-danger {
+  --bs-alert-color: var(--text-primary);
+  --bs-alert-bg: var(--status-error-soft);
+  --bs-alert-border-color: var(--status-error);
+}

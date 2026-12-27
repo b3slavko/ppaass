@@ -76,7 +76,7 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
             <strong>{name}</strong> · {item.status!=="WITHDRAWN" && statuses[item.status]}
             {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
-            <Button variant="outline-primary" disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
+            <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
               {group==="LEGACY" ? "Przejrzyj" : "Edytuj"} · {name}
             </Button>
           </div>;
@@ -84,17 +84,17 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
       </div>;
     })}
     {versions.length>0 && <>
-      <Button variant="outline-primary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
+      <Button variant="secondary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
       {history && versions.slice().reverse().map(v=><div key={v.state_version}>
         <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
         <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && statuses[v.status]}</p>
         <p>{v.text}</p>
-        <Button variant="outline-primary" disabled={disabled || !!edit} onClick={()=>{
+        <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>{
           if (confirm("Przywrócić tę wersję jako bieżącą? Obecna trafi do historii.")) restore(v.state_version);
         }}>Przywróć wersję {v.state_version}</Button>
       </div>)}
     </>}
-    {!edit ? <Button variant="outline-primary" disabled={disabled} onClick={()=>select(
+    {!edit ? <Button variant="secondary" disabled={disabled} onClick={()=>select(
       [...topics.keys()].find(t=>!current.has(t)) ?? ""
     )}>Dodaj ustalenie</Button> :
       <fieldset disabled={disabled}>
@@ -120,8 +120,8 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
           onChange={e=>setEdit({...edit,text:e.target.value})}/></label>
         <small>{edit.text.length}/500 · Jeden wpis na temat. Historia zmian pozostaje w eksporcie.</small>
         <Button variant="primary" className="send" disabled={!edit.text.trim() || !topicName || topicName.toLowerCase()==="analyst_memory" || duplicate} onClick={()=>save({...edit,topic:topicName},done)}>Zapisz ustalenie</Button></>}
-        <Button variant="outline-primary" onClick={done}>Anuluj</Button>
-        {current.has(edit.topic) && <Button variant="outline-primary" onClick={()=>{
+        <Button variant="secondary" onClick={done}>Anuluj</Button>
+        {current.has(edit.topic) && <Button variant="secondary" onClick={()=>{
           if (confirm("Wycofać wpis z bieżących ustaleń? Historia pozostanie w próbie.")) {
             save({area,topic:edit.topic,status:"WITHDRAWN",text:""},done);
           }
@@ -220,11 +220,11 @@ export function ProposalCard({card,events,disabled,resolve}: Omit<Props,"save"> 
             onClick={approve}>
             {selected ? "Zastąp istniejące" : "Dodaj ustalenie"}
           </Button>
-          <Button variant="outline-primary" disabled={disabled} onClick={()=>setDraft(draft===undefined ? card.text : undefined)}>
+          <Button variant="secondary" disabled={disabled} onClick={()=>setDraft(draft===undefined ? card.text : undefined)}>
             {draft===undefined ? "Edytuj" : "Anuluj edycję"}
           </Button>
         </>}
-      <Button variant="outline-primary" disabled={disabled} onClick={()=>resolve({action:"REJECT"})}>Odrzuć propozycję</Button>
+      <Button variant="secondary" disabled={disabled} onClick={()=>resolve({action:"REJECT"})}>Odrzuć propozycję</Button>
     </>}
   </section>;
 }

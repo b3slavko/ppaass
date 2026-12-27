@@ -31,19 +31,19 @@ function ScopeFieldEditor({field,item,locked,save,confirm}: {
     <strong>{scopeLabels[field]}</strong>
     <p>{item ? item.text+" · "+(item.status==="CONFIRMED" ? "Potwierdzone" : "Szkic") : "Brak wpisu"}</p>
     {draft === undefined ? <>
-      <Button variant="outline-primary" disabled={locked} onClick={()=>setDraft(item?.text ?? "")}>
+      <Button variant="secondary" disabled={locked} onClick={()=>setDraft(item?.text ?? "")}>
         {item ? "Edytuj" : "Uzupełnij"} · {scopeLabels[field]}
       </Button>
       {item?.status==="DRAFT" &&
-        <Button variant="outline-primary" disabled={locked} onClick={confirm}>Potwierdź · {scopeLabels[field]}</Button>}
+        <Button variant="secondary" disabled={locked} onClick={confirm}>Potwierdź · {scopeLabels[field]}</Button>}
     </> : <Form onSubmit={event=>{
       event.preventDefault();
       if (!locked && draft.trim()) save(draft.trim(),()=>setDraft(undefined));
     }}>
       <label>{scopeLabels[field]}<Form.Control as="textarea" maxLength={4000} value={draft} disabled={locked}
         onChange={event=>setDraft(event.target.value)} required/></label>
-      <Button type="submit" variant="outline-primary" disabled={locked || !draft.trim()}>Zapisz zakres</Button>
-      <Button variant="outline-primary" type="button" disabled={locked} onClick={()=>setDraft(undefined)}>Anuluj</Button>
+      <Button type="submit" variant="secondary" disabled={locked || !draft.trim()}>Zapisz zakres</Button>
+      <Button variant="secondary" type="button" disabled={locked} onClick={()=>setDraft(undefined)}>Anuluj</Button>
     </Form>}
   </div>;
 }
@@ -67,11 +67,11 @@ function QualityObservation({finding,active,locked,decide}: {
       <label>Uzasadnienie decyzji<Form.Control as="textarea" maxLength={4000} value={reason} disabled={locked}
         onChange={event=>setReason(event.target.value)}/></label>
       {(active || finding.severity==="BLOCKER") &&
-        <Button variant="outline-primary" disabled={locked || !reason.trim()} onClick={()=>decide(
+        <Button variant="secondary" disabled={locked || !reason.trim()} onClick={()=>decide(
           active ? "RESOLVE" : "CONFIRM",reason.trim(),()=>setReason(""))}>
           {active ? "Oznacz blokadę jako rozwiązaną" : "Potwierdź jako blokadę"}
         </Button>}
-      <Button variant="outline-primary" disabled={locked || !reason.trim()} onClick={()=>decide("DISMISS",reason.trim(),()=>setReason(""))}>
+      <Button variant="secondary" disabled={locked || !reason.trim()} onClick={()=>decide("DISMISS",reason.trim(),()=>setReason(""))}>
         {active ? "Uchyl blokadę" : "Odrzuć uwagę"}
       </Button>
     </>}
@@ -108,8 +108,8 @@ export function TrialQuality({view,record,locked,scope,confirmScope,review,decid
       })}
     </details></div>
     <div hidden={view!==undefined && view!=="quality"}><h2>Ocena jakości</h2>
-    {completed && <p role="status">Analiza zamknięta · tylko do odczytu</p>}
-    <Button variant="outline-primary" disabled={locked || (!record.snapshot.scope && !record.snapshot.turns)}
+    {completed && <p className="workspace-completed" role="status">Analiza zamknięta · tylko do odczytu</p>}
+    <Button variant="secondary" disabled={locked || (!record.snapshot.scope && !record.snapshot.turns)}
       onClick={review}>Uruchom ocenę jakości</Button>
     {failure && <Alert variant="warning" role="alert">Nie zapisano nowej oceny · {failure.diagnostic ?? failure.code}.
       {failure.code==="AI_UNKNOWN_OUTCOME" ?
