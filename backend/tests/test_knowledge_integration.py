@@ -169,11 +169,13 @@ def test_batch_confirmation_is_atomic_and_retains_evidence():
     original = deepcopy(snapshot["memory_events"])
     a, b = original
     stamp = {"state_version": 6, "author": "analyst", "operation_id": "confirm", "at": "now"}
+    scope = {"project_id": "p", "analysis_id": "a", "source_current": lambda entry: True}
     with pytest.raises(WorkflowConflict):
-        confirm_entries(snapshot, [(a["entry_id"], 5), (b["entry_id"], 4)], stamp, "turn-confirm")
+        confirm_entries(snapshot, [(a["entry_id"], 5), (b["entry_id"], 4)],
+                        stamp, "turn-confirm", **scope)
     assert snapshot["memory_events"] == original
     assert confirm_entries(
-        snapshot, [(a["entry_id"], 5), (b["entry_id"], 5)], stamp, "turn-confirm"
+        snapshot, [(a["entry_id"], 5), (b["entry_id"], 5)], stamp, "turn-confirm", **scope
     ) == 2
     latest = list(register(snapshot["memory_events"]).values())
     assert all(e["status"] == "CONFIRMED" for e in latest)
