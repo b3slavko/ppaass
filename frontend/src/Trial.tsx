@@ -243,7 +243,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               ()=>api.decideQuality(record,id,assessment,choice,reason),done)}
             complete={()=>void update(()=>api.complete(record),()=>{})}/>}
           <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
-            restore={version=>void update(()=>api.restore(record,version),()=>{})}
+            restore={(version,entryId)=>void update(()=>api.restore(record,version,entryId),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>
         </>}
       </aside>
