@@ -208,10 +208,18 @@ def save_entry(events, data, stamp):
         area == "LEGACY" or data["topic"].casefold() == "analyst_memory"
     ):
         raise WorkflowPolicyError("Choose a specific topic and register.")
-    prior = latest(events, data["topic"], area)
+    current = register(events)
+    prior = current.get((area, data["topic"].casefold()))
     topic = prior["topic"] if prior else data["topic"]
+    # Preserve old IDs and never reuse one, even after withdrawal.
+    entry_id = prior["entry_id"] if prior else max(
+        stamp["state_version"],
+        max((e["entry_id"] for e in current.values()), default=0) + 1,
+    )
+    if prior and prior["state_version"] >= stamp["state_version"]:
+        raise WorkflowConflict("Entry already changed in this revision.")
     event = {**data, **stamp, "area": area, "text": text, "topic": topic,
-             "entry_id": prior["entry_id"] if prior else stamp["state_version"]}
+             "entry_id": entry_id}
     if prior and "category" not in event and prior.get("category"):
         event["category"] = prior["category"]
     if len(decision_context([*events, event])) > 4000:
@@ -273,11 +281,26 @@ def resolve(turns, events, data, stamp):
                                    "selected_version": data.get("target_version", 0)})
 
 
-def restore(events, version, stamp):
-    source = next((e for e in events if e["state_version"] == version), None)
+def restore(events, version, stamp, *, entry_id=None):
+    # A legacy version-only request remains valid only if it identifies one event.
+    prefix = []
+    matches = []
+    for event in events:
+        prefix.append(event)
+        if event["state_version"] != version:
+            continue
+        identity = register(prefix)[(area_of(event), event["topic"].casefold())]["entry_id"]
+        if entry_id is None or identity == entry_id:
+            matches.append(event)
+    if len(matches) > 1:
+        raise WorkflowConflict("Select the entry ID as well as the historical version.")
+    source = matches[0] if matches else None
     if not source or source["status"] == "WITHDRAWN" or area_of(source) == "LEGACY":
         raise WorkflowPolicyError("Choose a recorded active version.")
     entry = {k: source[k] for k in ("topic", "status", "text")}
     save_entry(events, {**entry, "area": area_of(source), "category": source.get("category"),
                         "restored_from": version,
-                        **({"source": source["source"]} if source.get("source") else {})}, stamp)
+                        **{key: source[key] for key in (
+                            "source", "proposal_id", "knowledge_policy",
+                            "evidence_associations", "human_confirmation",
+                        ) if key in source}}, stamp)
