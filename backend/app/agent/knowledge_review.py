@@ -134,3 +134,49 @@ def confirmation_source_current(repo, snapshot, project_id, entry):
         and ref["locator"] == f"{source['number']}:{fragment.location}:{offset}"
         for offset, value, _ in routine_spans(fragment.text)
     )
+
+
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_DEFER_PREFIX = re.compile(r"Odłóż propozycj(?:ę|e)\s*:", re.IGNORECASE)
+_DEFER = re.compile(
+    rf"Odłóż propozycj(ę|e):\s*({_UUID}@[1-9][0-9]{{0,15}}"
+    rf"(?:\s*,\s*{_UUID}@[1-9][0-9]{{0,15}}){{0,3}})",
+    re.IGNORECASE,
+)
+
+
+def parse_deferral(message: str) -> list[tuple[str, int]] | None:
+    text = message.strip()
+    if not _DEFER_PREFIX.match(text):
+        return None
+    match = _DEFER.fullmatch(text)
+    if not match:
+        raise WorkflowPolicyError("Select exact proposal IDs and turn versions.")
+    refs = []
+    for item in match[2].split(","):
+        identity, version = item.strip().split("@")
+        refs.append((identity.lower(), int(version)))
+    if (len({identity for identity, _ in refs}) != len(refs)
+            or (match[1].casefold() == "ę") != (len(refs) == 1)):
+        raise WorkflowPolicyError("Select distinct proposals and use singular or plural correctly.")
+    return refs
+
+
+def defer_proposals(snapshot, refs, stamp, turn_id):
+    """Defer a selected batch without accepting, rejecting or deleting any candidate."""
+    if not 1 <= len(refs) <= 4 or len({identity for identity, _ in refs}) != len(refs):
+        raise WorkflowPolicyError("Select one to four distinct proposals.")
+    cards = {card["id"]: (turn["state_version"], card)
+             for turn in snapshot.get("turns", []) for card in turn.get("proposals", [])}
+    selected = []
+    for identity, version in refs:
+        target = cards.get(identity)
+        if (not target or target[0] != version or target[1].get("resolution")
+                or (target[1].get("knowledge_review") or {}).get("disposition") == "DEFERRED"):
+            raise WorkflowConflict("Proposal is missing, superseded or already deferred.")
+        selected.append(target[1])
+    for card in selected:
+        card["knowledge_review"] = {
+            **stamp, "turn_id": turn_id, "actor_type": "HUMAN", "disposition": "DEFERRED",
+        }
+    return len(selected)
