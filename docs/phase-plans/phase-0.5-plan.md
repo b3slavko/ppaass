@@ -15,7 +15,7 @@ Test whether a beginner analyst can create a reviewable, source-grounded first p
 
 - **Participants:** exactly 3 beginner or early-career process analysts, each in an individual moderated session. Results are formative and directional only.
 - **Scenario:** one anonymized customer-service request-handling process.
-- **Corpus:** a small, pre-approved PDF-only corpus with known omissions, outdated content and/or contradictions. No participant uploads.
+- **Corpus:** a small, pre-approved corpus with known omissions, outdated content and/or contradictions. The owner approved analyst uploads of PDF, TXT and WebVTT transcripts in [Issue #114](https://github.com/b3slavko/ppaass/issues/114). The session corpus and data handling remain subject to the existing approvals.
 - **Task:** produce a first reviewable process draft and a list of open questions.
 - **Representation:** ordered activities, roles/responsibilities, source references and explicit unknowns. No BPMN.
 - **Interaction probe:** compare the approved conversation-first workspace with a restrained structured-input/editing alternative. Treat the comparison as exploratory usability feedback, not comparative effectiveness.
@@ -98,14 +98,14 @@ Test whether a beginner analyst can create a reviewable, source-grounded first p
 - AGT executes one bounded workflow for one analyst and one analysis. State is persisted for that analysis only; there is no cross-session/project knowledge memory. Tool execution is allowlisted and guarded. Analyst checkpoints are mandatory for confirmation of proposed process facts.
 - QLT performs both LLM-assisted expert review and a small, versioned deterministic rule set. Findings are normalized, linked to evidence where available, and distinguish supported claims, unsupported claims, unknowns and formal rule failures. This is a narrow working slice of all seven QLT components, not the full product rule catalogue or complete Quality Engine capability.
 - AI uses one explicitly configured OpenAI-compatible provider/model for the required task types. Configuration, capability checks, routing, provider adaptation and structural response validation remain separate logical responsibilities. AI-06 is limited to safe secret injection and basic metadata telemetry; no quota or cost enforcement is introduced.
-- DOC ingests the pre-approved, immutable PDF corpus, identifies document versions, extracts usable text and preserves page/source references. DOC-03 is a provider-neutral port with DOC-04 as its only prototype implementation.
+- DOC currently ingests the pre-approved PDF corpus, records immutable document versions, extracts text and preserves page references. The approved follow-up in [Issue #114](https://github.com/b3slavko/ppaass/issues/114) adds analyst uploads for PDF, TXT and WebVTT with versioned source locations. DOC-03 is a provider-neutral port with DOC-04 as its only prototype implementation.
 - WRK is not implemented. Required work is synchronous/in-process for the prototype; long-running/background job semantics are not part of this validation.
 
 #### Explicit implementation boundaries
 
 - No production authentication, enterprise identity integration, production authorization administration or production audit infrastructure.
 - No AGT-04 recovery subsystem, AGT-12 project memory lifecycle or AGT-13 event/outbox publication.
-- No SharePoint synchronization, S3 provider, participant file uploads, arbitrary file ingestion or multi-source retrieval.
+- No SharePoint synchronization, S3 provider, ingestion beyond the approved upload formats and data boundaries, or cross-source retrieval.
 - No background worker, queue, distributed orchestration or independently deployed microservices.
 - No production-grade secrets platform, telemetry backend, compliance controls or operational hardening. The Light implementations must not be represented as satisfying those requirements.
 - No complete implementation of the 56 contracts, production rule catalogue, full MVP or production security posture. The prototype implements only the scenario-required behavior while preserving the approved module boundaries.
@@ -394,3 +394,9 @@ The owner approved an explicit scope destination on proposal cards. The editor s
 Validate with a synthetic mock dry-run before 82.4.3. Add two source contributions to one scope field, verify that the second proposal retains the first value, and check conflict handling, stale revisions, export, and the formal gate. External dispatch is outside this dry-run.
 
 Local mock browser dry-run passed on PostgreSQL. Two conversations citing different synthetic sources produced two linked revisions of the same role field, with no register entries. The formal role rule required explicit confirmation of the new revision. Contradiction rejection, stale-draft recalculation, reload, local summary and JSON export passed. See the [browser scenario](../../frontend/e2e/workspace.spec.mjs). No external provider requests were made. Readiness remains subject to 82.4.3.
+
+#### Approved Phase 0.5 scope amendment — analyst source uploads (Issue #114)
+
+The project owner approved analyst uploads of PDF, TXT and WebVTT (.vtt) transcript files during Phase 0.5. This supersedes the original PDF-only, no-upload baseline for this feature. Implementation remains tracked by [Issue #114](https://github.com/b3slavko/ppaass/issues/114).
+
+The approved format list does not change the pre-approved session corpus requirement, data handling or retention rules, provider authorization, or the owner readiness decision under 82.4.3. Sending uploaded content to an external model requires the applicable approval. Any use of the upload workflow in participant sessions must be reflected in the version-pinned scenario and protocol for the readiness review. Source analysis and analyst review are implementation requirements of #114.
