@@ -180,7 +180,8 @@ def _finish_review(service, context, workflow_id, turn, candidates):
                               turn["state_version"], True, False)
                 stamp = {"at": now(), "state_version": current.state_version + 1,
                          "operation_id": finish_id, "author": context.analyst_id}
-                if admit_turn(domain.snapshot, finished, ctx, lambda card: evidence, stamp):
+                if admit_turn(domain.snapshot, finished, ctx,
+                              lambda card, evidence=evidence: evidence, stamp):
                     domain.invalidate_quality()
                     finished["reply"] = "Zapis automatyczny: informacja robocza, niepotwierdzona."
         current.snapshot = domain.snapshot
