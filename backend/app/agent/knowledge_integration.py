@@ -19,6 +19,7 @@ from app.agent.trial_memory import area_of, register
 from app.agent.trial_proposals import save_entry
 from app.config import settings
 
+
 def _uncertain_identity(snapshot, card, topic):
     # Unknown process/legacy statements can contradict a routine fact indirectly.
     # Until a reviewed semantic resolver exists, do not guess their independence.
