@@ -75,7 +75,8 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
         {[...entries].map(([topic,item])=>{
           const name = topics.get(topic) ?? topic;
           return <div key={topic}>
-            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" : statuses[item.status])}
+            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" :
+              item.human_confirmation ? "Potwierdzone przez analityka — deklaracja" : statuses[item.status])}
             {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
             {item.knowledge_policy && item.entry_id && <small>
@@ -92,7 +93,8 @@ export function TrialDecisions({events, disabled, save, restore}: Props & {
       <Button variant="secondary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
       {history && versions.slice().reverse().map(v=><div key={`${v.entry_id ?? v.topic}/${v.state_version}`}>
         <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
-        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? "Robocze — zapis automatyczny" : statuses[v.status])}</p>
+        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? "Robocze — zapis automatyczny" :
+          v.human_confirmation ? "Potwierdzone przez analityka — deklaracja" : statuses[v.status])}</p>
         <p>{v.text}</p>
         <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>{
           if (confirm("Przywrócić tę wersję jako bieżącą? Obecna trafi do historii.")) restore(v.state_version,v.entry_id);
@@ -187,7 +189,8 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
   return <section className="trial-proposal" aria-label={"Propozycja · "+title}>
     <div>{areas[area]}</div>
     <strong>{title}</strong>
-    <div>{card.conflict ? "Sprzeczność do sprawdzenia" :
+    <div>{card.resolution?.action === "AUTO_LINK" ? "Dodatkowe źródło" :
+      card.conflict ? "Sprzeczność do sprawdzenia" :
       card.previous ? "Proponowana zmiana" : "Nowe ustalenie"}</div>
     {!card.resolution && card.knowledge_review_reason && <p>
       {card.knowledge_review_reason === "IDENTITY_OR_CONFLICT_REVIEW"
