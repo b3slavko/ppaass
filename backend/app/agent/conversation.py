@@ -8,6 +8,8 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.knowledge_integration import admit_turn, routine_slot
+from app.agent.knowledge_policy import Context, Evidence
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_findings import activity_context, save_trial_finding
@@ -47,6 +49,16 @@ def mock_reply(message, history, activities=()):
                 prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
                 proposals=(proposal,),
             )
+    if topic := routine_slot(message):
+        return CandidateSuggestions(
+            ("Przechodzimy do kolejnego elementu procesu.",), model="trial-script-v1",
+            prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
+            proposals=(Proposal(
+                category="FACT", area="PROCESS", status="DECLARED",
+                topic=topic, text=message.strip(), quote=message,
+                conflict=False, target_id=0, recommendation="", impact="Opis procesu.",
+            ),),
+        )
     prompts = [
         "Najpierw ustalimy cel i źródła, potem interesariuszy i plan, a kartę analizy "
         "przedstawimy sponsorowi. Jakie materiały masz już do dyspozycji?",
@@ -109,6 +121,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                  "author": context.analyst_id}
         events = snapshot.setdefault("memory_events", [])
+        prior_events = list(events)
         if "activity_label" in data:
             order = max((a["order"] for a in snapshot["as_is"]), default=0) + 1
             domain.create("AS_IS", {"label": data["activity_label"].strip(), "order": order})
@@ -122,6 +135,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             resolve(turns, events, data, stamp)
         else:
             save_entry(events, data, stamp)
+        if events != prior_events and any(e.get("knowledge_policy") for e in prior_events):
+            domain.invalidate_quality()
     elif turn_id is not None:
         target = next((t for t in turns if t["id"] == turn_id), None)
         if target is None or target.get("error_code"):
@@ -200,7 +215,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         reply = None if failure else (
             rejection_notice(turns, events, result.references) + result.suggestions[0]
         )
-        turns.append({
+        turn = {
             "proposals": prepare(snapshot.get("memory_events", []), result.proposals),
             "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
             "started_at": started, "finished_at": now(), "duration_ms": elapsed,
@@ -213,7 +228,18 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "references": result.references,
             "invocation": result.invocation, "extraction": result.extraction, "reviews": [],
             "context": [asdict(segment) for segment in task.segments],
-        })
+        }
+        turns.append(turn)
+        if not failure and not result.warnings and not finding_requested and not local:
+            policy_context = Context(record.project_id, record.analysis_id, record.state_version,
+                                     version, True, record.status == "COMPLETED")
+            evidence = Evidence(record.project_id, record.analysis_id, turn["id"],
+                                str(version + 1), "message", message, "ANALYST", True)
+            stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
+                     "author": context.analyst_id}
+            if admit_turn(snapshot, turn, policy_context, lambda card: evidence, stamp):
+                domain.invalidate_quality()
+                turn["reply"] += "\\n\\n**Zapis automatyczny:** informacja robocza, niepotwierdzona."
     record.snapshot = snapshot
     record.step = "CONVERSATION"
     saved = repo.save(record, version, operation_id, payload, {"next_version": version + 1})
