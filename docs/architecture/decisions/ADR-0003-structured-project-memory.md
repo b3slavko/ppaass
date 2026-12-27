@@ -3,14 +3,14 @@
 - **Status:** Accepted
 - **Date:** 2026-12-18
 - **Decision owner:** Project owner
-- **Approval:** Explicitly approved by the project owner on 2026-12-19, following revision.
+- **Approval:** Original decision approved on 2026-12-19. On 2026-12-27 the project owner approved risk-based knowledge autonomy (B) for MVP and a future configurable full knowledge autonomy profile (C). Detailed policy and implementation remain subject to review.
 - **Related:** Knowledge management, Agent Runtime, ADR-0001, ADR-0002
 
 ## Context
 
 The agent needs to retain process knowledge across sessions. Conversation history is useful interaction context, but it is not a reliable system of record: facts may be repeated, corrected, contradicted or generated as hypotheses. Vector similarity can retrieve relevant passages but cannot establish whether a statement is true or approved.
 
-The MVP has one in-app analyst per analysis. The analyst is the primary user, supplies and consolidates the information (including information gathered offline from process owners or SMEs), and makes all decisions in the application. External process owners and SMEs are information sources in the MVP, not separate in-app approvers.
+The MVP has one in-app analyst per analysis. The analyst is the primary user, supplies and consolidates the information (including information gathered offline from process owners or SMEs), and retains authority over business decisions and exceptions reserved for human judgment. External process owners and SMEs are information sources in the MVP, not separate in-app approvers.
 
 ## Decision
 
@@ -43,12 +43,22 @@ Use a controlled lifecycle for newly extracted or changed knowledge:
 1. **EXTRACT** — capture a candidate statement and its source location.
 2. **CLASSIFY** — identify its type, proposed status, origin and confidence where meaningful.
 3. **VALIDATE** — check schema, provenance, duplicates, freshness and conflicts with existing project knowledge.
-4. **CONFIRM** — obtain the analyst's explicit confirmation or rejection in the MVP.
-5. **PERSIST** — write the accepted version and its audit event to Project Memory.
+4. **EVALUATE POLICY** — a deterministic, versioned policy evaluates permitted operations, evidence, uncertainty, impact and conflicts. Route to automatic operational admission, deferred/batch review or explicit human decision.
+5. **PERSIST** — write the candidate or permitted version/disposition and its audit event to Project Memory; retain uncertainty and distinguish policy admission from human confirmation.
 
-The LLM may extract and classify candidates, but it cannot independently confirm them or change their authoritative status. In the MVP, the analyst is the sole in-app authority who confirms, rejects or resolves project knowledge. Information attributed to an SME or process owner remains sourced information until the analyst confirms it in the application.
+The LLM may extract, classify and propose changes, but cannot independently authorize them. A deterministic Knowledge Policy Engine may permit auditable operational admission and non-destructive maintenance; this does not assert truth or human/organizational approval. In the MVP the analyst remains the sole in-app human authority. Unambiguous analyst confirmation in conversation may be recorded without a duplicate click when bound to the exact claim and revision. Information attributed to an SME or process owner retains that provenance and does not imply organizational approval.
 
 The lifecycle must preserve uncertainty. Do not force every item through an identical approval path, and retain explicit states such as ASSUMED, HYPOTHESIS, DISPUTED and UNKNOWN when confirmation or resolution is not available.
+
+## Knowledge autonomy profiles (owner decision, 2026-12-27)
+
+- **B — Risk-based autonomy (MVP default).** Automatically admit source-supported low-risk knowledge for permitted operational uses, consolidate duplicates while retaining provenance, and defer or group non-urgent reviews. Escalate material conflicts, insufficient evidence for mandatory gates, high-impact claims and decisions reserved for humans. Do not equate admission with human confirmation.
+- **C — Full knowledge autonomy (future configurable profile).** Maximize automated knowledge maintenance and evidence-backed reconciliation, using the same domain model, commands and policy interface as B. The future configuration switch changes permitted operations and escalation thresholds, not the persistence model or audit guarantees. C is not enabled or implemented by this decision; its detailed rules and activation criteria require approval.
+- Keep knowledge type, source support, verification, disposition/authorization, risk, freshness/conflict and permitted use separate. Model confidence alone cannot authorize a transition. Preserve stable IDs, revision history, provenance and policy version; allow authorized correction/reversal. Reassess dependent artifacts on material revisions.
+- Use one versioned policy mechanism, default B, with explicitly configured profile and fail-closed behavior for invalid or unknown profiles. A profile change must be traceable; it must not retroactively label earlier knowledge as human-confirmed or silently broaden existing approvals.
+- Mandatory quality gates (ADR-0002), project authorization, human-reserved business decisions and evidence requirements remain independent of profile. External AI dispatch and data approvals are unchanged.
+
+Detailed operation/authority matrix, risk classification, configuration contract, UX, test criteria and rollout sequencing are follow-up design work; this ADR records the approved direction, not implementation completion.
 
 ## Memory quality management
 
@@ -63,7 +73,7 @@ The LLM actively assists with the quality of Project Memory. It should inspect e
 
 For each finding, the agent should explain the concern, link the affected knowledge items and sources, indicate confidence and propose a next action (for example, ask the analyst, request evidence, confirm current validity or mark an item as superseded).
 
-These findings are recommendations, not authoritative changes. The LLM must not resolve disputes, silently overwrite records, delete history, promote a hypothesis to a confirmed fact or change an item's status without the analyst's explicit decision. Formal validation rules may flag structurally invalid or incomplete records, but they do not establish the truth of process claims.
+These findings are recommendations, not authoritative changes. The LLM proposes; the policy engine authorizes permitted operations or routes exceptions to the analyst. No silent overwrite, deletion of history or promotion of unsupported hypotheses to facts. Formal validation rules may flag structurally invalid or incomplete records, but do not establish the truth of process claims.
 
 ## Versioning and audit history
 
@@ -72,7 +82,7 @@ Project Memory must preserve the history of knowledge, not merely its latest sta
 - Changes to a knowledge item create a new version or an auditable state transition; they do not silently overwrite the prior content.
 - Retain the original source references and the rationale/actor for corrections, confirmations, rejections and superseding decisions.
 - Make the current version easy to retrieve while keeping prior versions available for audit and comparison.
-- Represent conflicting claims explicitly until the analyst resolves them.
+- Represent conflicting claims explicitly until resolved by an authorized human decision or, in a future profile C, by a permitted evidence-backed and auditable resolution.
 - Record analyst decisions and material LLM findings as audit events, distinguishing model suggestions from human decisions.
 
 ## Alternatives considered
@@ -101,9 +111,9 @@ Project Memory must preserve the history of knowledge, not merely its latest sta
 ## Guardrails
 
 - Preserve source references for extracted claims, including document version and page/section or message reference where available.
-- Do not silently overwrite conflicting knowledge; represent the conflict and request analyst resolution.
+- Do not silently overwrite conflicting knowledge; represent conflicts and route them according to policy, escalating unresolved or material exceptions.
 - Do not promote model-generated hypotheses to confirmed facts automatically.
-- Do not allow the LLM to resolve disputes or mutate authoritative status without an explicit analyst decision.
+- Do not allow the LLM to authorize its own proposals. Require a recorded policy decision or authorized human decision for every state transition.
 - Scope all memory reads and writes by project authorization.
 - Record changes, confirmations, rejections and superseding versions as audit events.
 - Keep the original evidence reference even when a knowledge item is corrected or superseded.
@@ -111,4 +121,4 @@ Project Memory must preserve the history of knowledge, not merely its latest sta
 
 ## Revisit when
 
-Revisit this decision when the product introduces multiple in-app analysts or delegated approval roles, or when retention, regulatory requirements or temporal/versioning semantics require additional lifecycle controls.
+Revisit this decision before enabling profile C, introducing multiple in-app analysts or delegated approval roles, or when retention, regulatory requirements or temporal/versioning semantics require additional lifecycle controls.
