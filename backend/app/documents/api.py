@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.concurrency import run_in_threadpool
 
 from app.auth.context import (
     LocalProjectMembershipResolver,
@@ -12,13 +13,16 @@ from app.auth.context import (
 )
 from app.config import settings
 from app.documents.errors import (
+    DocumentConflict,
     DocumentNotFound,
     DocumentPipelineError,
     InvalidDocument,
     UnsupportedDocument,
 )
+from app.documents.models import DocumentVersionRecord
 from app.documents.repository import SqlAlchemyDocumentRepository
 from app.documents.service import PdfDocumentService
+from app.documents.uploads import SourceFormat, UploadedDocuments, is_upload, source_format
 
 router = APIRouter(
     prefix="/api/v1/projects/{project_id}/documents",
@@ -55,6 +59,8 @@ def get_context(
 
 
 def _raise_document_error(exc: DocumentPipelineError) -> None:
+    if isinstance(exc, DocumentConflict):
+        raise HTTPException(409, detail={"code": exc.code, "message": str(exc)}) from exc
     if isinstance(exc, DocumentNotFound):
         raise HTTPException(404, detail={"code": exc.code, "message": str(exc)}) from exc
     if isinstance(exc, UnsupportedDocument):
@@ -156,4 +162,133 @@ def list_documents(
             extraction_status=version.extraction_status,
         ) for version in sorted(document.versions, key=lambda v: v.version_number)],
     ) for document in repository.list_documents(context.project_id)
-        if document.filename in approved]
+        if document.source_key == document.filename and document.filename in approved]
+
+
+class UploadedVersion(BaseModel):
+    version_id: str
+    version_number: int
+    checksum_sha256: str
+    fragment_count: int
+    extraction_status: str
+
+
+class UploadResult(UploadedVersion):
+    document_id: str
+    filename: str
+    format: SourceFormat
+    idempotent: bool
+
+
+class UploadedSource(BaseModel):
+    document_id: str
+    filename: str
+    format: SourceFormat
+    versions: list[UploadedVersion]
+
+
+class UploadedFragment(BaseModel):
+    document_id: str
+    version_id: str
+    checksum_sha256: str
+    number: int
+    location: str
+    text: str
+    truncated: bool
+    trust: str = "UNTRUSTED_EVIDENCE"
+
+
+def _upload_version(version: DocumentVersionRecord) -> UploadedVersion:
+    return UploadedVersion(
+        version_id=version.id, version_number=version.version_number,
+        checksum_sha256=version.checksum_sha256, fragment_count=version.page_count,
+        extraction_status=version.extraction_status,
+    )
+
+
+@router.post(
+    "/uploads",
+    response_model=UploadResult,
+    openapi_extra={"requestBody": {"required": True, "content": {
+        "application/octet-stream": {"schema": {"type": "string", "format": "binary"}},
+    }}},
+)
+async def upload_source(
+    request: Request,
+    response: Response,
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != (
+        "application/octet-stream"
+    ):
+        raise HTTPException(415, detail={
+            "code": "UNSUPPORTED_DOCUMENT", "message": "Send the file as application/octet-stream",
+        })
+    try:
+        format = source_format(filename)
+        content = bytearray()
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > settings.document_max_bytes:
+                raise HTTPException(413, detail={
+                    "code": "FILE_TOO_LARGE", "message": "File exceeds the configured byte limit",
+                })
+            content.extend(chunk)
+
+        def persist():
+            service = UploadedDocuments.from_config(session)
+            version, idempotent = service.upload(context.project_id, filename, bytes(content))
+            return UploadResult(
+                **_upload_version(version).model_dump(), document_id=version.document_id,
+                filename=filename, format=format, idempotent=idempotent,
+            )
+
+        result = await run_in_threadpool(persist)
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.get("/uploads", response_model=list[UploadedSource])
+def list_uploads(
+    response: Response,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    response.headers["Cache-Control"] = "no-store"
+    repository = SqlAlchemyDocumentRepository(session)
+    return [UploadedSource(
+        document_id=document.id, filename=document.filename,
+        format=source_format(document.filename),
+        versions=[_upload_version(version) for version in
+                  sorted(document.versions, key=lambda version: version.version_number)],
+    ) for document in repository.list_documents(context.project_id) if is_upload(document)]
+
+
+@router.get(
+    "/uploads/{document_id}/versions/{version_id}/fragments/{number}",
+    response_model=UploadedFragment,
+)
+def read_uploaded_fragment(
+    response: Response,
+    document_id: str,
+    version_id: str,
+    number: int,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    try:
+        source, version = UploadedDocuments.from_config(session).resolve_fragment(
+            context.project_id, document_id, version_id, number,
+        )
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
+    response.headers["Cache-Control"] = "no-store"
+    preview_limit = 8_000
+    return UploadedFragment(
+        document_id=document_id, version_id=version_id, checksum_sha256=version.checksum_sha256,
+        number=number, location=source.location, text=source.text[:preview_limit],
+        truncated=len(source.text) > preview_limit,
+    )

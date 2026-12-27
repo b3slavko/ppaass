@@ -15,7 +15,7 @@ class SqlAlchemyDocumentRepository:
             select(DocumentRecord).where(
                 DocumentRecord.project_id == project_id,
                 DocumentRecord.source_key == source_key,
-            )
+            ).with_for_update()
         )
 
     def get_document(self, document_id: str) -> DocumentRecord | None:

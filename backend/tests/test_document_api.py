@@ -1652,3 +1652,84 @@ def test_scope_destination_is_atomic_and_scope_is_sent_to_both_tasks(document_ap
     assert calls[3][1]["scope"] == coach_scope
     assert coach_scope["trust"] == "UNTRUSTED_EVIDENCE"
     assert "Szkic" in coach_scope["content"] and card["text"] in coach_scope["content"]
+
+
+@pytest.mark.parametrize(("filename", "content", "expected_text", "location"), [
+    ("regulamin.pdf", make_pdf(), "synthetic", "Strona 1"),
+    ("Notatka ze spotkania.txt", "Zażółć gęślą\r\nDruga linia".encode(),
+     "Zażółć gęślą\nDruga linia", "Wiersze 1–2"),
+    ("spotkanie.vtt", b"WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.500\nRozmowa\n",
+     "Rozmowa", "00:00:01.000 – 00:00:03.500"),
+])
+def test_analyst_uploads_are_versioned_and_inspectable(
+    document_api, filename, content, expected_text, location,
+):
+    uploads = "/api/v1/projects/project-local/documents/uploads"
+    response = client.post(uploads, params={"filename": filename}, content=content,
+                           headers={**HEADERS, "Content-Type": "application/octet-stream"})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["version_number"] == 1
+    assert not result["idempotent"]
+    again = client.post(uploads, params={"filename": filename}, content=content,
+                        headers={**HEADERS, "Content-Type": "application/octet-stream"})
+    assert again.json() == {**result, "idempotent": True}
+    catalogue = client.get(uploads, headers=HEADERS).json()
+    assert catalogue[0]["filename"] == filename
+    fragment = client.get(
+        f"{uploads}/{result['document_id']}/versions/{result['version_id']}/fragments/1",
+        headers=HEADERS,
+    )
+    assert fragment.status_code == 200
+    assert expected_text.casefold() in fragment.json()["text"].casefold()
+    assert fragment.json()["location"] == location
+    assert fragment.json()["trust"] == "UNTRUSTED_EVIDENCE"
+    assert fragment.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize(("filename", "content", "limit", "expected"), [
+    ("notatka.docx", b"text", 200, 415),
+    ("../notatka.txt", b"text", 200, 422),
+    ("notatka.txt", b"\x00\xff", 200, 422),
+    ("spotkanie.vtt", b"WEBVTT\n\n00:03.000 --> 00:01.000\nInvalid timing", 200, 422),
+    ("regulamin.pdf", b"Not a PDF", 200, 422),
+    ("notatka.txt", b"long content", 5, 413),
+])
+def test_bad_import_does_not_create_source(document_api, monkeypatch, filename, content,
+                                           limit, expected):
+    monkeypatch.setattr(settings, "document_max_bytes", limit)
+    endpoint = "/api/v1/projects/project-local/documents/uploads"
+    response = client.post(endpoint, params={"filename": filename}, content=content,
+                           headers={**HEADERS, "Content-Type": "application/octet-stream"})
+    assert response.status_code == expected
+    assert client.get(endpoint, headers=HEADERS).json() == []
+
+
+def test_uploaded_versions_do_not_override_approved_corpus(document_api):
+    documents = "/api/v1/projects/project-local/documents"
+
+    def upload(text):
+        return client.post(
+            documents + "/uploads", params={"filename": "approved.pdf"}, content=make_pdf(text),
+            headers={**HEADERS, "Content-Type": "application/octet-stream"},
+        ).json()
+
+    first = upload("First upload")
+    second = upload("Second upload")
+    corpus = client.post(documents + "/ingest", headers=HEADERS,
+                         json={"filename": "approved.pdf"}).json()
+    assert first["document_id"] == second["document_id"] != corpus["document_id"]
+    assert second["version_number"] == 2 and second["version_id"] != first["version_id"]
+    catalogue = client.get(documents, headers=HEADERS).json()
+    assert [entry["document_id"] for entry in catalogue] == [corpus["document_id"]]
+    for version, text in [(first, "First upload"), (second, "Second upload")]:
+        exact = f"/{version['document_id']}/versions/{version['version_id']}"
+        assert client.get(documents + exact + "/pages/1", headers=HEADERS).status_code == 404
+        fragment = client.get(documents + "/uploads" + exact + "/fragments/1", headers=HEADERS)
+        assert fragment.status_code == 200 and text in fragment.json()["text"]
+        assert client.get(documents + "/uploads" + exact + "/fragments/2",
+                          headers=HEADERS).status_code == 404
+    denied = client.post("/api/v1/projects/other/documents/uploads",
+                         params={"filename": "notatka.txt"}, content=b"text",
+                         headers={**HEADERS, "Content-Type": "application/octet-stream"})
+    assert denied.status_code == 403

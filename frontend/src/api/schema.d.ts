@@ -464,6 +464,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/documents/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Uploads */
+        get: operations["list_uploads_api_v1_projects__project_id__documents_uploads_get"];
+        put?: never;
+        /** Upload Source */
+        post: operations["upload_source_api_v1_projects__project_id__documents_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/uploads/{document_id}/versions/{version_id}/fragments/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Uploaded Fragment */
+        get: operations["read_uploaded_fragment_api_v1_projects__project_id__documents_uploads__document_id__versions__version_id__fragments__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/documents/{document_id}/versions/{version_id}/pages/{page_number}": {
         parameters: {
             query?: never;
@@ -988,6 +1023,79 @@ export interface components {
             page_number: number;
             /** Version Id */
             version_id: string;
+        };
+        /** UploadResult */
+        UploadResult: {
+            /** Checksum Sha256 */
+            checksum_sha256: string;
+            /** Document Id */
+            document_id: string;
+            /** Extraction Status */
+            extraction_status: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "txt" | "vtt";
+            /** Fragment Count */
+            fragment_count: number;
+            /** Idempotent */
+            idempotent: boolean;
+            /** Version Id */
+            version_id: string;
+            /** Version Number */
+            version_number: number;
+        };
+        /** UploadedFragment */
+        UploadedFragment: {
+            /** Checksum Sha256 */
+            checksum_sha256: string;
+            /** Document Id */
+            document_id: string;
+            /** Location */
+            location: string;
+            /** Number */
+            number: number;
+            /** Text */
+            text: string;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Trust
+             * @default UNTRUSTED_EVIDENCE
+             */
+            trust: string;
+            /** Version Id */
+            version_id: string;
+        };
+        /** UploadedSource */
+        UploadedSource: {
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "txt" | "vtt";
+            /** Versions */
+            versions: components["schemas"]["UploadedVersion"][];
+        };
+        /** UploadedVersion */
+        UploadedVersion: {
+            /** Checksum Sha256 */
+            checksum_sha256: string;
+            /** Extraction Status */
+            extraction_status: string;
+            /** Fragment Count */
+            fragment_count: number;
+            /** Version Id */
+            version_id: string;
+            /** Version Number */
+            version_number: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -2125,6 +2233,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_uploads_api_v1_projects__project_id__documents_uploads_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedSource"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_source_api_v1_projects__project_id__documents_uploads_post: {
+        parameters: {
+            query: {
+                filename: string;
+            };
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_uploaded_fragment_api_v1_projects__project_id__documents_uploads__document_id__versions__version_id__fragments__number__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                document_id: string;
+                version_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedFragment"];
                 };
             };
             /** @description Validation Error */

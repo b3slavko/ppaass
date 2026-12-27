@@ -10,6 +10,7 @@ import {TrialDecisions, ProposalCard} from "./TrialDecisions";
 import {FindingForm, FindingsPanel} from "./TrialFindings";
 import {RecommendationsPanel} from "./TrialRecommendations";
 import {TrialQuality} from "./TrialQuality";
+import { TrialSourceUploads } from "./TrialSourceUploads";
 import "./trial.css";
 
 const decisions = { ACCEPT: "Przyjmuję", REVISE: "Do poprawy", REJECT: "Odrzucam" };
@@ -180,6 +181,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           mode === "live" && unavailable ? "Wysyłanie do modelu jest zablokowane." :
           mode === "live" ? "LIVE • Do 2 płatnych wywołań OpenAI na wiadomość. PAC otrzyma historię, ekstraktor tylko wiadomość i aktywne ustalenia." : "Sprawdzanie trybu…"}</p>
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
+        {view === "findings" && <TrialSourceUploads api={api}/>}
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
           <Button variant="secondary" disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&

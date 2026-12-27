@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.documents.errors import DocumentNotFound, InvalidDocument
+from app.documents.errors import DocumentConflict, DocumentNotFound, InvalidDocument
+from app.documents.models import DocumentVersionRecord
 from app.documents.pdf import PdfTextExtractor
 from app.documents.repository import SqlAlchemyDocumentRepository
 from app.documents.storage import LocalFileStorageProvider, StoragePort
@@ -44,7 +46,45 @@ class IngestionResult:
     idempotent: bool
 
 
-class PdfDocumentService:
+class VersionedDocuments:
+    def __init__(self, session: Session, storage: StoragePort):
+        self.session = session
+        self.repository = SqlAlchemyDocumentRepository(session)
+        self.storage = storage
+
+    def record_version(
+        self, project_id: str, source_key: str, filename: str, content: bytes,
+        count: int, extraction_status: str,
+    ) -> tuple[DocumentVersionRecord, bool]:
+        checksum = hashlib.sha256(content).hexdigest()
+        # A concurrent first import can win the source key between lookup and insert.
+        for _ in range(2):
+            try:
+                document = self.repository.get_by_source(project_id, source_key)
+                if document is None:
+                    document = self.repository.create_document(project_id, source_key, filename)
+                versions = self.repository.list_versions(document.id)
+                existing = next((v for v in versions if v.checksum_sha256 == checksum), None)
+                if existing:
+                    return existing, True
+
+                version_id = str(uuid4())
+                binary_ref = hashlib.sha256(f"{document.id}:{version_id}".encode()).hexdigest()
+                version = self.repository.create_version(
+                    id=version_id, document_id=document.id, version_number=len(versions) + 1,
+                    checksum_sha256=checksum, byte_length=len(content), binary_ref=binary_ref,
+                    page_count=count, extraction_status=extraction_status,
+                )
+            except IntegrityError:
+                self.session.rollback()
+                continue
+            self.storage.put(binary_ref, content, checksum)
+            self.session.commit()
+            return version, False
+        raise DocumentConflict("The document changed during import; retry the upload.")
+
+
+class PdfDocumentService(VersionedDocuments):
     def __init__(
         self,
         session: Session,
@@ -53,9 +93,7 @@ class PdfDocumentService:
         approved_filenames: set[str],
         extractor: PdfTextExtractor | None = None,
     ):
-        self.session = session
-        self.repository = SqlAlchemyDocumentRepository(session)
-        self.storage = storage
+        super().__init__(session, storage)
         self.corpus_root = corpus_root.expanduser().resolve()
         self.approved_filenames = frozenset(approved_filenames)
         self.extractor = extractor or PdfTextExtractor()
@@ -114,42 +152,15 @@ class PdfDocumentService:
         return self._ingest(project_id, filename, content)
 
     def _ingest(self, project_id: str, filename: str, content: bytes) -> IngestionResult:
-        checksum = hashlib.sha256(content).hexdigest()
         extraction = self.extractor.extract(content)
-        document = self.repository.get_by_source(project_id, filename)
-        if document is None:
-            document = self.repository.create_document(project_id, filename, filename)
-        existing = next(
-            (version for version in self.repository.list_versions(document.id)
-             if version.checksum_sha256 == checksum),
-            None,
+        version, idempotent = self.record_version(
+            project_id, filename, filename, content, len(extraction.pages), extraction.status,
         )
-        if existing:
-            evidence = self._evidence(document.id, existing.id, checksum, extraction.pages)
-            return IngestionResult(
-                document.id, existing.id, existing.version_number, checksum,
-                existing.page_count, existing.extraction_status, evidence, True,
-            )
-        versions = self.repository.list_versions(document.id)
-        version_id = str(uuid4())
-        version_number = len(versions) + 1
-        binary_ref = hashlib.sha256(f"{document.id}:{version_id}".encode()).hexdigest()
-        self.storage.put(binary_ref, content, checksum)
-        version = self.repository.create_version(
-            id=version_id,
-            document_id=document.id,
-            version_number=version_number,
-            checksum_sha256=checksum,
-            byte_length=len(content),
-            binary_ref=binary_ref,
-            page_count=len(extraction.pages),
-            extraction_status=extraction.status,
-        )
-        evidence = self._evidence(document.id, version.id, checksum, extraction.pages)
-        self.session.commit()
+        evidence = self._evidence(version.document_id, version.id,
+                                  version.checksum_sha256, extraction.pages)
         return IngestionResult(
-            document.id, version.id, version_number, checksum,
-            len(extraction.pages), extraction.status, evidence, False,
+            version.document_id, version.id, version.version_number, version.checksum_sha256,
+            version.page_count, version.extraction_status, evidence, idempotent,
         )
 
     @staticmethod
@@ -168,6 +179,7 @@ class PdfDocumentService:
         if (
             document is None
             or document.project_id != project_id
+            or document.source_key != document.filename
             or (require_approved and document.filename not in self.approved_filenames)
             or version is None
             or version.document_id != document_id
@@ -194,6 +206,7 @@ class PdfDocumentService:
         if (
             document is None
             or document.project_id != project_id
+            or document.source_key != document.filename
             or version is None
             or version.document_id != reference.document_id
             or version.checksum_sha256 != reference.checksum_sha256
