@@ -772,3 +772,22 @@ test('routine knowledge is recorded without analyst approval and conflict remain
   await expect(page.locator('.trial-proposal').first()).toContainText('zapis automatyczny');
   await expect(page.locator('.trial-proposal').last().getByRole('button',{name:'Odrzuć propozycję'})).toBeVisible();
 });
+
+
+test('multiple routine entries have independent receipts and can be confirmed together', async ({page}) => {
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
+  await page.getByLabel('Wiadomość').fill('Konsultant rejestruje zgłoszenie w CRM.\nZgłoszenie otrzymuje numer.');
+  await page.getByText('Wyślij').click();
+  await expect(page.getByText('Robocze — zapis automatyczny. Nie jest to potwierdzenie faktu.')).toHaveCount(2);
+  await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
+  const commands = await page.locator('.trial-decisions code').allTextContents();
+  expect(commands).toHaveLength(2);
+  const refs = commands.map(command=>command.split(': ')[1]);
+  await page.getByLabel('Wiadomość').fill('Potwierdzam ustalenia: '+refs.join(', '));
+  await page.getByText('Wyślij').click();
+  await expect(page.getByText('Potwierdzono ustalenia: 2. Zapisano decyzję analityka.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button',{name:'Kontekst analizy',exact:true}).click();
+  await expect(page.locator('.trial-decisions').getByText(/Potwierdzone przez analityka — deklaracja/)).toHaveCount(2);
+});
