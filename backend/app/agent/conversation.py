@@ -128,7 +128,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         elif "finding" in data:
             save_trial_finding(service, context.project_id, domain, turns, data, stamp)
         elif "restore_version" in data:
-            restore(events, data["restore_version"], stamp)
+            restore(events, data["restore_version"], stamp, entry_id=data.get("entry_id"))
         elif "scope" in data and "proposal_id" in data:
             save_scope_proposal(domain, turns, data, stamp)
         elif "proposal_id" in data:
