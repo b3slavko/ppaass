@@ -125,9 +125,12 @@ def decision_context(events: list[dict]) -> str:
                 for key in ("entry_id", "status", "text", "state_version", "category")
                 if event.get(key) is not None
             }
-            if "knowledge_policy" in event:
+            if "knowledge_policy" in event or "human_confirmation" in event:
                 try:
-                    entry["knowledge_disposition"] = read_dimensions(event)["disposition"]
+                    dimensions = read_dimensions(event)
+                    entry["knowledge_disposition"] = dimensions["disposition"]
+                    if "human_confirmation" in event:
+                        entry["epistemic_state"] = dimensions["epistemic_state"]
                 except ValueError as exc:
                     raise WorkflowPolicyError("Invalid knowledge policy record.") from exc
             active.setdefault(event["area"], {})[event["topic"]] = entry
