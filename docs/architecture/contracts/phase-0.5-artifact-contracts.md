@@ -2,7 +2,7 @@
 
 Status: proposed implementation contract refinement; owner review required. Related #82, accepted concept PR #84, remediation PR #83. Scope: bounded prototype only, not replacement of target domain aggregates. [Concept](../prototype-product-alignment.md), [domain baseline](../../domain/README.md), [contract standard](component-contract-standard.md), [catalogue](../c4/component-catalogue.md). Preserve ADR-0001..0005 and 42 Core / 4 Light / 10 Out.
 
-> **K-A follow-up (proposed, #121):** [Knowledge Autopilot policy](knowledge-autopilot-policy.md) specifies the proposed operational-admission and exception-first extension under revised ADR-0003. Existing explicit artifact confirmations, formal gates and current implementation contracts remain unchanged until the owner accepts the detailed design and K-B delivers the reviewed changes. Operational admission is not CONFIRMED.
+> **K-A follow-up (accepted in PR #122, #121):** [Knowledge Autopilot policy](knowledge-autopilot-policy.md) specifies the proposed operational-admission and exception-first extension under revised ADR-0003. Existing explicit artifact confirmations, formal gates and current implementation contracts remain unchanged until the owner accepts the detailed design and K-B delivers the reviewed changes. Operational admission is not CONFIRMED.
 
 ## 1. Ownership and data contract
 
