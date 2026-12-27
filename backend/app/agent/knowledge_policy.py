@@ -105,6 +105,8 @@ class Admission:
     entry_id: int
     revision: int
     disposition: Disposition
+    project_id: str
+    analysis_id: str
 
 
 @dataclass(frozen=True)
@@ -175,12 +177,17 @@ def evaluate(
         return deny("SOURCE_SCOPE_MISMATCH")
     if (not all(_text(v) for v in (c.topic, c.text, e.source_id, e.version, e.locator))
             or c.area not in ("ANALYSIS", "PROCESS")
+            or c.topic.casefold() == "analyst_memory"
+            or c.category not in ("FACT", "RULE", "NEED", "PROBLEM", "CONSTRAINT",
+                                  "DECISION", "QUESTION")
+            or c.modality not in ("DECLARED", "ASSUMED", "HYPOTHESIS", "VERIFIED", "UNKNOWN")
             or type(c.target_id) is not int or c.target_id < 0
             or type(op.expected_revision) is not int or op.expected_revision < 0
             or any(type(v) is not bool for v in (c.conflict, c.rejected_before, c.material))):
         return deny("INVALID_INPUT")
     if op.prior is not None:
-        if (not _positive(op.prior.entry_id) or not _positive(op.prior.revision)
+        if (op.prior.project_id != ctx.project_id or op.prior.analysis_id != ctx.analysis_id
+                or not _positive(op.prior.entry_id) or not _positive(op.prior.revision)
                 or op.expected_revision != op.prior.revision
                 or c.target_id not in (0, op.prior.entry_id)
                 or op.prior.claim.area != c.area):
@@ -241,4 +248,71 @@ def legacy_dimensions(event: dict) -> dict:
         "legacy_status": status,
         "risk": "UNKNOWN",
         "freshness": "UNKNOWN",
+    }
+
+
+def admission_metadata(ctx: Context, op: Operation, operation_id: str) -> dict:
+    """Construct JSON-compatible metadata for an allowed new operational entry.
+
+    Re-evaluate, rather than accepting a caller-supplied result. The application
+    must persist this with the existing snapshot/event and operation record in
+    one transaction, after checking the latest version. No text is duplicated.
+    """
+    result = evaluate(ctx, op)
+    if result.decision != Decision.ALLOW_OPERATIONAL or not _text(operation_id):
+        raise ValueError("Operational admission is not permitted.")
+    if len(operation_id) > 128:
+        raise ValueError("Invalid operation ID.")
+    e = op.evidence
+    return {
+        "schema_version": 1,
+        "policy_version": result.policy_version,
+        "profile": result.profile.value,
+        "operation_id": operation_id,
+        "project_id": ctx.project_id,
+        "analysis_id": ctx.analysis_id,
+        "input_state_version": ctx.state_version,
+        "actor_type": result.actor,
+        "decision": result.decision.value,
+        "reason_codes": [result.reason],
+        "disposition": result.disposition.value,
+        "epistemic_state": "DECLARED",
+        "evidence_state": "SUPPORTS",
+        "risk": result.risk.value,
+        "freshness": "CURRENT",
+        "allowed_uses": [use.value for use in result.uses],
+        "source_ref": {
+            "source_id": e.source_id, "version": e.version, "locator": e.locator,
+            "origin": e.origin, "checksum": e.checksum or None,
+        },
+    }
+
+
+def read_dimensions(event: dict) -> dict:
+    """Read policy metadata without mutating legacy records or granting gate use.
+
+    A future policy schema must be explicitly supported; unknown schemas are
+    never interpreted as an authorization. Legacy status remains available.
+    """
+    if "knowledge_policy" not in event:
+        return legacy_dimensions(event)
+    metadata = event["knowledge_policy"]
+    if (not isinstance(metadata, dict) or type(metadata.get("schema_version")) is not int
+            or metadata["schema_version"] != 1
+            or metadata.get("policy_version") != POLICY_VERSION
+            or metadata.get("profile") != Profile.RISK_BASED
+            or metadata.get("decision") != Decision.ALLOW_OPERATIONAL
+            or metadata.get("disposition") != Disposition.OPERATIONAL
+            or metadata.get("actor_type") != "POLICY"
+            or metadata.get("epistemic_state") != "DECLARED"
+            or metadata.get("allowed_uses") != [Use.WORKING_CONTEXT, Use.DRAFT_ARTIFACT]
+            or event.get("status") != "DECLARED"):
+        raise ValueError("Unsupported or inconsistent knowledge policy record.")
+    return {
+        "epistemic_state": "DECLARED",
+        "evidence_state": "SUPPORTS",
+        "disposition": "OPERATIONAL",
+        "risk": "LOW",
+        "freshness": metadata.get("freshness", "UNKNOWN"),
+        "legacy_status": event["status"],
     }
