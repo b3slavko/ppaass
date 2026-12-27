@@ -55,8 +55,8 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 **Scope**
 - Conduct 3 moderated, task-based observation sessions with beginner or early-career process analysts. Recruit exactly three participants who resemble the intended primary user; record experience level and relevant context without collecting unnecessary personal data. Treat findings as formative and directional, not statistically representative.
 - Use one realistic, permissioned and anonymized customer-service request-handling scenario. Prepare a small, deliberately imperfect set of source documents that expose gaps, outdated information or contradictions.
-- Limit the prototype to one source class: PDF. Do not expand to Word, email, repositories or interview transcription during this gate.
-- Build a thin, user-facing prototype without implementing the complete 56-component target architecture or production-grade backend. It must support one end task: produce a first, reviewable process draft and a list of open questions from the supplied PDFs.
+- Allow analysts to add PDF, TXT and WebVTT (.vtt) transcripts as sources in the prototype ([Issue #114](https://github.com/b3slavko/ppaass/issues/114)). Keep the evaluation corpus pre-approved and use the existing data and provider approvals.
+- Build a thin, user-facing prototype without implementing the complete 56-component target architecture or production-grade backend. It must support one end task: produce a first, reviewable process draft and a list of open questions from the supplied sources.
 - Use a lightweight process representation: ordered activities, roles/responsibilities, source references and explicit unknowns. Do not introduce BPMN or advanced process semantics.
 - Test the approved conversation-first workspace while comparing it with a restrained structured-input/editing alternative. This is a validation probe, not an automatic reversal of the project owner's approved UX direction. Keep the four artifact views as candidate views and test which are actually useful.
 - Observe and measure task completion time, unnecessary agent questions, incorrect interpretations, returns to source material, comprehension of status labels, correction effort and the analyst's ability to explain decisions.
@@ -64,7 +64,7 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 - Keep the prototype deliberately disposable: no production persistence, cross-session memory, multi-source retrieval, autonomous approvals, broad orchestration or full Quality Engine implementation.
 
 **Deliverables**
-- Research protocol, anonymized scenario and prepared PDF test corpus with known source issues.
+- Research protocol, anonymized scenario and prepared source corpus with known source issues.
 - Thin prototype and concise interaction alternatives tested.
 - Observation notes and results for 3 sessions, including task outcomes and representative failure cases.
 - Evidence-based recommendation on the MVP task, interaction model, required artifact views and minimum process representation.
@@ -80,7 +80,7 @@ The roadmap builds on these artifacts. It does not replace the detailed acceptan
 - [ ] No critical unsupported claim is presented as a confirmed fact; source excerpts/references are inspectable beside material interpretations.
 - [ ] The project owner reviews the findings and explicitly chooses Go, Iterate or Stop. Phase 1 implementation cannot start on a Go decision alone unless the approved Phase 1 plan incorporates the findings.
 
-**Dependencies:** Phase 0 product/architecture baseline; permissioned anonymized scenario and PDFs; access to representative analysts; Issue #18 evaluation method; relevant data-handling constraints from Issue #17.
+**Dependencies:** Phase 0 product/architecture baseline; permissioned anonymized scenario and source corpus; access to representative analysts; Issue #18 evaluation method; relevant data-handling constraints from Issue #17.
 
 ### Phase 1 — Domain foundation and persistence
 
@@ -281,7 +281,7 @@ These workstreams may proceed in parallel after the relevant contracts and persi
 | Phase | Main outcome | Depends on |
 |---|---|---|
 | 0. Alignment | Approved product, UX and architecture baseline | Existing design baseline |
-| 0.5. User validation | Evidence that a thin prototype helps beginner analysts complete the target task | Phase 0; representative users and anonymized PDF scenario |
+| 0.5. User validation | Evidence that a thin prototype helps beginner analysts complete the target task | Phase 0; representative users and anonymized scenario and approved source corpus |
 | 1. Domain & persistence | Durable data foundation | Phase 0; successful Phase 0.5 Go decision; domain baseline |
 | 2. Deterministic core | Workflow, memory and quality capabilities | Phase 1 |
 | 3. AI & MVP slice | One working end-to-end analyst journey | Phase 2; AI Gateway |
