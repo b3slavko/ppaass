@@ -140,6 +140,8 @@
   font-size: 12px;
 }
 
+.trial aside small { color: var(--text-secondary); }
+
 .trial article { padding: 12px 0; }
 .trial article p { white-space: pre-wrap; margin: 8px 0 16px; }
 

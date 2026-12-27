@@ -521,6 +521,9 @@ test('Agile Growth styles primary actions, navigation, focus and status surfaces
   await start.hover();
   await expect(start).toHaveCSS('background-color', 'rgb(67, 56, 202)');
 
+  const artifacts = page.getByRole('complementary', {name: 'Artefakty analizy'});
+  await expect(artifacts.getByText('SESJA TESTOWA')).toHaveCSS('color', 'rgb(75, 85, 99)');
+
   const nav = page.getByRole('navigation', {name: 'Nawigacja workspace'});
   const context = nav.getByRole('button', {name: 'Kontekst analizy', exact: true});
   const process = nav.getByRole('button', {name: 'Model procesu', exact: true});

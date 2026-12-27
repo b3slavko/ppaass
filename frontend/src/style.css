@@ -15,7 +15,7 @@ body{margin:0;min-width:320px}
 .workspace{display:grid;grid-template-columns:226px 1fr;min-height:calc(100vh - 72px)}
 .sidebar{background:var(--bg-surface);border-right:1px solid var(--border-subtle);padding:27px 15px;display:flex;flex-direction:column}
 .side-label,.eyebrow{font-size:10px;font-weight:700;letter-spacing:1.15px;color:var(--text-muted)}
-.side-label{padding:0 12px 12px}
+.side-label{padding:0 12px 12px;color:var(--text-secondary)}
 .sidebar .nav{border:0;background:transparent;color:var(--text-secondary);text-align:left;padding:12px;border-radius:8px;display:flex;align-items:center;gap:12px;font:500 13px "DM Sans";cursor:pointer;margin:2px 0}
 .sidebar .nav:hover{background:var(--bg-surface-hover)}
 .sidebar .nav.active{background:var(--brand-primary-soft);color:var(--brand-primary)}
@@ -35,13 +35,13 @@ body{margin:0;min-width:320px}
 .panel-title{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-subtle);padding-bottom:16px;margin-bottom:18px}
 .panel-title h2{font:700 16px Manrope;margin:0 0 4px}
 .panel-title span{font-size:11px;color:var(--text-muted)}
-.version{background:var(--bg-surface);padding:5px 8px;border-radius:5px;color:var(--text-muted)!important;font-weight:700}
+.version{background:var(--bg-surface);padding:5px 8px;border-radius:5px;color:var(--text-secondary)!important;font-weight:700}
 .conversation-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px}
 .timeline{min-height:560px;display:flex;flex-direction:column}
 .messages{display:flex;flex-direction:column;gap:13px}
 .message{max-width:82%;padding:12px 15px;border-radius:9px;background:var(--bg-surface)}
 .message.analyst{align-self:flex-end;background:var(--brand-primary-soft)}
-.message small{font-size:9px;letter-spacing:.7px;color:var(--text-muted);font-weight:700}
+.message small{font-size:9px;letter-spacing:.7px;color:var(--text-secondary);font-weight:700}
 .message p{font-size:13px;line-height:1.6;margin:6px 0 0;white-space:pre-wrap}
 .empty{min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:35px;color:var(--text-muted)}
 .empty>span{font-size:28px;color:var(--brand-primary);margin-bottom:12px}
