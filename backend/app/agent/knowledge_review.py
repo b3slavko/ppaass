@@ -1,0 +1,87 @@
+"""Local, revision-bound analyst review; no model interpretation is authority."""
+import re
+
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.knowledge_policy import read_dimensions, routine_slot
+from app.agent.trial_memory import area_of, register
+from app.agent.trial_proposals import save_entry
+
+_CONFIRM_PREFIX = re.compile(r"Potwierdzam ustaleni(?:e|a)\s*:", re.IGNORECASE)
+_CONFIRM = re.compile(
+    r"Potwierdzam ustaleni(e|a):\s*([1-9][0-9]{0,15}@[1-9][0-9]{0,15}"
+    r"(?:\s*,\s*[1-9][0-9]{0,15}@[1-9][0-9]{0,15}){0,3})",
+    re.IGNORECASE,
+)
+
+
+def parse_confirmation(message: str) -> list[tuple[int, int]] | None:
+    """Explicit displayed entry@workflow-version only; generic assent is not authority."""
+    text = message.strip()
+    if not _CONFIRM_PREFIX.match(text):
+        return None
+    match = _CONFIRM.fullmatch(text)
+    if not match:
+        raise WorkflowPolicyError("Use: Potwierdzam ustalenie: entry_id@version.")
+    refs = [tuple(map(int, item.strip().split("@"))) for item in match[2].split(",")]
+    if (len({entry for entry, _ in refs}) != len(refs)
+            or (match[1].casefold() == "e") != (len(refs) == 1)):
+        raise WorkflowPolicyError("Select distinct entries and use singular or plural correctly.")
+    return refs
+
+
+def _has_pending_conflict(snapshot, entry):
+    slot = routine_slot(entry["text"])
+    for turn in snapshot.get("turns", []):
+        for card in turn.get("proposals", []):
+            if card.get("resolution") or area_of(card) == "ANALYSIS":
+                continue
+            other_slot = routine_slot(card["text"])
+            if other_slot is None or other_slot == slot:
+                return True
+    return False
+
+
+def confirm_entries(snapshot, refs, stamp, turn_id, *, project_id, analysis_id, source_current):
+    """Validate the entire explicit low-risk selection before appending any event."""
+    if not 1 <= len(refs) <= 4 or len({entry for entry, _ in refs}) != len(refs):
+        raise WorkflowPolicyError("Select one to four distinct entries.")
+    events = snapshot.get("memory_events", [])
+    current = {e["entry_id"]: e for e in register(events).values()}
+    selected = []
+    for identity, version in refs:
+        entry = current.get(identity)
+        if not entry or entry["state_version"] != version:
+            raise WorkflowConflict("Selected knowledge entry is missing or superseded.")
+        metadata = entry.get("knowledge_policy")
+        if (entry["status"] != "DECLARED" or entry.get("category") != "FACT"
+                or entry["area"] != "PROCESS" or not metadata
+                or routine_slot(entry["text"]) is None or _has_pending_conflict(snapshot, entry)):
+            raise WorkflowPolicyError("Use explicit review for non-operational or disputed knowledge.")
+        try:
+            dimensions = read_dimensions(entry)
+        except ValueError as exc:
+            raise WorkflowPolicyError("Invalid knowledge policy record.") from exc
+        if (dimensions["disposition"] != "OPERATIONAL"
+                or (metadata["project_id"], metadata["analysis_id"]) != (project_id, analysis_id)
+                or not source_current(entry)):
+            raise WorkflowPolicyError("The admission source needs review before confirmation.")
+        selected.append(entry)
+
+    candidate_events = list(events)
+    for entry in selected:
+        save_entry(candidate_events, {
+            "area": entry["area"], "topic": entry["topic"], "text": entry["text"],
+            "status": "CONFIRMED", "category": entry["category"],
+            **({"source": entry["source"]} if entry.get("source") else {}),
+            **({"evidence_associations": entry["evidence_associations"]}
+               if entry.get("evidence_associations") else {}),
+            "human_confirmation": {
+                "actor_type": "HUMAN", "actor_ref": stamp["author"], "turn_id": turn_id,
+                "entry_id": entry["entry_id"], "confirmed_version": entry["state_version"],
+                "source_ref": entry["knowledge_policy"]["source_ref"],
+                "policy_version": entry["knowledge_policy"]["policy_version"],
+                "epistemic_state": "DECLARED",
+            },
+        }, stamp)
+    snapshot["memory_events"] = candidate_events
+    return len(selected)
