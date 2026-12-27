@@ -205,7 +205,8 @@ def _finish_review(service, context, workflow_id, turn, candidates):
                 if count:
                     domain.invalidate_quality()
                     finished["reply"] = (
-                        f"Automatyczne operacje wiedzy: {count}. Informacje robocze, niepotwierdzone."
+                        f"Automatyczne operacje wiedzy: {count}. "
+                        "Informacje robocze, niepotwierdzone."
                     )
         current.snapshot = domain.snapshot
         try:
