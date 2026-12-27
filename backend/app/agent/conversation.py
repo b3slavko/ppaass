@@ -239,7 +239,9 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                      "author": context.analyst_id}
             if admit_turn(snapshot, turn, policy_context, lambda card: evidence, stamp):
                 domain.invalidate_quality()
-                turn["reply"] += "\\n\\n**Zapis automatyczny:** informacja robocza, niepotwierdzona."
+                turn["reply"] += (
+                    "\n\n**Zapis automatyczny:** informacja robocza, niepotwierdzona."
+                )
     record.snapshot = snapshot
     record.step = "CONVERSATION"
     saved = repo.save(record, version, operation_id, payload, {"next_version": version + 1})
