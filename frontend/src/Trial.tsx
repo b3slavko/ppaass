@@ -1,12 +1,13 @@
 import { Alert, Button, Form, Modal, Nav } from "react-bootstrap";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, getAnalysis, startAnalysis, trialClient,
   type LocalAnalystContext, type ReviewChoice, type ScopeField, type WorkflowRecord,
 } from "./api/client";
 import {TrialDecisions, ProposalCard} from "./TrialDecisions";
+import {KnowledgeInbox, pendingKnowledge} from "./KnowledgeInbox";
 import {FindingForm, FindingsPanel} from "./TrialFindings";
 import {RecommendationsPanel} from "./TrialRecommendations";
 import {TrialQuality} from "./TrialQuality";
@@ -54,8 +55,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const [mode, setMode] = useState("");
   const [record, setRecord] = useState<WorkflowRecord>();
   const [mobilePane,setMobilePane] = useState<"conversation"|"artifacts">("conversation");
-  const [view,setArtifactView] = useState<"context"|"process"|"findings"|"quality">("context");
-  function setView(kind: "context"|"process"|"findings"|"quality"){
+  const [view,setArtifactView] = useState<"context"|"process"|"findings"|"quality"|"knowledge">("context");
+  function setView(kind: "context"|"process"|"findings"|"quality"|"knowledge"){
     setArtifactView(kind);setMobilePane("artifacts");
   }
   function openScope(field: ScopeField) {
@@ -78,6 +79,19 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const turns = record?.snapshot.turns ?? [];
+  const pendingCount = pendingKnowledge(turns).length;
+  function openKnowledgeCard(id:string) {
+    setMobilePane("conversation");
+    requestAnimationFrame(()=>{
+      const target = document.getElementById("knowledge-card-"+id);
+      if (!target) return;
+      for (let parent=target.parentElement;parent;parent=parent.parentElement) {
+        if (parent instanceof HTMLDetailsElement) parent.open=true;
+      }
+      target.focus();
+      target.scrollIntoView({block:"nearest"});
+    });
+  }
   const key = "pac.trial." + context.projectId + "." + context.analystId;
 
   useEffect(() => {
@@ -181,7 +195,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     <header><strong><span>P</span> Process Analysis Coach</strong>
       <span className={unavailable ? "workspace-mode unavailable" : "workspace-mode"}>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</span>
       <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
-    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality"] as const).map(kind=><Button variant="secondary" key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki"}[kind]}</Button>)}</Nav>
+    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality","knowledge"] as const).map(kind=><Button variant="secondary" key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki",knowledge:"Wiedza — wyjątki ("+pendingCount+")"}[kind]}</Button>)}</Nav>
     <section className="workspace-next" aria-label="Kolejny krok">
       <strong>Kolejny krok</strong>
       {blocked ? <p>Sprawdź stan po niepewnym wyniku operacji.</p> : !record ? <p>Brak aktywnej analizy.</p> : (()=>{
@@ -243,6 +257,12 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             decide={(id,assessment,choice,reason,done)=>void update(
               ()=>api.decideQuality(record,id,assessment,choice,reason),done)}
             complete={()=>void update(()=>api.complete(record),()=>{})}/>}
+          {view==="knowledge" && <KnowledgeInbox
+            key={record.workflow_id+"/"+record.state_version}
+            turns={turns} events={record.snapshot.memory_events ?? []} locked={locked}
+            formalBlocked={record.snapshot.quality_gate?.allowed===false}
+            openQuality={()=>setView("quality")} openCard={openKnowledgeCard}
+            submit={(message,done)=>void update(()=>api.message(record,message),done)}/>}
           <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             restore={(version,entryId)=>void update(()=>api.restore(record,version,entryId),()=>{})}
             disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>
@@ -255,6 +275,31 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           {!record && <Button variant="primary" className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</Button>}
           {turns.map((t,index)=>{
             const latest = t.reviews.at(-1);
+            const cards = t.proposals ?? [];
+            const automatic = cards.filter(card=>["AUTO_ADMIT","AUTO_LINK"].includes(card.resolution?.action ?? ""));
+            const deferred = cards.filter(card=>!card.resolution && card.knowledge_review?.disposition==="DEFERRED");
+            const visible = cards.filter(card=>!automatic.includes(card) && !deferred.includes(card));
+            const pending = cards.filter(card=>!card.resolution);
+            const renderCard = (card:NonNullable<typeof t.proposals>[number])=><div key={card.id}
+              id={"knowledge-card-"+card.id} tabIndex={-1}>
+                {card.resolution?.action === "SAVE_FINDING" ?
+                  <a href={"#finding-"+card.resolution.finding_id} onClick={()=>{
+                    setView("findings");
+                    const panel = document.getElementById("finding-"+card.resolution?.finding_id);
+                    if (panel instanceof HTMLDetailsElement) panel.open = true;
+                  }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
+                    events={record?.snapshot.memory_events ?? []} disabled={locked} turnVersion={t.state_version}
+                    scope={record?.snapshot.scope ?? {}} openScope={openScope}
+                    evidence={card.source && <SourceProposalEvidence source={card.source}
+                      quote={card.quote} api={api}/>}
+                    resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>}
+                {!card.source && !card.resolution && card.area==="PROCESS" && card.category==="PROBLEM" &&
+                  <details><summary>Przygotuj szkic ze źródłem</summary>
+                    <FindingForm card={card} activities={activities} load={api.catalogue}
+                      read={api.page} disabled={locked}
+                      save={draft=>void update(()=>api.finding(record!,card.id,draft),()=>{})}/>
+                  </details>}
+            </div>;
             return <article key={t.id}>
               <p className="trial-user">{t.message}</p>
               <small>{t.source_review ? "ŹRÓDŁO" : t.provider === "register" ? "REJESTR" : "ASYSTENT"} · {index+1} · {t.mode.toUpperCase()} · {t.prompt_version}</small>
@@ -291,25 +336,17 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 <p>Brak propozycji ustalenia biznesowego. Opisz problem i krok procesu.</p>}
               {t.proposals?.length === 4 && !t.warnings?.includes("PROPOSAL_LIMIT_EXCEEDED") &&
                 <p>Wyświetlono cztery karty. Porównaj je z notatką i dodaj osobno brakujące ustalenia.</p>}
-              {t.proposals?.map(card=><React.Fragment key={card.id}>
-                {card.resolution?.action === "SAVE_FINDING" ?
-                  <a href={"#finding-"+card.resolution.finding_id} onClick={()=>{
-                    setView("findings");
-                    const panel = document.getElementById("finding-"+card.resolution?.finding_id);
-                    if (panel instanceof HTMLDetailsElement) panel.open = true;
-                  }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
-                    events={record?.snapshot.memory_events ?? []} disabled={locked} turnVersion={t.state_version}
-                    scope={record?.snapshot.scope ?? {}} openScope={openScope}
-                    evidence={card.source && <SourceProposalEvidence source={card.source}
-                      quote={card.quote} api={api}/>}
-                    resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>}
-                {!card.source && !card.resolution && card.area==="PROCESS" && card.category==="PROBLEM" &&
-                  <details><summary>Przygotuj szkic ze źródłem</summary>
-                    <FindingForm card={card} activities={activities} load={api.catalogue}
-                      read={api.page} disabled={locked}
-                      save={draft=>void update(()=>api.finding(record!,card.id,draft),()=>{})}/>
-                  </details>}
-              </React.Fragment>)}
+              {!!cards.length && <div className="knowledge-turn-summary">
+                <span>{automatic.length} automatycznie zapisanych lub powiązanych · {pending.length} do rozstrzygnięcia</span>
+                {!!pending.length && <Button variant="secondary" onClick={()=>setView("knowledge")}>Otwórz kolejkę wiedzy</Button>}
+              </div>}
+              {visible.map(renderCard)}
+              {!!deferred.length && <details><summary>Odroczone propozycje ({deferred.length})</summary>
+                {deferred.map(renderCard)}
+              </details>}
+              {!!automatic.length && <details><summary>Automatyczne operacje wiedzy ({automatic.length})</summary>
+                {automatic.map(renderCard)}
+              </details>}
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
               {!t.error_code && t.outcome!=="pending" && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
                 <Form.Control aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
