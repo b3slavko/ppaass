@@ -1873,3 +1873,59 @@ def test_unknown_source_review_is_recorded_and_never_redispatched(document_api, 
     })
     assert retry.status_code == 409
     assert calls == ["EXTRACTOR"]
+
+
+def test_conversation_continues_after_compressing_two_rejected_proposals(
+    document_api, monkeypatch,
+):
+    coach_payloads = []
+    first_message = "A" * 4000
+    second_message = "B" * 4000
+    first_cards = [
+        {
+            "category": "RULE", "area": "PROCESS", "status": "OPEN", "topic": topic,
+            "text": text, "target_id": 0, "recommendation": "", "conflict": False,
+            "impact": "Check the process rule.", "activity_id": None,
+        }
+        for topic, text in [("Termin odpowiedzi", "5 dni"), ("Termin korekty", "2 tygodnie")]
+    ]
+
+    def complete(self, task, system, user):
+        payload = json.loads(user)
+        if task.task_type == "COACH":
+            coach_payloads.append(payload)
+            body = {"reply": "C" * 3950, "references": [], "extract_knowledge": True}
+        else:
+            body = {"proposals": first_cards if len(coach_payloads) == 1 else []}
+        return AIResult(json.dumps(body), "openai", task.model, *task.versions, "mock-id", 1, {})
+
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
+    monkeypatch.setattr(settings, "ai_mode", "live")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    monkeypatch.setattr(settings, "ai_data_class", "synthetic")
+    monkeypatch.setattr(settings, "openai_api_key", "test-token")
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+
+    def post(path, version, **fields):
+        return client.post(thread + path, headers=HEADERS, json={
+            "operation_id": f"send-{version}", "expected_version": version, **fields,
+        })
+
+    response = post("", 1, message=first_message)
+    assert response.status_code == 200
+    cards = response.json()["snapshot"]["turns"][0]["proposals"]
+    assert len(cards) == 2
+    for version, card in enumerate(cards, 2):
+        assert post("/proposals/" + card["id"], version, action="REJECT").status_code == 200
+
+    response = post("", 4, message=second_message)
+    assert response.status_code == 200
+    trace = client.get(thread, headers=HEADERS).json()
+    assert [turn["message"] for turn in trace["turns"]] == [first_message, second_message]
+    assert not trace["memory_events"]
+    summary, = coach_payloads[-1]["history"]
+    assert summary["source_id"] == "trial-summary-v1"
+    rejections = [json.loads(row["quote"]) for row in json.loads(summary["content"])["excerpts"]
+                  if row["role"] == "REJECT"]
+    assert {rejection["rejected_text"] for rejection in rejections} == {"5 dni", "2 tygodnie"}
