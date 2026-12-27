@@ -262,6 +262,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             turns={turns} events={record.snapshot.memory_events ?? []} locked={locked}
             formalBlocked={record.snapshot.quality_gate?.allowed===false}
             openQuality={()=>setView("quality")} openCard={openKnowledgeCard}
+            openRegister={()=>setView("context")} error={error} blocked={blocked}
+            refresh={()=>void update(()=>getAnalysis(context,record.workflow_id),()=>{})}
             submit={(message,done)=>void update(()=>api.message(record,message),done)}/>}
           <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             restore={(version,entryId)=>void update(()=>api.restore(record,version,entryId),()=>{})}
@@ -369,7 +371,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             "Sprawdź tryb, zgodę na LIVE, klasę danych i adres API."}
           {" "}Popraw konfigurację backendu, uruchom go ponownie i odśwież stronę.
         </Alert>}
-        {error && <Alert variant="danger" role="alert">{error} {blocked && record &&
+        {error && <Alert variant="danger" role="alert" hidden={view==="knowledge" && mobilePane==="artifacts"}>{error} {blocked && record &&
           <Button variant="secondary" disabled={busy} onClick={()=>void update(async ()=>{
             const fresh = await getAnalysis(context,record.workflow_id);
             const last = fresh.snapshot.turns?.at(-1);
