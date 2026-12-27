@@ -141,14 +141,19 @@ def _text(value: object) -> bool:
 # Narrow deterministic allowlist for the synthetic prototype, not a general
 # natural-language risk classifier. Full statement equality prevents extracting
 # a positive clause from a question, quotation, negation or mixed instruction.
-_ROUTINE = re.compile(
-    r"(?:(?:Konsultant|Pracownik|Operator) rejestruje zgłoszenie w (?:CRM|ERP)"
-    r"|Zgłoszenie jest rejestrowane w (?:CRM|ERP)"
-    r"|Zgłoszenie otrzymuje (?:identyfikator|numer)"
-    r"|Kanał zgłoszenia to (?:e-mail|telefon|formularz))\.?",
-    re.IGNORECASE,
+_SLOTS = (
+    (r"(?:(?:Konsultant|Pracownik|Operator) rejestruje zgłoszenie w (?:CRM|ERP)"
+     r"|Zgłoszenie jest rejestrowane w (?:CRM|ERP))\.?", "Rejestracja zgłoszenia"),
+    (r"Zgłoszenie otrzymuje (?:identyfikator|numer)\.?", "Identyfikator zgłoszenia"),
+    (r"Kanał zgłoszenia to (?:e-mail|telefon|formularz)\.?", "Kanał zgłoszenia"),
 )
 
+
+def routine_slot(text: str) -> str | None:
+    for pattern, topic in _SLOTS:
+        if re.fullmatch(pattern, text.strip(), re.IGNORECASE):
+            return topic
+    return None
 
 def _same_claim(a: Claim, b: Claim) -> bool:
     return (a.area, a.topic, a.text, a.category, a.modality) == (
@@ -228,7 +233,7 @@ def evaluate(
         return Result(Decision.REQUIRE_HUMAN, "RESERVED_DECISION", Risk.HIGH)
     if c.category != "FACT" or c.modality != "DECLARED" or c.area != "PROCESS":
         return Result(Decision.DEFER, "NOT_ROUTINE_DECLARATION")
-    if not _ROUTINE.fullmatch(c.text.strip()):
+    if routine_slot(c.text) is None:
         return Result(Decision.DEFER, "OUTSIDE_ROUTINE_ALLOWLIST")
     return Result(
         Decision.ALLOW_OPERATIONAL, "ROUTINE_SOURCE_ALIGNED", Risk.LOW,
