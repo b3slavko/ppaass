@@ -11,8 +11,8 @@ from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
 from app.agent.knowledge_review import (
-    confirmation_source_current,
     confirm_entries,
+    confirmation_source_current,
     defer_proposals,
     parse_confirmation,
     parse_deferral,
