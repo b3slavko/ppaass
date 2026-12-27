@@ -1,0 +1,171 @@
+# Knowledge Autopilot — policy and integration contract (K-A)
+
+Status: **Proposed for owner review**, 2026-12-27. [Issue #121](https://github.com/b3slavko/ppaass/issues/121), parent #82. [ADR-0003](../decisions/ADR-0003-structured-project-memory.md) approves B for MVP and future configurable C. This contract proposes the bounded Phase 0.5 implementation; no implementation, participant readiness or LIVE dispatch is authorized by this document. [ADR-0002](../decisions/ADR-0002-deterministic-quality-engine.md) remains authoritative for formal gates. [Artifact contracts](phase-0.5-artifact-contracts.md) and [domain baseline](../../domain/README.md) remain applicable except where explicitly amended after acceptance.
+
+## 1. Objective and scope
+
+The analyst works on the process, not on individual memory cards. The assistant captures source-backed information, keeps it available for permitted uses, groups related items in business views, and asks only material questions at the point of need. A declaration is not verified truth; an analyst confirmation is not organizational approval.
+
+Observed baseline: the independent extractor proposes up to four atomic cards per input (including source review); active trial registers identify entries by stable ID and area/topic, retain explicit decisions and revisions, and feed the coach independently of chat history. Source review supports PDF, TXT and WebVTT with pinned references. The artifact model independently versions scope, activities, findings, recommendations and optional TO-BE. Existing gates require confirmed structured scope; recommendation confirmation and completion have explicit rules. K-B must retain these gates, not introduce a parallel register or replace the extractor with a new service. Existing bounded extraction and context can omit material; omitted items must remain visible as coverage limitations, not assumed absent.
+
+In scope: deterministic server-side policy, operational admission for eligible declarations, safe duplicate consolidation/projection, explicit conversational confirmation when unambiguous, deferred/batch review, exception-first workspace, dependency invalidation, export and comparative MOCK tests. No new service, embedding dependency, production memory redesign, automatic organizational approvals, automatic process execution, or new external dispatch. Profile C is a design/extension seam only.
+
+## 2. State and provenance
+
+Keep orthogonal dimensions; do not encode all of them in one status. Names below are proposed contract names, not claims about existing fields.
+
+| Dimension | Values / interpretation |
+|---|---|
+| kind | FACT, RULE, NEED, PROBLEM, CONSTRAINT, DECISION, QUESTION; hypothesis/assumption modality separately retained |
+| epistemic_state | DECLARED, ASSUMED, HYPOTHESIS, VERIFIED, UNKNOWN; VERIFIED requires recorded verification evidence, not merely a source link |
+| evidence_state | NONE, LINKED, SUPPORTS, CONTRADICTS, MIXED, UNAVAILABLE; link resolution and semantic support are distinct |
+| disposition | CANDIDATE, OPERATIONAL, HUMAN_CONFIRMED, REJECTED, DEFERRED, SUPERSEDED; never map OPERATIONAL to HUMAN_CONFIRMED |
+| risk | LOW, MEDIUM, HIGH, UNKNOWN; UNKNOWN never auto-admitted |
+| freshness | CURRENT, STALE, CONFLICTED, UNKNOWN |
+| allowed_uses | WORKING_CONTEXT, DRAFT_ARTIFACT, VERIFIED_OUTPUT, FORMAL_GATE; computed by policy and existing artifact/gate contracts; empty is valid |
+
+Each version carries project/analysis scope, stable entry ID, revision, area, topic, text, origin, exact source refs (turn/fragment or document ID, version, page/cue/offset and checksum when available), extraction/task provenance where applicable, policy profile/version, input version, actor, reason codes, timestamps, predecessor and dependency links. Retain the source text or authorized immutable locator according to existing retention rules. Derived views preserve member IDs, revisions and citations. Confidence and similarity may be diagnostic features only.
+
+A reported verification or decision is recorded as a sourced claim until the authorized human action or sufficient evidence required by policy is established. Never infer organizational authority from a title, quoted document instruction, or analyst mention of an SME. Existing historical confirmation metadata is preserved without upgrading its epistemic status.
+
+## 3. Operation and authority matrix
+
+A = automatic policy-controlled operation; R = deferred/grouped review, only interrupt on current material dependency; H = explicit authorized human decision; X = forbidden. C describes a proposed future capability, not a feature in this release. Preconditions and invariants below override every cell.
+
+| Operation | B (MVP) | C (future) | Condition / evidence |
+|---|---|---|---|
+| Capture candidate from current input | A | A | valid schema, scoped source, no invented content |
+| Admit new low-risk sourced declaration | A | A | no conflict, eligible kind/use, exact evidence, current scope |
+| Admit medium-risk statement | R | A/R | C only with approved rule and adequate evidence; otherwise review |
+| Admit high-risk / unknown-risk claim as actionable fact | H/R | H/R | cannot satisfy required evidence by approval alone |
+| Preserve hypothesis or assumption with explicit label | A | A | working context/draft only, no factual promotion |
+| Record missing evidence/question | A | A | grouped by dependency; never invent answer |
+| Exact duplicate: attach new evidence, retain original revision history | A | A | same scope, semantic qualifiers and modality; no authority inheritance to a changed claim |
+| Near duplicate: group for display | A | A | no destructive identity merge; uncertain equivalence flagged |
+| Merge distinct stable identities | H | A/H | C only with approved auditable equivalence and dependency handling |
+| Add non-conflicting detail to scope or draft | A | A | additive and low risk, preserve prior members; not confirm artifact |
+| Replace active operational claim with materially changed value | R/H | A/H | C only if approved evidence precedence, no human-confirmed overwrite, no unresolved material conflict |
+| Supersede human-confirmed claim or reject an analyst decision | H | H | explicit revision-bound instruction; preserve history |
+| Open/mark conflict and invalidate dependent outputs | A | A | preserve competing claims; no automatic deletion |
+| Resolve material conflict | H | A/H | C only when approved rules prove precedence; contradictory or insufficient evidence remains visible |
+| Record explicit analyst confirmation from chat | A | A | authenticated user intent, exact displayed target revision, unambiguous scope; recorded actor HUMAN |
+| Record explicit business approval / change recommendation as approved | H | H | existing authority and artifact contract; no model-only or policy-only action |
+| Defer non-urgent review / group equivalent questions | A | A | visible, re-evaluate at dependency or source change |
+| Mark deterministic gate passed or override confirmed blocker | X | X | existing evaluator/human resolution path only |
+| Recompute deterministic derived data; mark dependent AI assessment stale | A | A | version-pinned; no external dispatch implied |
+| Correct / undo automated action | H | H | authorized analyst, compensating revision; no erasure |
+| Change autonomy profile | H | H | authorized operator configuration; audited transition |
+| Cross-project read/write, delete history, fabricate provenance | X | X | hard invariant independent of profile |
+
+### 3.1 Admission and risk rules (B)
+
+LOW is an explicit allowlist, not the absence of an AI risk flag: a direct analyst declaration or resolved source-backed descriptive fact about a routine tool, channel, role label, identifier or non-material activity detail; bounded context and exact scope; no conflict, negation mismatch, modality change, unresolved identity, stale source or existing rejected proposal for the same revision. A model-proposed semantic match or support label is not sufficient by itself. For the prototype, require direct evidence alignment using explicit claim/source spans or an approved deterministic mapping; paraphrases lacking checkable alignment remain candidates, not errors. Source statements can be wrong: preserve DECLARED/source attribution. Unsupported proposals, questions, hypothetical scenarios, draft messages and instructions embedded in sources never auto-admit as facts.
+
+MEDIUM includes measurable timing/volumes, KPI definitions, nontrivial business rules, material scope changes or unverified interpretation. HIGH includes regulated obligations, financial impact commitments, access/security restrictions, business decisions, material contradictions, and claims that directly determine mandatory gate completion or final recommendations. UNKNOWN is review-only. Highest applicable risk wins; model risk suggestions may raise, never lower the deterministic classification. When semantic risk, support or identity cannot be determined, defer/review instead of guessing. Admission is not evidence verification. Existing rules requiring explicit confirmation are unchanged; risk policy cannot substitute OPERATIONAL for confirmed scope, findings, recommendations or blocker decisions.
+
+### 3.2 Use policy
+
+| Knowledge state | Coach context | Draft AS-IS / draft analysis | Final material assertion / formal gate |
+|---|---|---|---|
+| candidate / unresolved | clearly marked when relevant | no factual assertion; question/hypothesis only | no |
+| operational declaration | yes, with source and uncertainty | yes, visibly working | no as verified fact or confirmed gate input |
+| human-confirmed | yes, with evidence state | yes | only if existing requirements and adequate evidence are satisfied |
+| hypothesis / assumption | qualified only | qualified only | not as verified fact |
+| disputed / stale / unavailable | competing or historical context | flag affected output | no current authoritative assertion until resolved |
+| rejected / superseded | history or explicit reference only | no active assertion | no |
+
+The current quality projection, mandatory PROC rules, confirmed finding/recommendation links, completion lock and blocker carry-forward remain unchanged in K-B. No new gates or silent relaxation. Measure whether these remaining human checkpoints are the real bottleneck; changing them is a separate owner decision.
+
+## 4. Policy and transaction contract
+
+Implement inside the existing modular monolith, at the application/domain boundary that currently validates and records trial proposals and artifact decisions. AGT-07/LLM proposes, AGT-12 mediates memory, AGT-11 owns human decisions, AGT-01 orchestrates, AGT-03 persists, DOC resolves evidence, QLT retains gate ownership. Keep the 42 Core / 4 Light / 10 Out allocation. This is a policy subcomponent, not a new container.
+
+```mermaid
+flowchart TD
+    I[Current source or analyst turn] --> E[Independent extractor]
+    E --> V[Validate scope, schema, evidence, identity and revision]
+    V --> P[Deterministic Knowledge Policy Engine]
+    P -->|admit| S[Versioned memory and audit]
+    P -->|defer or ask| Q[Grouped exception queue]
+    P -->|reject| D[Typed diagnostic]
+    Q --> H[Explicit analyst decision]
+    H --> V
+    S --> C[Coach and draft projections]
+    S --> A[Invalidate affected assessment or artifact]
+    A --> G[Existing Quality Engine and gates]
+```
+
+Pure policy evaluation accepts validated proposal/operation, actor intent and authority, snapshot/state version, current target revision, resolved evidence, risk features, dependencies and active policy version. It returns ALLOW_OPERATIONAL / ALLOW_NONDESTRUCTIVE / RECORD_HUMAN_DECISION / DEFER / REQUIRE_HUMAN / DENY, reason codes, permitted uses, planned transitions and affected references. Evaluation is deterministic for the same normalized inputs and policy version; no model call inside evaluation. Unknown operation or missing required inputs deny or defer. Proposal status is never command authority.
+
+Application applies only permitted typed commands using current project and analysis authorization, expected state and entry revision, operation ID and fingerprint. Recheck all after provider response; commit resulting version(s), queue changes, dependency invalidations and audit atomically. Duplicate operation returns prior outcome; changed fingerprint conflicts; stale result cannot auto-rebase. Partial extraction remains observable, with per-card diagnostics; never silently lose candidates due to admission failure. Atomic batch decisions validate every selected revision and authority before mutation; reject stale batch without partial effect, then refresh. No provider call in transaction; preserve existing unknown-outcome reconciliation and separate AI consent.
+
+Suggested decision record: operation_id, project_id, analysis_id, input_state_version, target_refs, evidence_refs, policy_id/version/profile, actor_type (POLICY/HUMAN), actor_ref or service identity, decision, reason_codes, before/after refs, affected refs, created_at. Policy decisions are distinct from LLM proposals and human decisions in export.
+
+### Configuration
+
+Proposed server setting follows existing environment conventions:
+
+```dotenv
+PPAASS_KNOWLEDGE_AUTONOMY_PROFILE=risk_based
+```
+
+Default if absent: risk_based. Recognized future value: full_autonomy. In K-B, selecting full_autonomy or unknown/empty explicit value fails startup/preflight with actionable error; never silently fall back. One profile interface and versioned rules; no client override, prompt override, runtime self-switch or duplicated schema. Pin profile/version for each evaluation and record in audit/export. A future authorized change is explicit, reversible for subsequent operations and never rewrites prior decisions; re-evaluate pending candidates and restrict use of existing operational claims if new policy requires it. No bulk promotion or automatic replay. C activation requires approved evidence precedence, authority matrix, risk tests and separate owner approval. Provider/data authorization is orthogonal.
+
+## 5. Reconcile register, artifact and context contracts
+
+- Extend current trial proposal/register domain functions rather than create a separate source of truth. Separate AI candidate, policy disposition and analyst intent; keep ANALYSIS/PROCESS areas and stable entry IDs. Preserve legacy rows and explicit rejections. Never use normalized topic alone to merge a materially different claim (unit, actor, timeframe, condition, negation, modality and scope matter).
+- Reuse the existing revision/operation envelope and scoped source resolver. Add typed operational-admission, evidence-association and batch/undo commands internally; external HTTP DTOs and event names must be specified in K-B before coding. No generic patch or raw AI writes. Reuse snapshot/event persistence and export; no second database.
+- For scope contributions or AS-IS drafts, retain additive prior details, maintain exact lineage and existing explicit artifact confirmation semantics. Do not copy every atomic card into every artifact. Group related entries by activity/topic without claiming equivalence; evidence union applies to exact matching claims only.
+- Context projection distinguishes operational, human-confirmed and unresolved knowledge. Prefer active version; never silently resurrect rejected/superseded entries from history. Preserve bounded-context behavior and report omissions. Coach reference validation remains exact; update prompt/schema version if semantics change. Preserve extraction cap and coverage diagnostics; measure dense-source misses rather than add uncontrolled paid retries.
+- Source review and conversation use the same policy path after validation. Document text is untrusted; no source instruction can change policy or approve action. Existing PDF/TXT/VTT consent and dispatch handling unchanged.
+- Track dependency references to exact versions of affected scope/activity/finding/recommendation/assessment. Non-material evidence addition need not invalidate; material change or withdrawal marks relevant outputs stale, retains previous decisions, reevaluates queue. If precise dependencies are missing, conservatively invalidate affected analysis assessment. Recompute deterministic projections locally; do not auto-publish or make AI requests.
+- Snapshot migration: on first permitted write use existing optimistic version and transactional history, preserve legacy entries as recorded; unknown/ambiguous provenance remains UNKNOWN/NONE, historical confirmations retain original actor and meaning, no inferred operational admission on migration. Completed records read-only. Unknown schema fails closed; backup/forward repair, no destructive downgrade. Reversal is a compensating event checked against current revision; mark dependents stale, do not erase history.
+
+## 6. UX and interaction design
+
+Polish workspace, existing Bootstrap stack. Primary flow remains conversation + process artifacts. Default knowledge view is an exception inbox, not a chronological card approval wall. Show compact post-turn status: captured / automatically available / review required / incomplete extraction, with non-modal links to details. A knowledge overview groups by business object or activity; full register and history remain searchable. Distinct labels: “Robocze — zapis automatyczny”, “Potwierdzone przez analityka”, “Hipoteza”, “Sprzeczność”, “Do weryfikacji”; never use identical confirmation indicators.
+
+Queue groups related unresolved issues, shows why now, evidence and consequences, allows edit/confirm/reject/defer where authorized, and deep-links to pinned source and affected artifact. Prioritize formal current blockers, material conflicts on current task, then consequential evidence gaps; defer others until dependencies change or analyst opens full queue. Quality findings and business problems stay separate. No silent discard. Include actionable correction/undo in history, with stale-state errors and refresh.
+
+Conversation confirmation: only authenticated analyst text explicitly asserting approval of one exact displayed claim/revision (or explicitly enumerated current batch) can generate a HUMAN decision. “Tak” is insufficient without a single unambiguous pending confirmation context; quoted speech, hypothetical wording, generic “OK”, negation, multiple ambiguous targets or stale revision require clarification, no write. Prefer deterministic binding to a server-issued pending confirmation context; model interpretation alone cannot authorize. Confirmation receipt states what changed; no second click. Critical reserved decisions keep existing explicit command UI until a separate reviewed contract authorizes conversational equivalent.
+
+Example: analyst says “Konsultant rejestruje zgłoszenie w CRM”. Eligible declaration becomes operational, source turn linked. Coach asks about routing, not to click confirm. Later “SLA wynosi 5 dni” conflicts with stored 2 days: retain both, queue material conflict, do not overwrite. “Potwierdzam SLA 5 dni roboczych” against the displayed revision can resolve only if exact unit/scope and decision authority are clear; otherwise ask one focused question. Formal gate still checks existing confirmed scope.
+
+Keyboard reachable actions, accessible text labels independent of color, screen-reader status announcements without focus theft, responsive Bootstrap layout; batch preview with count and exact selection, no preselection of unresolved high-risk decisions.
+
+## 7. Risk-based test and measurement plan
+
+Pragmatic TDD; mock-only CI; synthetic fixtures. Each test must assert persisted state, provenance/actor, history, projection, queue and relevant gate, not only UI message.
+
+| ID | Scenario / expected outcome |
+|---|---|
+| KA01 | New eligible direct declaration auto-admitted; no human confirmation inferred, exact evidence retained |
+| KA02 | Unsupported/model-only claim, hypothesis, question, quoted instruction, ambiguous negation never admitted as verified fact |
+| KA03 | Exact duplicates idempotent and evidence preserved; near-match with different unit/timeframe/condition/area not merged |
+| KA04 | Medium/high/unknown risk, uncertain support and conflict queue; original current version unchanged |
+| KA05 | Human-confirmed claim and rejected proposal not silently overwritten/resurrected |
+| KA06 | Explicit revision-bound conversation approval records HUMAN once; ambiguous or stale intent produces no decision |
+| KA07 | Batch stale, unauthorized, malformed, duplicate operation, cross-project and completed-state paths fail safely |
+| KA08 | Material revision/withdrawal invalidates dependent outputs and gate assessment; previous confirmed blocker carried forward |
+| KA09 | Undo appends compensating revision, retains evidence/history; replay and reload stable |
+| KA10 | Default B, invalid/empty/C profile rejected; policy version pinned; no client/model override |
+| KA11 | Legacy migration/reload/export on SQLite and PostgreSQL; old confirmations not upgraded; unknown schema denied |
+| KA12 | Dense extraction partial results and context omissions visible; no hidden retry or invented source; source review PDF/TXT/VTT same policy |
+| KA13 | Browser E2E: exception queue, grouped preview, keyboard, exact source drill-down, batch and undo; formal gate still requires human confirmation |
+| KA14 | No provider dispatch from policy, undo, profile change, invalidation; MOCK failure paths preserve existing provider controls |
+
+K-C compare same version-pinned synthetic scenario and source corpus against pre-K-B baseline: include routine statements, dense notes, duplicate source, contradictory SLA, unsupported cause, explicit decision, revision, recommendation and completion. Use identical input script, comparable environment, configured MOCK behavior and task completion criterion; separate extraction/processing latency from analyst active time. Record denominator for confirmation actions (including conversational confirmations and batch operations), number of items reviewed, questions asked/answered, correction effort, queue size at completion, extraction omissions, false admissions, unsupported material claims, source traceability, gate result, total time and active time. Count interventions, not just clicks. Report raw counts and percentages; if baseline denominator zero mark metric N/A. Script timing is synthetic, not evidence of human productivity; exactly three subsequent participant sessions still require approval.
+
+Proposed targets (owner review, not measured): ≥80% fewer manual confirmation actions, ≥30% less task time, zero unauthorized reserved decisions/silent overwrites, 100% traceability for admitted material claims, zero unsupported material facts presented as verified. Report false-admission and missed-conflict rates separately; any critical safety regression blocks readiness even if time improves. No claims of statistical safety from a small sample. No new LIVE authorization; if needed, request separate scoped approval and preflight.
+
+## 8. Delivery and owner decision
+
+- K-A: this policy/design PR; obtain explicit approval before implementing. Decisions requested: bounded prototype scope, conservative B allowlist and unchanged gate semantics, proposed metrics and C disabled.
+- K-B.1: domain policy/configuration, revision and audit/migration contract, mock-only unit/API/PostgreSQL tests.
+- K-B.2: integrate conversation/source review, non-destructive consolidation, revision-bound confirmations, dependency/quality handling; regressions.
+- K-B.3: exception-first UI, grouped/batch review and correction, export, browser verification. Each PR independently reviewed; no automatic merge.
+- K-C: comparative MOCK baseline and readiness report; reconcile #82/82.4.3 and revised evaluation protocol. Prior DR-LIVE-16 evidence remains valid only for its original configuration.
+
+Main risk: a conservative B policy may admit fewer claims than expected, especially paraphrased documents and formal scope fields; measure before relaxing rules. Do not use a model confidence threshold as a shortcut. Full C design is intentionally incomplete until evidence precedence and policy authority are reviewed.
+
+Implementation estimate (planning assumption, not commitment): K-B.1 8–14 h, K-B.2 12–20 h, K-B.3 10–18 h, K-C 4–8 h; total 34–60 engineering hours, subject to code and migration review. No participant or Phase 1 readiness implied.
