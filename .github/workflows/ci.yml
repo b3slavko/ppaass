@@ -23,6 +23,33 @@ jobs:
         run: uv sync --locked --extra dev --no-install-project
       - run: uv run --locked ruff check backend
       - run: uv run --locked pytest
+      - name: K-C paired historical baseline and Autopilot (MOCK)
+        env:
+          PPAASS_AI_MODE: mock
+          PPAASS_AI_LIVE_AUTHORIZED: "false"
+        run: |
+          baseline=10c51034128b72d596fd19ae86e68404a8629b25
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git worktree add --detach "$RUNNER_TEMP/kc-baseline" "$baseline"
+          cmp uv.lock "$RUNNER_TEMP/kc-baseline/uv.lock"
+          cmp pyproject.toml "$RUNNER_TEMP/kc-baseline/pyproject.toml"
+          cp backend/tests/test_knowledge_comparative.py "$RUNNER_TEMP/kc-baseline/backend/tests/"
+          mkdir -p "$RUNNER_TEMP/kc-results"
+          export KC_RESULTS="$RUNNER_TEMP/kc-results/baseline.jsonl"
+          export KC_PROFILE=baseline
+          python_exe="$PWD/.venv/bin/python"
+          (cd "$RUNNER_TEMP/kc-baseline" && "$python_exe" -m pytest -s backend/tests/test_knowledge_comparative.py)
+          export KC_RESULTS="$RUNNER_TEMP/kc-results/autopilot.jsonl"
+          export KC_PROFILE=autopilot
+          "$python_exe" -m pytest -s backend/tests/test_knowledge_comparative.py
+          "$python_exe" scripts/compare_knowledge_runs.py "$RUNNER_TEMP/kc-results/baseline.jsonl" "$RUNNER_TEMP/kc-results/autopilot.jsonl" "$RUNNER_TEMP/kc-results/comparison.json"
+      - name: Preserve K-C measurement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-comparative-results
+          path: ${{ runner.temp }}/kc-results/
+          if-no-files-found: ignore
       - name: Export and verify OpenAPI document
         run: |
           PYTHONPATH=backend uv run --locked python scripts/export_openapi.py
