@@ -2238,3 +2238,30 @@ def test_multiple_document_lines_and_current_source_confirmation(document_api, s
         assert all(e["status"] == "CONFIRMED" for e in events[2:])
         assert all(e["human_confirmation"]["source_ref"]["version"] == source["version_id"]
                    for e in events[2:])
+
+
+def test_deferral_preserves_candidate_and_allows_later_explicit_review(document_api):
+    url, _ = start_workflow()
+    thread = url + "/conversation"
+    proposed = client.post(thread, headers=HEADERS, json={
+        "operation_id": "propose", "expected_version": 1, "message": "ustalam: termin=3 tygodnie",
+    })
+    assert proposed.status_code == 200
+    card, = proposed.json()["snapshot"]["turns"][0]["proposals"]
+    data = {"operation_id": "defer", "expected_version": 2,
+            "message": f"Odłóż propozycję: {card['id']}@2"}
+    deferred = client.post(thread, headers=HEADERS, json=data)
+    assert deferred.status_code == 200
+    snap = deferred.json()["snapshot"]
+    item = snap["turns"][0]["proposals"][0]
+    assert item["resolution"] is None
+    assert item["knowledge_review"]["disposition"] == "DEFERRED"
+    assert not snap.get("memory_events")
+    assert client.post(thread, headers=HEADERS, json=data).json() == deferred.json()
+    accepted = client.post(thread + "/proposals/" + card["id"], headers=HEADERS, json={
+        "operation_id": "review-later", "expected_version": 3, "action": "APPROVE",
+    })
+    assert accepted.status_code == 200
+    assert accepted.json()["snapshot"]["turns"][0]["proposals"][0]["resolution"]["action"] == (
+        "APPROVE"
+    )
