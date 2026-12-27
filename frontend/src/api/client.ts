@@ -20,7 +20,7 @@ export interface WorkflowRecord {
     artifact_history?: Array<({kind:"BUSINESS_FINDING"} & BusinessFinding) |
       ({kind:"RECOMMENDATION"} & Recommendation)>;
     turns?: TrialTurn[];
-    memory_events?: (MemoryEdit & {state_version:number})[];
+    memory_events?: MemoryEvent[];
     checkpoints?: Array<{ id: string; kind: string; status: string; bound_version: number }>;
     messages?: Array<{ role: string; content: string; decision?: string; checkpoint_id?: string }>;
     candidate_suggestions?: string[];
@@ -123,6 +123,8 @@ export type BusinessFinding = {
 export type RecommendationDraft = components["schemas"]["Recommendation"];
 export type Recommendation = RecommendationDraft & {id:string; revision:number; status:string};
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
+export type MemoryEvent = MemoryEdit & {state_version:number; entry_id?:number;
+  category?:Proposal["category"]; knowledge_policy?:{disposition:"OPERATIONAL"; actor_type:"POLICY"}};
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic" | "scope">;
 export type UploadedSourceRef = {
@@ -142,7 +144,8 @@ export type Proposal = {
   source?:UploadedSourceRef;
   previous: Pick<MemoryEdit,"text"|"status"> | null;
   base_version:number;
-  resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE"; state_version:number;
+  resolution: {action:ProposalAction["action"] | "SAVE_FINDING" | "SAVE_SCOPE" | "AUTO_ADMIT"; state_version:number;
+    actor_type?:"POLICY"; selected_target_id?:number;
     finding_id?:string; scope_field?:ScopeField; scope_revision?:number} | null;
 };
 export type TrialTurn = {
