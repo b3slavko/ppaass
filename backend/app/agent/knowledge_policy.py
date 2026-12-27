@@ -305,9 +305,26 @@ def read_dimensions(event: dict) -> dict:
             or metadata.get("disposition") != Disposition.OPERATIONAL
             or metadata.get("actor_type") != "POLICY"
             or metadata.get("epistemic_state") != "DECLARED"
+            or metadata.get("evidence_state") != "SUPPORTS"
+            or metadata.get("risk") != Risk.LOW
+            or metadata.get("freshness") != "CURRENT"
+            or metadata.get("reason_codes") != ["ROUTINE_SOURCE_ALIGNED"]
+            or not _positive(metadata.get("input_state_version"))
+            or not all(_text(metadata.get(k)) for k in (
+                "operation_id", "project_id", "analysis_id",
+            ))
             or metadata.get("allowed_uses") != [Use.WORKING_CONTEXT, Use.DRAFT_ARTIFACT]
             or event.get("status") != "DECLARED"):
         raise ValueError("Unsupported or inconsistent knowledge policy record.")
+    source = metadata.get("source_ref")
+    if (not isinstance(source, dict)
+            or not all(_text(source.get(k)) for k in ("source_id", "version", "locator"))
+            or source.get("origin") not in ("ANALYST", "DOCUMENT")
+            or (source.get("origin") == "DOCUMENT" and (
+                not isinstance(source.get("checksum"), str)
+                or not re.fullmatch(r"[a-fA-F0-9]{64}", source["checksum"])
+            ))):
+        raise ValueError("Invalid knowledge source metadata.")
     return {
         "epistemic_state": "DECLARED",
         "evidence_state": "SUPPORTS",
