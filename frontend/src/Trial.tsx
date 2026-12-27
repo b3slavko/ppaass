@@ -298,7 +298,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                     const panel = document.getElementById("finding-"+card.resolution?.finding_id);
                     if (panel instanceof HTMLDetailsElement) panel.open = true;
                   }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
-                    events={record?.snapshot.memory_events ?? []} disabled={locked}
+                    events={record?.snapshot.memory_events ?? []} disabled={locked} turnVersion={t.state_version}
                     scope={record?.snapshot.scope ?? {}} openScope={openScope}
                     evidence={card.source && <SourceProposalEvidence source={card.source}
                       quote={card.quote} api={api}/>}
