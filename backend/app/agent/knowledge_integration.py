@@ -3,8 +3,6 @@
 No provider call, generic patch, or independent storage. Callers must hold the
 scoped workflow and commit the returned snapshot with optimistic concurrency.
 """
-import re
-
 from app.agent.errors import WorkflowPolicyError
 from app.agent.knowledge_policy import (
     Action,
@@ -15,27 +13,11 @@ from app.agent.knowledge_policy import (
     Operation,
     admission_metadata,
     evaluate,
+    routine_slot,
 )
 from app.agent.trial_memory import area_of, register
 from app.agent.trial_proposals import save_entry
 from app.config import settings
-
-# Server-owned identity for the exact statements in the B.1 allowlist.
-# Same slot is potentially conflicting, even when the model uses another topic.
-_SLOTS = (
-    (r"(?:(?:Konsultant|Pracownik|Operator) rejestruje zgłoszenie w (?:CRM|ERP)"
-     r"|Zgłoszenie jest rejestrowane w (?:CRM|ERP))\.?", "Rejestracja zgłoszenia"),
-    (r"Zgłoszenie otrzymuje (?:identyfikator|numer)\.?", "Identyfikator zgłoszenia"),
-    (r"Kanał zgłoszenia to (?:e-mail|telefon|formularz)\.?", "Kanał zgłoszenia"),
-)
-
-
-def routine_slot(text: str) -> str | None:
-    for pattern, topic in _SLOTS:
-        if re.fullmatch(pattern, text.strip(), re.IGNORECASE):
-            return topic
-    return None
-
 
 def _uncertain_identity(snapshot, card, topic):
     # Unknown process/legacy statements can contradict a routine fact indirectly.
