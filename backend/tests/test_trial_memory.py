@@ -62,3 +62,23 @@ def test_rejection_notice_applies_to_the_cited_unchanged_entry():
     assert not rejection_notice(turns, events, [])
     updated = [*events, {**events[0], "state_version": 4}]
     assert not rejection_notice(turns, updated, [ref])
+
+
+def test_summary_preserves_multiple_rejections_from_same_turn():
+    rejected = [
+        {"topic": "KPI", "action": "REJECT", "rejected_text": "5 dni"},
+        {"topic": "Termin", "action": "REJECT", "rejected_text": "2 tygodnie"},
+    ]
+    history = [
+        {"message": "a" * 4000, "reply": "b" * 4000, "review": None, "rejected": rejected},
+        {"message": "Latest message", "reply": "Latest answer", "review": None},
+    ]
+    segments = history_segments(history, 6000)
+    (source, summary), (recent_source, recent) = segments
+    assert source == "trial-summary-v1"
+    assert recent_source == "trial-history" and json.loads(recent) == history[1:]
+    entries = json.loads(summary)["excerpts"]
+    assert [(entry["turn"], entry["role"]) for entry in entries] == [(1, "REJECT"), (1, "REJECT")]
+    quotes = [json.loads(entry["quote"]) for entry in entries]
+    assert sorted(quotes, key=lambda quote: quote["topic"]) == rejected
+    assert sum(len(content) for _, content in segments) <= 6000

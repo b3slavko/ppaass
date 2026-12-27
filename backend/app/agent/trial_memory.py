@@ -59,7 +59,9 @@ def excerpts(history: list[dict], budget: int) -> str:
             remaining -= cost
             selected.append((-negative_number, role, index, entry))
             seen.add((role, quote))
-    result["excerpts"] = [entry for *_, entry in sorted(selected)]
+    # Several rejections can share the same position in one turn.
+    selected.sort(key=lambda item: item[:3])
+    result["excerpts"] = [entry for *_, entry in selected]
     return encode(result)
 
 
