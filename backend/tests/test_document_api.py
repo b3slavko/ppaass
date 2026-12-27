@@ -2084,7 +2084,8 @@ def test_policy_admits_current_single_fragment_source_and_not_old_version(docume
     assert turn["invocation"] is None
 
 
-def test_policy_never_admits_partial_or_paraphrased_model_output(document_api, monkeypatch):
+@pytest.mark.parametrize("kind", ["exact", "paraphrase", "partial"])
+def test_policy_uses_exact_complete_model_output_only(document_api, monkeypatch, kind):
     text = "Konsultant rejestruje zgłoszenie w CRM."
     calls = []
 
@@ -2098,6 +2099,8 @@ def test_policy_never_admits_partial_or_paraphrased_model_output(document_api, m
                 "topic": "Rejestracja", "text": text, "target_id": 0, "recommendation": "",
                 "conflict": False, "impact": "Opis procesu", "activity_id": None,
             }]}
+            if kind == "partial":
+                result["proposals"].append({"invalid": True})
         return AIResult(json.dumps(result), "openai", task.model, *task.versions, "mock-id", 1, {})
 
     monkeypatch.setattr(OpenAICompatibleAdapter, "complete", complete)
@@ -2108,9 +2111,14 @@ def test_policy_never_admits_partial_or_paraphrased_model_output(document_api, m
     url, _ = start_workflow()
     response = client.post(url + "/conversation", headers=HEADERS, json={
         "operation_id": "fake-live", "expected_version": 1,
-        "message": "Czy to prawda, że " + text,
+        "message": "Czy to prawda, że " + text if kind == "paraphrase" else text,
     })
     assert response.status_code == 200
-    assert not response.json()["snapshot"].get("memory_events")
-    assert response.json()["snapshot"]["turns"][0]["proposals"][0]["resolution"] is None
+    snapshot = response.json()["snapshot"]
+    if kind == "exact":
+        assert snapshot["memory_events"][0]["status"] == "DECLARED"
+        assert snapshot["turns"][0]["proposals"][0]["resolution"]["action"] == "AUTO_ADMIT"
+    else:
+        assert not snapshot.get("memory_events")
+        assert snapshot["turns"][0]["proposals"][0]["resolution"] is None
     assert calls == ["COACH", "EXTRACTOR"]
