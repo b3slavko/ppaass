@@ -13,7 +13,9 @@ from app.agent.knowledge_policy import Context, Evidence
 from app.agent.knowledge_review import (
     confirmation_source_current,
     confirm_entries,
+    defer_proposals,
     parse_confirmation,
+    parse_deferral,
 )
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
@@ -156,33 +158,41 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         events = snapshot.get("memory_events", [])
         finding_requested = data.get("request_finding", False)
         confirmation = parse_confirmation(message)
-        if confirmation is not None:
+        deferral = parse_deferral(message)
+        if confirmation is not None or deferral is not None:
             if finding_requested:
-                raise WorkflowPolicyError("Confirm entries separately from a finding request.")
+                raise WorkflowPolicyError("Review knowledge separately from a finding request.")
             if any(turn["mode"] != settings.ai_mode for turn in turns):
                 raise WorkflowConflict("Start a new trial after changing AI mode.")
             confirmation_id = str(uuid4())
             stamp = {"at": now(), "state_version": version + 1, "operation_id": operation_id,
                      "author": context.analyst_id}
-            count = confirm_entries(
-                snapshot, confirmation, stamp, confirmation_id,
-                project_id=record.project_id, analysis_id=record.analysis_id,
-                source_current=lambda entry: confirmation_source_current(
-                    repo, snapshot, record.project_id, entry,
-                ),
-            )
-            domain.invalidate_quality()
+            if confirmation is not None:
+                count = confirm_entries(
+                    snapshot, confirmation, stamp, confirmation_id,
+                    project_id=record.project_id, analysis_id=record.analysis_id,
+                    source_current=lambda entry: confirmation_source_current(
+                        repo, snapshot, record.project_id, entry,
+                    ),
+                )
+                domain.invalidate_quality()
+                reply = f"Potwierdzono ustalenia: {count}. Zapisano decyzję analityka."
+                action, refs = "CONFIRM", confirmation
+            else:
+                count = defer_proposals(snapshot, deferral, stamp, confirmation_id)
+                reply = f"Odłożono propozycje: {count}. Pozostają do rozstrzygnięcia."
+                action, refs = "DEFER", deferral
             turns.append({
                 "id": confirmation_id, "operation_id": operation_id,
                 "state_version": version + 1, "started_at": stamp["at"], "finished_at": now(),
                 "duration_ms": 0, "mode": settings.ai_mode, "message": message,
-                "reply": f"Potwierdzono ustalenia: {count}. Zapisano decyzję analityka.",
+                "reply": reply,
                 "error_code": None, "outcome": "success", "warnings": [], "provider": "register",
                 "model": "local", "prompt_version": "knowledge-confirm-v1",
                 "schema_version": "register-text-v1", "invocation": None,
                 "reviews": [], "proposals": [], "context": [],
-                "knowledge_review": {"action": "CONFIRM", "actor_type": "HUMAN",
-                                     "entries": [list(ref) for ref in confirmation]},
+                "knowledge_review": {"action": action, "actor_type": "HUMAN",
+                                     "entries": [list(ref) for ref in refs]},
             })
             record.snapshot = snapshot
             record.step = "CONVERSATION"
