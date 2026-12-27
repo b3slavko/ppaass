@@ -4,7 +4,8 @@ from copy import deepcopy
 import pytest
 from app.agent.knowledge_integration import apply_admission, routine_slot, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
-from app.agent.errors import WorkflowConflict
+from app.agent.knowledge_review import confirm_entries, parse_confirmation
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.trial_memory import decision_context, register
 from app.agent.trial_proposals import prepare, restore, save_entry, validate_cards
 
@@ -147,3 +148,39 @@ def test_whole_source_with_independent_routine_lines():
     spans = routine_spans(text)
     assert len(spans) == 2
     assert all(text[offset:offset + len(value)] == value for offset, value, _ in spans)
+
+
+def test_confirmation_command_requires_explicit_pinned_entries():
+    assert parse_confirmation("Potwierdzam ustalenia: 5@5, 6@5") == [(5, 5), (6, 5)]
+    assert parse_confirmation("Potwierdzam ustalenie: 5@5") == [(5, 5)]
+    for text in ("OK", "tak", "Nie potwierdzam ustalenia: 5@5",
+                 'Powiedział: "Potwierdzam ustalenie: 5@5"'):
+        assert parse_confirmation(text) is None
+    for text in ("Potwierdzam ustalenie: 5", "Potwierdzam ustalenia: 5@5, 5@5",
+                 "Potwierdzam ustalenie: 5@5, 6@5"):
+        with pytest.raises(WorkflowPolicyError):
+            parse_confirmation(text)
+
+
+def test_batch_confirmation_is_atomic_and_retains_evidence():
+    snapshot = {"memory_events": []}
+    assert run(snapshot, card())
+    assert run(snapshot, card("Zgłoszenie otrzymuje numer."))
+    original = deepcopy(snapshot["memory_events"])
+    a, b = original
+    stamp = {"state_version": 6, "author": "analyst", "operation_id": "confirm", "at": "now"}
+    with pytest.raises(WorkflowConflict):
+        confirm_entries(snapshot, [(a["entry_id"], 5), (b["entry_id"], 4)], stamp, "turn-confirm")
+    assert snapshot["memory_events"] == original
+    assert confirm_entries(
+        snapshot, [(a["entry_id"], 5), (b["entry_id"], 5)], stamp, "turn-confirm"
+    ) == 2
+    latest = list(register(snapshot["memory_events"]).values())
+    assert all(e["status"] == "CONFIRMED" for e in latest)
+    for old, new in zip(original, latest, strict=True):
+        assert old["entry_id"] == new["entry_id"]
+        assert "knowledge_policy" not in new
+        assert new["human_confirmation"]["actor_type"] == "HUMAN"
+        assert new["human_confirmation"]["source_ref"] == old["knowledge_policy"]["source_ref"]
+        assert new["human_confirmation"]["turn_id"] == "turn-confirm"
+    assert snapshot["memory_events"][:2] == original
