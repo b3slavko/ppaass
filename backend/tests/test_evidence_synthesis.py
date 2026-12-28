@@ -140,3 +140,14 @@ def test_f01_coherent_draft_preserves_competing_accounts():
     }
     assert all(e["status"] == "OPEN" for e in draft["exceptions"])
     assert not draft["semantic_verified"]
+
+
+def test_semantically_wrong_but_exact_citation_remains_unverified():
+    # Deliberately false interpretation of a real quote: a contract test must
+    # not misreport this as semantic verification or an authoritative fact.
+    pack, raw = fixture()
+    raw["items"][0]["label"] = "Klient odmawia zwrotu sprzętu."
+    result = validate_output(pack, json.dumps(raw))
+    assert result["items"][0]["field_status"]["label"] == "SOURCE_LINKED"
+    assert result["semantic_verified"] is False
+    assert result["disposition"] == "DRAFT"
