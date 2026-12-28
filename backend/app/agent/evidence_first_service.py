@@ -149,6 +149,27 @@ def _mandatory(snapshot):
     return constraints
 
 
+def _prerequisites(snapshot, task):
+    if task == "AS_IS_DRAFT":
+        return []
+    if task not in ("FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"):
+        raise WorkflowPolicyError("Unknown synthesis task.")
+    findings = task == "FINDINGS_DRAFT"
+    kind, collection = ("AS_IS", "as_is") if findings else (
+        "BUSINESS_FINDING", "business_findings",
+    )
+    allowed = ("DRAFT", "CONFIRMED") if findings else ("CONFIRMED",)
+    refs = [
+        {"kind": "SYNTHESIS_PREREQUISITE", "artifact_kind": kind,
+         "artifact_id": item["id"], "revision": item["revision"],
+         "status": item["status"], "data": item["data"]}
+        for item in snapshot.get(collection, []) if item["status"] in allowed
+    ]
+    if not refs:
+        raise WorkflowPolicyError("Required current artifacts are missing.")
+    return sorted(refs, key=lambda ref: ref["artifact_id"])
+
+
 def retrieve(service, context, workflow_id, version, task, query):
     """Build pack without persistence or dispatch; task orchestration owns that later."""
     _guard()
@@ -190,4 +211,5 @@ def retrieve(service, context, workflow_id, version, task, query):
         except DocumentPipelineError:
             unavailable.append({**ref, "reason": "SOURCE_UNAVAILABLE"})
     return build_pack(record.project_id, record.analysis_id, version, task, query,
-                      fragments, _mandatory(record.snapshot), unavailable=unavailable)
+                      fragments, _mandatory(record.snapshot) + _prerequisites(record.snapshot, task),
+                      unavailable=unavailable)
