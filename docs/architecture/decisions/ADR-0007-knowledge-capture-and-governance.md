@@ -1,9 +1,9 @@
 # ADR-0007: Separate knowledge capture, reasoning and governance
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Decision owner:** Project owner
-- **Direction:** Owner approved exploration of option B (K-E) after H01; detailed decision awaits acceptance.
+- **Approval:** Owner approved detailed decision and PR #139 on 2026-12-28; merged fae70e9.
 - **Related:** [ADR-0003](ADR-0003-structured-project-memory.md), [ADR-0002](ADR-0002-deterministic-quality-engine.md), [ADR-0005](ADR-0005-central-ai-gateway.md), [ADR-0006](ADR-0006-trial-extraction.md), #138 / #121 / #133 / #82.
 
 ## Context
@@ -12,7 +12,7 @@ K-D v2 improved manual-save counts by 84.21% on the original fixtures and 56.25%
 
 The system already stores proposals in turns and has a structured register with exact identities and versioned updates. Retaining those candidates is not enough: their review card is still the primary work unit, and model context and register projection treat them differently. The distinction between recording what was said, interpreting its meaning, selecting current working knowledge and authorizing a decision must become explicit.
 
-## Proposed decision
+## Decision
 
 Preserve ADR-0003's authoritative structured register, provenance, scope, human authority and policy-controlled admission. Extend its lifecycle with a durable, explicitly non-authoritative observation projection within the same Project Memory boundary. Separate three responsibilities (not new deployment containers):
 
@@ -33,7 +33,7 @@ The current B profile is retained; v1 remains default, v2 MOCK opt-in remains un
 | C. LLM authorizes claims and resolves conflicts | Potentially less interaction | Unsupported authority, weak conflict safety, incompatible with approved MVP |
 | D. Accept bounded v2 and start usability evaluation | Earlier human evidence | Does not address observed generalization limitation |
 
-Recommend B, contingent on detailed contract approval. D remains a valid fallback if K-E fails to reduce actual required review, not merely storage clicks.
+B accepted in PR #139. D remains a valid fallback if K-E fails to reduce actual required review, not merely storage clicks.
 
 ## Consequences and revisit
 

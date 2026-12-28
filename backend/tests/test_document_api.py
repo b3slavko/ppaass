@@ -2440,3 +2440,58 @@ def test_v2_mock_configuration_audit_and_rollback(document_api, monkeypatch):
     snap = response.json()["snapshot"]
     assert snap["turns"][-1]["knowledge_policy_version"] == "v1"
     assert snap["memory_events"] == original
+
+
+def test_capture_kernel_repository_roundtrip_and_replay(document_api):
+    """Persist through the real repository on SQLite and migrated PostgreSQL."""
+    from app.agent.knowledge_capture import Candidate, Source, capture_batch, read_capture
+    from app.agent.knowledge_policy import Context
+    from app.agent.repository import WorkflowRepository
+
+    url, record = start_workflow()
+    project = "project-local"
+    analysis = record["analysis_id"]
+    version = record["state_version"]
+    message = "📦 Notatka: Pracownik przyjmuje zwracany sprzęt."
+    card = Candidate("capture-test-card", "Zwrot", "Pracownik przyjmuje zwracany sprzęt.",
+                     "PROCESS", "FACT", "DECLARED")
+    # Test-only repository seam. Production conversation integration is K-E.2b.
+    provider = app.dependency_overrides[agent_session]
+    generator = provider()
+    session = next(generator)
+    try:
+        repo = WorkflowRepository(session)
+        row = repo.get(record["workflow_id"], project)
+        original = row.snapshot
+        stamp = {"state_version": version+1, "operation_id": "ke-roundtrip",
+                 "at": "2026-12-28T09:00:00Z"}
+        source = Source(project, analysis, "capture-test-turn", str(version+1),
+                        "ANALYST_TURN", message, actor_ref="analyst-local")
+        ctx = Context(project, analysis, version, version, True, False)
+        # Persist an immutable synthetic turn alongside its observation.
+        staged = {**original, "capture_test_source": message}
+        row.snapshot = capture_batch(staged, ctx, source, (card,), stamp)
+        payload = {"command": "capture-test", "expected_version": version}
+        saved = repo.save(row, version, stamp["operation_id"], payload,
+                          {"next_version": version+1})
+        expected = saved.snapshot
+        assert read_capture(expected, project, analysis)
+        replay = repo.replay_record(saved, stamp["operation_id"], payload)
+        assert replay.snapshot == expected
+        assert expected.get("memory_events") == original.get("memory_events")
+    finally:
+        generator.close()
+    # Read in a fresh session; no endpoint performs v3 capture yet.
+    generator = provider()
+    session = next(generator)
+    try:
+        actual = WorkflowRepository(session).get(record["workflow_id"], project).snapshot
+        assert actual == expected
+        event, = read_capture(actual, project, analysis).values()
+        assert event["disposition"] == "QUARANTINED"
+        offset = event["source"]["offset"]
+        length = event["source"]["length"]
+        assert actual["capture_test_source"][offset:offset+length] == card.text
+    finally:
+        generator.close()
+    assert client.get(url, headers=HEADERS).json()["state_version"] == version+1
