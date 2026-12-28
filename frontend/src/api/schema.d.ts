@@ -311,6 +311,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/evidence/drafts/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Evidence Draft */
+        post: operations["import_evidence_draft_api_v1_projects__project_id__analyses__workflow_id__evidence_drafts_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/evidence/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Select Evidence Source */
+        post: operations["select_evidence_source_api_v1_projects__project_id__analyses__workflow_id__evidence_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/analyses/{workflow_id}/evidence/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Evidence Task */
+        post: operations["run_evidence_task_api_v1_projects__project_id__analyses__workflow_id__evidence_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/analyses/{workflow_id}/findings/{finding_id}/{decision}": {
         parameters: {
             query?: never;
@@ -719,6 +770,36 @@ export interface components {
              */
             request_finding: boolean;
         };
+        /** EvidenceAttachmentRequest */
+        EvidenceAttachmentRequest: {
+            /** Document Id */
+            document_id: string;
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /** Selected */
+            selected: boolean;
+            /** Version Id */
+            version_id: string;
+        };
+        /** EvidenceImportRequest */
+        EvidenceImportRequest: {
+            /** Draft Id */
+            draft_id: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Expected Version */
+            expected_version: number;
+            /** Keys */
+            keys: string[];
+            /** Operation Id */
+            operation_id: string;
+            /** Orders */
+            orders?: {
+                [key: string]: number;
+            };
+        };
         /** EvidencePageRequest */
         EvidencePageRequest: {
             /** Document Id */
@@ -727,6 +808,23 @@ export interface components {
             page_number: number;
             /** Version Id */
             version_id: string;
+        };
+        /** EvidenceTaskRequest */
+        EvidenceTaskRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Operation Id */
+            operation_id: string;
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "AS_IS_DRAFT" | "FINDINGS_DRAFT" | "RECOMMENDATIONS_DRAFT";
         };
         /** Finding */
         Finding: {
@@ -993,6 +1091,10 @@ export interface components {
         };
         /** TrialExport */
         TrialExport: {
+            /** Evidence First */
+            evidence_first?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Format
              * @default ppaass-trial-v1
@@ -1920,6 +2022,126 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_evidence_draft_api_v1_projects__project_id__analyses__workflow_id__evidence_drafts_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    select_evidence_source_api_v1_projects__project_id__analyses__workflow_id__evidence_sources_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceAttachmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_evidence_task_api_v1_projects__project_id__analyses__workflow_id__evidence_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-analyst-id"?: string | null;
+                "x-project-id"?: string | null;
+                "x-correlation-id"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceTaskRequest"];
             };
         };
         responses: {

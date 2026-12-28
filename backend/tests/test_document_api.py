@@ -3130,3 +3130,99 @@ def test_v4_secondary_synthesis_prerequisites_and_replay(document_api, monkeypat
     assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
         snapshot["evidence_first"]
     )
+
+
+@pytest.mark.parametrize("stale_before_import", [False, True])
+def test_v4_public_draft_import_and_freshness(document_api, monkeypatch, stale_before_import):
+    from app.agent.evidence_synthesis import MODEL, FakeEvidenceAdapter
+
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    url, record = start_workflow()
+    version = record["state_version"]
+    calls = []
+
+    def upload(text):
+        result = client.post("/api/v1/projects/project-local/documents/uploads",
+                             headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                             params={"filename": "v4-import.txt"}, content=text.encode())
+        assert result.is_success, result.text
+        return result.json()
+
+    source = upload("Pracownik przyjmuje zwrot. Następnie sprawdza numer umowy.")
+
+    def post(path, operation, status=200, **fields):
+        nonlocal version
+        payload = {"operation_id": operation, "expected_version": version, **fields}
+        response = client.post(url+path, headers=HEADERS, json=payload)
+        assert response.status_code == status, response.text
+        if status == 200:
+            record = response.json()
+            assert client.post(url+path, headers=HEADERS, json=payload).json() == record
+            version = record["state_version"]
+            return record["snapshot"]
+        assert client.get(url, headers=HEADERS).json()["state_version"] == version
+        return None
+
+    post("/evidence/sources", "attach", document_id=source["document_id"],
+         version_id=source["version_id"], selected=True)
+
+    def fake(self, task, system, user):
+        calls.append(task.task_type)
+        pack = json.loads(user)
+        excerpt = pack["excerpts"][0]
+        items = []
+        for key, label, order, next_keys in (
+            ("a", "Przyjęcie zwrotu", None, ["b"]), ("b", "Sprawdzenie umowy", 2, []),
+        ):
+            uncertain = ["order"] if order is None else []
+            items.append({
+                "key": key, "label": label, "role": "Pracownik",
+                "order": order, "next_keys": next_keys,
+                "citations": [{"field": field, "excerpt_id": excerpt["excerpt_id"],
+                               "offset": 0, "length": len(excerpt["text"])}
+                              for field in ("label", "role", "order", "next_keys")
+                              if field not in uncertain],
+                "uncertainties": [{"field": field, "reason": "Brak kolejności"}
+                                  for field in uncertain],
+            })
+        return AIResult(json.dumps({"task": "AS_IS_DRAFT", "items": items, "exceptions": []}),
+                        "fake", MODEL, *task.versions, None, 0, {})
+
+    def no_dispatch(*args, **kwargs):
+        pytest.fail("No network calls allowed")
+
+    monkeypatch.setattr(FakeEvidenceAdapter, "complete", fake)
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", no_dispatch)
+    snap = post("/evidence/tasks", "synthesis", task="AS_IS_DRAFT", query="zwrot")
+    assert calls == ["EVIDENCE_SYNTHESIS"]
+    draft = snap["evidence_first"]["run_events"][-1]["draft"]
+    fields = {"draft_id": draft["draft_id"], "expected_revision": 1, "keys": ["a", "b"]}
+    post("/evidence/drafts/import", "missing-order", 422, **fields)
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["as_is"] == []
+    if stale_before_import:
+        upload("Zmieniona instrukcja zwrotu.")
+        post("/evidence/drafts/import", "stale-import", 409, **fields, orders={"a": 1})
+        assert client.get(url, headers=HEADERS).json()["snapshot"]["as_is"] == []
+        return
+    snap = post("/evidence/drafts/import", "import", **fields, orders={"a": 1})
+    first, second = snap["as_is"]
+    assert first["transitions"] == [{"target_id": second["id"], "condition": None}]
+    assert all(item["status"] == "DRAFT" for item in snap["as_is"])
+    assert snap["evidence_first"]["import_events"][0]["orders"] == {"a": 1}
+    post("/evidence/drafts/import", "duplicate", 409, **fields, orders={"a": 1})
+    snap = post("/artifacts/AS_IS/"+first["id"]+"/decision", "confirm-first",
+                expected_revision=1, decision="CONFIRM")
+    assert snap["as_is"][0]["status"] == "CONFIRMED"
+    assert client.get(url+"/conversation", headers=HEADERS).json()["evidence_first"] == (
+        snap["evidence_first"]
+    )
+    upload("Zmieniona instrukcja zwrotu.")
+    post("/artifacts/AS_IS/"+second["id"]+"/decision", "stale-confirm", 422,
+         expected_revision=1, decision="CONFIRM")
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v1")
+    post("/artifacts/AS_IS/"+second["id"]+"/decision", "stale-rollback", 422,
+         expected_revision=1, decision="CONFIRM")
+    post("/evidence/tasks", "disabled-v4", 422, task="AS_IS_DRAFT", query="")
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["as_is"][1]["status"] == "DRAFT"

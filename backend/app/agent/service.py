@@ -534,6 +534,10 @@ class AgentWorkflowService:
         elif command == "edit":
             domain.edit(data["kind"], data["id"], data["revision"], data["data"])
         elif command == "decide":
+            if data["decision"] == "CONFIRM" and "evidence_first" in record.snapshot:
+                from app.agent.evidence_import import check_import_freshness
+
+                check_import_freshness(self, record, target=(data["kind"], data["id"]))
             domain.decide(data["kind"], data["id"], data["revision"],
                           data["decision"], data.get("reason"))
             if data.get("reviewed_link_ids"):

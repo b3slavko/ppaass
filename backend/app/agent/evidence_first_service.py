@@ -180,6 +180,11 @@ def retrieve(service, context, workflow_id, version, task, query):
     _write_guard(record, version)
     if "evidence_first" not in record.snapshot:
         raise WorkflowPolicyError("No V4 source catalogue.")
+    return resolve_pack(service, record, task, query)
+
+
+def resolve_pack(service, record, task, query, *, sources_only=False):
+    """Read-only scoped re-resolution, including on compatible rollback."""
     manifest = read_manifest(record.snapshot, record.project_id, record.analysis_id)
     fragments, unavailable = [], []
     for turn in record.snapshot.get("turns", []):
@@ -213,6 +218,8 @@ def retrieve(service, context, workflow_id, version, task, query):
                 ))
         except DocumentPipelineError:
             unavailable.append({**ref, "reason": "SOURCE_UNAVAILABLE"})
-    mandatory = _mandatory(record.snapshot) + _prerequisites(record.snapshot, task)
-    return build_pack(record.project_id, record.analysis_id, version, task, query,
+    mandatory = [] if sources_only else (
+        _mandatory(record.snapshot) + _prerequisites(record.snapshot, task)
+    )
+    return build_pack(record.project_id, record.analysis_id, record.state_version, task, query,
                       fragments, mandatory, unavailable=unavailable)

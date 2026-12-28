@@ -80,9 +80,9 @@ def read_manifest(snapshot, project, analysis):
         "attachments": [],
     })
     if (not isinstance(raw, dict)
-            or set(raw) not in ({"schema_version", "project_id", "analysis_id", "attachments"},
-                                {"schema_version", "project_id", "analysis_id", "attachments",
-                                 "run_events"})
+            or not {"schema_version", "project_id", "analysis_id", "attachments"} <= raw.keys()
+            or raw.keys() - {"schema_version", "project_id", "analysis_id", "attachments",
+                             "run_events", "import_events"}
             or type(raw["schema_version"]) is not int or raw["schema_version"] != 1
             or (raw["project_id"], raw["analysis_id"]) != (project, analysis)
             or not isinstance(raw["attachments"], list)):
@@ -114,6 +114,10 @@ def read_manifest(snapshot, project, analysis):
         from app.agent.evidence_synthesis import validate_runs
 
         validate_runs(raw["run_events"], project, analysis)
+    if "import_events" in raw:
+        from app.agent.evidence_import import validate_imports
+
+        validate_imports(raw, project, analysis)
     return deepcopy(raw)
 
 

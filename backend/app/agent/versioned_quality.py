@@ -105,6 +105,10 @@ def apply_quality(service, context, workflow_id, version, operation_id, command,
             decide_quality(snapshot, assessment, data, context.analyst_id, version + 1)
             write_gate(service, snapshot)
         elif command == "complete_v2":
+            if "evidence_first" in record.snapshot:
+                from app.agent.evidence_import import check_import_freshness
+
+                check_import_freshness(service, record)
             gate = write_gate(service, snapshot)
             if not gate.allowed:
                 raise WorkflowPolicyError(gate.reason)
