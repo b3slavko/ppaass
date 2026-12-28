@@ -2659,3 +2659,57 @@ def test_v3_capture_failure_preserves_attempt_and_rejects_live(document_api, mon
     })
     assert denied.status_code == 422
     assert client.get(url, headers=HEADERS).json() == record
+
+
+def test_v3_capture_capacity_failure_is_atomic_for_both_intake_paths(document_api, monkeypatch):
+    from app.agent import knowledge_capture
+
+    _enable_capture(monkeypatch)
+    monkeypatch.setattr(knowledge_capture, "MAX_OBSERVATIONS", 0)
+    url, record = start_workflow()
+    result = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "capacity-turn", "expected_version": record["state_version"],
+        "message": "Kanał zgłoszenia to formularz.",
+    })
+    assert result.status_code == 422
+    assert client.get(url, headers=HEADERS).json() == record
+
+    uploaded = client.post("/api/v1/projects/project-local/documents/uploads",
+                           headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                           params={"filename": "capture-capacity.txt"},
+                           content="Kanał zgłoszenia to formularz.".encode())
+    assert uploaded.is_success
+    source = uploaded.json()
+    result = client.post(url+"/conversation/source-reviews", headers=HEADERS, json={
+        "operation_id": "capacity-document", "expected_version": record["state_version"],
+        "document_id": source["document_id"], "version_id": source["version_id"],
+        "part": 1, "mode": "mock",
+    })
+    assert result.is_success, result.text
+    snap = result.json()["snapshot"]
+    assert not snap.get("memory_events") and not snap.get("knowledge_capture")
+    turn = snap["turns"][-1]
+    assert turn["outcome"] == "failed"
+    assert turn["knowledge_capture"]["status"] == "FAILED"
+    assert turn["source_review"]["version_id"] == source["version_id"]
+    assert "Kanał zgłoszenia to formularz." in turn["context"][0]["content"]
+
+
+def test_v3_capture_rollback_preserves_observations_without_new_intake(document_api, monkeypatch):
+    _enable_capture(monkeypatch)
+    url, record = start_workflow()
+    result = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "v3-before-rollback", "expected_version": record["state_version"],
+        "message": "Kanał zgłoszenia to formularz.",
+    })
+    assert result.is_success
+    record = result.json()
+    capture = record["snapshot"]["knowledge_capture"]
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v2")
+    result = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "v2-after-rollback", "expected_version": record["state_version"],
+        "message": "Pytanie o proces.",
+    })
+    assert result.is_success
+    assert result.json()["snapshot"]["knowledge_capture"] == capture
+    assert result.json()["snapshot"]["turns"][-1]["knowledge_policy_version"] == "v2"
