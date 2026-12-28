@@ -10,6 +10,7 @@ from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
+from app.agent.knowledge_v2 import source_spans
 from app.agent.knowledge_review import (
     confirm_entries,
     confirmation_source_current,
@@ -20,7 +21,12 @@ from app.agent.knowledge_review import (
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_findings import activity_context, save_trial_finding
-from app.agent.trial_memory import decision_context, history_segments
+from app.agent.trial_memory import (
+    decision_context,
+    expanded_context,
+    history_segments,
+    project_context,
+)
 from app.agent.trial_proposals import Proposal, prepare, resolve, restore, save_entry
 from app.agent.trial_register import (
     coach_history,
@@ -56,6 +62,19 @@ def mock_reply(message, history, activities=()):
                 prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
                 proposals=(proposal,),
             )
+    if settings.knowledge_policy_version == "v2" and (typed_spans := source_spans(message)):
+        return CandidateSuggestions(
+            ("Przechodzimy do kolejnego elementu procesu.",), model="trial-script-v1",
+            prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
+            proposals=tuple(Proposal(
+                category=span.assertion.category,
+                area="ANALYSIS" if span.assertion.category == "DECISION" else "PROCESS",
+                status="OPEN" if span.assertion.modality == "UNKNOWN" else span.assertion.modality,
+                topic=span.assertion.topic, text=span.text, quote=message,
+                conflict=False, target_id=0, recommendation="", impact="Opis procesu.",
+            ) for span in typed_spans[:4]),
+            warnings=("PROPOSAL_LIMIT_EXCEEDED",) if len(typed_spans) > 4 else (),
+        )
     if spans := routine_spans(message):
         return CandidateSuggestions(
             ("Przechodzimy do kolejnego elementu procesu.",), model="trial-script-v1",
@@ -199,9 +218,15 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             return repo.save(record, version, operation_id, payload, {"next_version": version + 1})
         local = not finding_requested and summary_request(message)
         history = [] if local else list(coach_history(turns, events))
-        memory = decision_context(events)
+        coverage = None
+        if not local and expanded_context(events):
+            memory, coverage = project_context(events, message, version)
+        else:
+            memory = "" if local else decision_context(events)
         activities = activity_context(snapshot)
-        budget = MAX_CONTEXT_CHARS - len(message) - len(memory) - len(activities)
+        coverage_text = json.dumps(coverage, ensure_ascii=False) if coverage else ""
+        budget = (MAX_CONTEXT_CHARS - len(message) - len(memory) - len(activities)
+                  - len(coverage_text))
         scope = snapshot.get("scope", {})
         scope_context = scope_summary(scope, min(budget, 2000))
         budget -= len(scope_context)
@@ -219,6 +244,11 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             segments.append({
                 "project_id": context.project_id, "source_id": SCOPE_SOURCE_ID,
                 "source_version": str(version), "content": scope_context,
+            })
+        if coverage_text:
+            segments.append({
+                "project_id": context.project_id, "source_id": "trial-knowledge-coverage-v1",
+                "source_version": str(version), "content": coverage_text,
             })
         if memory:
             segments.append({
@@ -275,12 +305,15 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "references": result.references,
             "invocation": result.invocation, "extraction": result.extraction, "reviews": [],
             "context": [asdict(segment) for segment in task.segments],
+            **({"knowledge_context": coverage} if coverage else {}),
         }
         turns.append(turn)
         if not failure and not result.warnings and not finding_requested and not local:
             policy_context = Context(record.project_id, record.analysis_id, record.state_version,
                                      version, True, record.status == "COMPLETED")
-            spans = routine_spans(message)
+            spans = ([(span.offset, span.text, span.assertion.topic)
+                      for span in source_spans(message)]
+                     if settings.knowledge_policy_version == "v2" else routine_spans(message))
             evidence_by_text = {
                 value: Evidence(record.project_id, record.analysis_id, turn["id"],
                                 str(version + 1), "message" if len(spans) == 1
