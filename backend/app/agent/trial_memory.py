@@ -151,7 +151,7 @@ def _encode_entries(entries) -> str:
 
 def expanded_context(events):
     # A rollback stops new v2 admission, not the ability to read a larger register.
-    return (settings.knowledge_policy_version == "v2"
+    return (settings.knowledge_policy_version in ("v2", "v3")
             or any(e.get("knowledge_policy", {}).get("schema_version") == 2 for e in events)
             or len(decision_context(events)) > 4000)
 
