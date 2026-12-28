@@ -10,7 +10,6 @@ from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
-from app.agent.knowledge_v2 import source_spans
 from app.agent.knowledge_review import (
     confirm_entries,
     confirmation_source_current,
@@ -18,6 +17,7 @@ from app.agent.knowledge_review import (
     parse_confirmation,
     parse_deferral,
 )
+from app.agent.knowledge_v2 import source_spans
 from app.agent.ports import CandidateSuggestions
 from app.agent.trial_coach import PROMPT, SCHEMA
 from app.agent.trial_findings import activity_context, save_trial_finding
