@@ -4,6 +4,7 @@ import re
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import routine_spans
 from app.agent.knowledge_policy import read_dimensions, routine_slot
+from app.agent.knowledge_v2 import Relation, compare_identity, identity_for_review, source_spans
 from app.agent.trial_memory import area_of, register
 from app.agent.trial_proposals import save_entry
 from app.documents.errors import DocumentPipelineError
@@ -34,13 +35,19 @@ def parse_confirmation(message: str) -> list[tuple[int, int]] | None:
 
 def _has_pending_conflict(snapshot, entry):
     slot = routine_slot(entry["text"])
+    v2 = entry.get("knowledge_policy", {}).get("schema_version") == 2
+    typed = identity_for_review(entry["text"]) if v2 else None
     for turn in snapshot.get("turns", []):
         for card in turn.get("proposals", []):
             if card.get("resolution") or area_of(card) == "ANALYSIS":
                 continue
-            other_slot = routine_slot(card["text"])
-            if other_slot is None or other_slot == slot:
-                return True
+            if v2:
+                if compare_identity(typed, identity_for_review(card["text"])) != Relation.INDEPENDENT:
+                    return True
+            else:
+                other_slot = routine_slot(card["text"])
+                if other_slot is None or other_slot == slot:
+                    return True
     return False
 
 
@@ -58,7 +65,8 @@ def confirm_entries(snapshot, refs, stamp, turn_id, *, project_id, analysis_id, 
         metadata = entry.get("knowledge_policy")
         if (entry["status"] != "DECLARED" or entry.get("category") != "FACT"
                 or entry["area"] != "PROCESS" or not metadata
-                or routine_slot(entry["text"]) is None or _has_pending_conflict(snapshot, entry)):
+                or (metadata.get("schema_version") != 2 and routine_slot(entry["text"]) is None)
+                or _has_pending_conflict(snapshot, entry)):
             raise WorkflowPolicyError("Review disputed or non-operational entries explicitly.")
         try:
             dimensions = read_dimensions(entry)
@@ -94,13 +102,20 @@ def confirmation_source_current(repo, snapshot, project_id, entry):
     """Recheck the original pinned source without dispatching or changing evidence."""
     ref = entry["knowledge_policy"]["source_ref"]
     text = entry["text"]
+    v2 = entry["knowledge_policy"].get("schema_version") == 2
+
+    def spans_for(source):
+        if v2:
+            return [(s.offset, s.text, s.assertion.topic) for s in source_spans(source)]
+        return routine_spans(source)
+
     if ref["origin"] == "ANALYST":
         for turn in snapshot.get("turns", []):
             if (turn["id"] != ref["source_id"]
                     or str(turn["state_version"]) != ref["version"]
                     or turn.get("source_review") or turn.get("error_code")):
                 continue
-            spans = routine_spans(turn["message"])
+            spans = spans_for(turn["message"])
             return any(value == text and ref["locator"] == (
                 "message" if len(spans) == 1 else f"message:{offset}:{len(value)}"
             ) for offset, value, _ in spans)
@@ -129,6 +144,16 @@ def confirmation_source_current(repo, snapshot, project_id, entry):
             or not 1 <= source["number"] <= len(extracted.fragments)):
         return False
     fragment = extracted.fragments[source["number"] - 1]
+    if v2:
+        # Source confirmation uses the exact original complete line and current version.
+        offset = source["offset"]
+        line_start = fragment.text.rfind("\n", 0, offset) + 1
+        line_end = fragment.text.find("\n", offset)
+        line = fragment.text[line_start:line_end if line_end >= 0 else None]
+        return (fragment.location == source["location"] and line.strip() == text
+                and offset == line_start + len(line)-len(line.lstrip())
+                and identity_for_review(text) is not None
+                and ref["locator"] == f"{source['number']}:{fragment.location}:{offset}")
     return fragment.location == source["location"] and any(
         offset == source["offset"] and value == text
         and ref["locator"] == f"{source['number']}:{fragment.location}:{offset}"
