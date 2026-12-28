@@ -12,6 +12,7 @@ import {FindingForm, FindingsPanel} from "./TrialFindings";
 import {RecommendationsPanel} from "./TrialRecommendations";
 import {TrialQuality} from "./TrialQuality";
 import { TrialSourceUploads } from "./TrialSourceUploads";
+import { EvidenceWorkspace } from "./EvidenceWorkspace";
 import { SourceProposalEvidence } from "./SourceProposalEvidence";
 import "./trial.css";
 
@@ -53,6 +54,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const api = useMemo(() => trialClient(context), [context]);
   const [configuration, setConfiguration] = useState("");
   const [mode, setMode] = useState("");
+  const [policy,setPolicy] = useState("");
   const [record, setRecord] = useState<WorkflowRecord>();
   const [mobilePane,setMobilePane] = useState<"conversation"|"artifacts">("conversation");
   const [view,setArtifactView] = useState<"context"|"process"|"findings"|"quality"|"knowledge">("context");
@@ -79,6 +81,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const turns = record?.snapshot.turns ?? [];
+  const evidenceMode = policy==="v4" || !!record?.snapshot.evidence_first;
   const pendingCount = pendingKnowledge(turns).length +
     unresolvedKnowledge(record?.snapshot.memory_events ?? []).length;
   function openKnowledgeCard(id:string) {
@@ -101,7 +104,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     const id = localStorage.getItem(key);
     Promise.all([api.mode(), id ? getAnalysis(context, id) : undefined])
       .then(([config, saved]) => {
-        if (active) { setMode(config.mode); setConfiguration(config.configuration); setRecord(saved); }
+        if (active) { setMode(config.mode); setConfiguration(config.configuration); setPolicy(config.knowledge_policy_version??""); setRecord(saved); }
       })
       .catch(() => { if (active) setError("Nie udało się odczytać próby. Odśwież stronę."); })
       .finally(() => { if (active) setBusy(false); });
@@ -169,7 +172,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     finally {setBusy(false);}
   }
   const unavailable = configuration !== "ready";
-  const locked = busy || blocked || record?.status==="COMPLETED";
+  const locked = busy || blocked || record?.status==="COMPLETED" || (evidenceMode && policy!=="v4");
   const activities = (record?.snapshot.as_is ?? []).filter(
     item=>item.status!=="REJECTED" && item.status!=="SUPERSEDED");
   const cannotSend = locked || unavailable;
@@ -196,7 +199,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     <header><strong><span>P</span> Process Analysis Coach</strong>
       <span className={unavailable ? "workspace-mode unavailable" : "workspace-mode"}>{mode && unavailable ? "Konfiguracja wymagana" : mode.toUpperCase()}</span>
       <div className="workspace-context" aria-label="Kontekst analizy"><small>Projekt: {context.projectId} · Analityk: {context.analystId}</small><small>{record ? `Analiza ${record.analysis_id} · v${record.state_version} · ${record.status === "COMPLETED" ? "Zakończona" : "W toku"}` : "Nie rozpoczęto analizy"}</small></div></header>
-    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality","knowledge"] as const).map(kind=><Button variant="secondary" key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki",knowledge:"Wiedza — wyjątki ("+pendingCount+")"}[kind]}</Button>)}</Nav>
+    <Nav as="nav" className="workspace-nav" aria-label="Nawigacja workspace"><a href="#workspace-conversation" onClick={event=>{event.preventDefault();setMobilePane("conversation");requestAnimationFrame(()=>document.getElementById("workspace-conversation")?.focus());}}>Rozmowa</a>{(["context","process","findings","quality","knowledge"] as const).map(kind=><Button variant="secondary" key={kind} type="button" aria-pressed={view===kind} onClick={()=>{setView(kind);requestAnimationFrame(()=>document.getElementById("workspace-artifacts")?.focus());}}>{{context:"Kontekst analizy",process:"Model procesu",findings:"Ustalenia i źródła",quality:"Jakość i dalsze kroki",knowledge:evidenceMode?"Evidence-First":"Wiedza — wyjątki ("+pendingCount+")"}[kind]}</Button>)}</Nav>
     <section className="workspace-next" aria-label="Kolejny krok">
       <strong>Kolejny krok</strong>
       {blocked ? <p>Sprawdź stan po niepewnym wyniku operacji.</p> : !record ? <p>Brak aktywnej analizy.</p> : (()=>{
@@ -219,13 +222,13 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           mode === "live" && unavailable ? "Wysyłanie do modelu jest zablokowane." :
           mode === "live" ? "LIVE • Do 2 płatnych wywołań OpenAI na wiadomość. PAC otrzyma historię, ekstraktor tylko wiadomość i aktywne ustalenia." : "Sprawdzanie trybu…"}</p>
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
-        {view === "findings" && <TrialSourceUploads api={api} reviews={turns}
+        {!evidenceMode && view === "findings" && <TrialSourceUploads api={api} reviews={turns}
           canReview={!cannotSend} autoReview={mode==="mock"} review={reviewSource}/>}
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
           <Button variant="secondary" disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
                 !record.snapshot.quality_assessment && !record.snapshot.quality_error &&
-                !record.snapshot.quality_assessments?.length)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</Button>
+                !record.snapshot.quality_assessments?.length && !record.snapshot.evidence_first)} onClick={()=>setExporting(true)}>Pobierz ślad JSON</Button>
           <Button variant="secondary" disabled={busy || unavailable} onClick={()=>{
             if (confirm("Rozpocząć osobną próbę? Pobierz wcześniej ślad. Poprzednia sesja pozostanie w bazie, ale zniknie z tego widoku.")) newTrial();
           }}>Nowa próba</Button>
@@ -258,7 +261,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             decide={(id,assessment,choice,reason,done)=>void update(
               ()=>api.decideQuality(record,id,assessment,choice,reason),done)}
             complete={()=>void update(()=>api.complete(record),()=>{})}/>}
-          {view==="knowledge" && <KnowledgeInbox
+          {view==="knowledge" && evidenceMode && <EvidenceWorkspace key={record.workflow_id+"/"+record.state_version}
+            api={api} record={record} locked={locked||unavailable} update={update}/>}
+          {view==="knowledge" && !evidenceMode && <KnowledgeInbox
             key={record.workflow_id+"/"+record.state_version}
             turns={turns} events={record.snapshot.memory_events ?? []} locked={locked}
             observations={record.snapshot.observation_view}
@@ -267,15 +272,15 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             openRegister={()=>setView("context")} error={error} blocked={blocked}
             refresh={()=>void update(()=>getAnalysis(context,record.workflow_id),()=>{})}
             submit={(message,done)=>void update(()=>api.message(record,message),done)}/>}
-          <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
+          {!evidenceMode && <div hidden={view!=="context"}><TrialDecisions key={record.workflow_id + "/" + (record.snapshot.memory_events?.length ?? 0)} events={record.snapshot.memory_events ?? []}
             openCard={openKnowledgeCard} restore={(version,entryId)=>void update(()=>api.restore(record,version,entryId),()=>{})}
-            disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>
+            disabled={locked} save={(edit, done)=>void update(()=>api.memory(record,edit),done)}/></div>}
         </>}
       </aside>
       <div className="trial-chat" id="workspace-conversation" tabIndex={-1} aria-label="Panel rozmowy">
         <div className="trial-history" ref={thread} role="log" aria-label="Rozmowa">
-          <h1>Jakie zadanie otrzymujesz?</h1>
-          <p>Opisz potrzebę biznesową i dostępne materiały. Zaczniemy od ustalenia celu, planu i osób, z którymi warto go potwierdzić.</p>
+          <h1>{evidenceMode?"Materiały źródłowe analizy":"Jakie zadanie otrzymujesz?"}</h1>
+          <p>{evidenceMode?"Dodaj notatki bez zatwierdzania pojedynczych informacji. Syntezę uruchom jawnie w Evidence-First.":"Opisz potrzebę biznesową i dostępne materiały. Zaczniemy od ustalenia celu, planu i osób, z którymi warto go potwierdzić."}</p>
           {!record && <Button variant="primary" className="send" disabled={busy || unavailable} onClick={newTrial}>Rozpocznij próbę</Button>}
           {turns.map((t,index)=>{
             const latest = t.reviews.at(-1);
@@ -366,7 +371,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 {automatic.map(renderCard)}
               </details>}
               {latest && <p className="trial-result">{decisions[latest.decision]} · {latest.note}</p>}
-              {!t.error_code && t.outcome!=="pending" && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
+              {!evidenceMode && !t.error_code && t.outcome!=="pending" && <details><summary>{latest ? "Zmień ocenę" : "Oceń odpowiedź"}</summary>
                 <Form.Control aria-label="Uzasadnienie oceny" placeholder="Co zachować lub poprawić?" maxLength={1000}
                   disabled={locked} value={notes[t.id] ?? ""} onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>
                 {(Object.keys(decisions) as ReviewChoice[]).map(d=>
@@ -387,7 +392,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             "Sprawdź tryb, zgodę na LIVE, klasę danych i adres API."}
           {" "}Popraw konfigurację backendu, uruchom go ponownie i odśwież stronę.
         </Alert>}
-        {error && <Alert variant="danger" role="alert" hidden={view==="knowledge" && mobilePane==="artifacts"}>{error} {blocked && record &&
+        {error && <Alert variant="danger" role="alert" hidden={!evidenceMode && view==="knowledge" && mobilePane==="artifacts"}>{error} {blocked && record &&
           <Button variant="secondary" disabled={busy} onClick={()=>void update(async ()=>{
             const fresh = await getAnalysis(context,record.workflow_id);
             const last = fresh.snapshot.turns?.at(-1);
@@ -397,15 +402,15 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         {record && record.status!=="COMPLETED" && <Form onSubmit={e=>{
           e.preventDefault();
           if (mode === "live" && !turns.length && !confirm("Wysłać syntetyczną rozmowę do OpenAI w trybie LIVE?")) return;
-          if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft,requestFinding),()=>{setDraft("");setRequestFinding(false);});
+          if (!cannotSend && draft.trim()) void update(()=>api.message(record,draft,evidenceMode?false:requestFinding),()=>{setDraft("");setRequestFinding(false);});
         }}>
-          <div>{actions.map(text=><Button variant="secondary" type="button" key={text} disabled={cannotSend || !!draft}
+          {!evidenceMode && <><div>{actions.map(text=><Button variant="secondary" type="button" key={text} disabled={cannotSend || !!draft}
             onClick={()=>{setDraft(text);input.current?.focus();}}>{text}</Button>)}</div>
           <Form.Check id="request-finding" type="checkbox" aria-label="Poproś o propozycję ustalenia biznesowego" checked={requestFinding} disabled={busy}
-            onChange={event=>setRequestFinding(event.target.checked)} label="Poproś o propozycję ustalenia biznesowego"/>
+            onChange={event=>setRequestFinding(event.target.checked)} label="Poproś o propozycję ustalenia biznesowego"/></>}
           <div className="trial-entry">
             <Form.Control as="textarea" aria-label="Wiadomość" ref={input} rows={2} maxLength={4000} value={draft}
-              disabled={busy} placeholder="Napisz do asystenta…" onChange={e=>setDraft(e.target.value)}
+              disabled={locked} placeholder={evidenceMode?"Dodaj notatkę źródłową…":"Napisz do asystenta…"} onChange={e=>setDraft(e.target.value)}
               onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){
                 e.preventDefault(); e.currentTarget.form?.requestSubmit();
               }}}/>
