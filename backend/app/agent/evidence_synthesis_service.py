@@ -1,4 +1,4 @@
-"""Explicit V4 MOCK synthesis command, with staged input and CAS finalization."""
+"""Shared V4 synthesis command, with staged input and CAS finalization."""
 from app.agent.artifacts import now
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.evidence_first import check_size, digest, encode, read_manifest, string
@@ -17,7 +17,13 @@ from app.ai.gateway import AIError, AIGateway, TaskModel
 
 
 def synthesize(service, context, workflow_id, version, operation_id, task_kind, query):
-    """No client-selected adapter/model; no automatic retry or live dispatch.
+    """Public command: always MOCK, no client-selected execution capability."""
+    return _synthesize(service, context, workflow_id, version, operation_id, task_kind, query)
+
+
+def _synthesize(service, context, workflow_id, version, operation_id, task_kind, query,
+                *, executor=None):
+    """Internal orchestration; only the isolated runner supplies a LIVE executor.
 
     Pending attempts are durable. A retry of an interrupted attempt returns
     its saved pending state, never another invocation.
@@ -34,6 +40,8 @@ def synthesize(service, context, workflow_id, version, operation_id, task_kind, 
                "FINDINGS_DRAFT": "v4_findings_synthesis",
                "RECOMMENDATIONS_DRAFT": "v4_recommendations_synthesis"}[task_kind]
     payload = {"command": command, "expected_version": version, "query": query}
+    if executor is not None:
+        payload["experiment"] = executor.identity
     ident = run_identity(record.project_id, record.analysis_id, operation_id)
     finish_id = "v4-finish-" + digest(ident)
     finish_payload = {"command": "v4_synthesis_finish", "run_id": ident}
@@ -58,6 +66,8 @@ def synthesize(service, context, workflow_id, version, operation_id, task_kind, 
         "status": "PENDING", "at": now(), "actor": context.analyst_id, "pack": pack,
         "model": MODEL, "prompt_version": prompt, "schema_version": schema,
     }
+    if executor is not None:
+        stage.update(executor.stage(service, record, operation_id, pack))
     events.append(stage)
     snapshot = {**record.snapshot, "evidence_first": manifest}
     check_size(snapshot)
@@ -67,18 +77,19 @@ def synthesize(service, context, workflow_id, version, operation_id, task_kind, 
 
     reason, output, draft = None, None, None
     try:
-        # Schema is part of the fake task prompt; local strict validator is
-        # authoritative. Never extend the LIVE task allowlist here.
-        task = TaskModel("EVIDENCE_SYNTHESIS", "fake", MODEL, "", None,
-                         versions=(prompt, schema))
-        result = AIGateway(adapter=FakeEvidenceAdapter()).invoke(
-            task, system + "\nSchema: " + encode(output_schema.model_json_schema()),
-            encode(pack["context"]),
-        )
-        if (result.provider, result.model, result.prompt_version, result.schema_version) != (
-            "fake", MODEL, prompt, schema,
-        ):
-            raise WorkflowPolicyError("Unexpected synthesis adapter metadata.")
+        if executor is None:
+            task = TaskModel("EVIDENCE_SYNTHESIS", "fake", MODEL, "", None,
+                             versions=(prompt, schema))
+            result = AIGateway(adapter=FakeEvidenceAdapter()).invoke(
+                task, system + "\nSchema: " + encode(output_schema.model_json_schema()),
+                encode(pack["context"]),
+            )
+            if (result.provider, result.model, result.prompt_version, result.schema_version) != (
+                "fake", MODEL, prompt, schema,
+            ):
+                raise WorkflowPolicyError("Unexpected synthesis adapter metadata.")
+        else:
+            result = executor.invoke(service, context, workflow_id, stage)
         draft = validate_output(pack, result.content)
         output = result.content
     except AIError:
@@ -116,6 +127,8 @@ def synthesize(service, context, workflow_id, version, operation_id, task_kind, 
         "status": status, "reason": reason, "output": output,
         "output_digest": digest(output) if output is not None else None, "draft": draft,
     }
+    if executor is not None:
+        finish["live"] = executor.metadata()
     events.append(finish)
     snapshot = {**current.snapshot, "evidence_first": manifest}
     try:
@@ -127,6 +140,8 @@ def synthesize(service, context, workflow_id, version, operation_id, task_kind, 
         check_size(snapshot)
     if len(events) > MAX_RUN_EVENTS:
         raise WorkflowConflict("Synthesis history capacity changed.")
+    if executor is not None and finish["status"] != "DRAFT":
+        executor.stop()
     current.snapshot = snapshot
     return repo.save(current, current.state_version, finish_id, finish_payload, {})
 
