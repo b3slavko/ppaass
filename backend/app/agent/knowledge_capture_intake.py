@@ -2,7 +2,13 @@
 import json
 
 from app.agent.errors import WorkflowPolicyError
-from app.agent.knowledge_capture import Candidate, Source, Unit, capture_units
+from app.agent.knowledge_capture import (
+    Candidate,
+    Source,
+    Unit,
+    capture_units,
+    check_snapshot_size,
+)
 from app.agent.knowledge_policy import Context
 from app.documents.errors import DocumentPipelineError
 from app.documents.uploads import UploadedDocuments
@@ -32,6 +38,7 @@ def _commit(domain, turn, record, units, stamp, *, document_latest=None):
         "candidate_count": sum(c["candidate_count"] for c in coverage),
         "semantic_complete": False,
     }
+    check_snapshot_size(domain.snapshot)
 
 
 def conversation_capture(domain, turn, record, analyst_id, stamp):
