@@ -5,6 +5,16 @@ export interface LocalAnalystContext {
   analystId: string;
   projectId: string;
 }
+export type ObservationView = {
+  observations: Array<{observation_id:string; revision:number; topic:string; proposed_text:string;
+    proposed_status:string; evidence_state:string; disposition:string; freshness:string;
+    review_state:string; review_required:boolean; investigative_eligible:boolean;
+    source:{kind:string; source_id:string; version:string; offset:number|null; length:number|null};
+    register_ref:{entry_id:number; revision:number}|null; pending_proposal_ids:string[];
+    proposal_ids:string[]}>;
+  relations:Array<{relation_id:string; left_id:string; right_id:string; kind:string; status:string}>;
+  coverage:Array<{coverage_id:string; status:string; expected_units:number; processed_units:number}>;
+};
 export interface WorkflowRecord {
   workflow_id: string;
   analysis_id: string;
@@ -14,6 +24,7 @@ export interface WorkflowRecord {
   state_version: number;
   snapshot: {
     register_summary?: string;
+    observation_view?: ObservationView;
     as_is?: TrialActivity[];
     business_findings?: BusinessFinding[];
     recommendations?: Recommendation[];
@@ -160,6 +171,7 @@ export type TrialTurn = {
   diagnostic?: string | null;
   outcome?: "pending" | "success" | "partial" | "failed";
   source_review?:SourceReview;
+  observation_context?:{total:number; eligible:number; selected:number; omitted:number};
   knowledge_context?:{total:number; selected:number; omitted:number; source_revision:number};
   knowledge_source_coverage?:{total:number; matched:number; status:"REVIEWED"|"PARTIAL";
     missing:{offset:number; length:number}[]};
