@@ -1,0 +1,110 @@
+{
+  "id": "H01",
+  "domain": "Zwrot sprzętu po zakończeniu umowy",
+  "authorship": "Assistant-generated synthetic scenario; no independent human author. Frozen before execution. Not a real LLM extraction benchmark.",
+  "variants": {
+    "notes": "Each statement supplied as a standalone message; use explicit message override for unsupported proposal.",
+    "interview": "Same claims embedded in meeting-note prose: 'Notatka ze spotkania z zespołem zwrotów: ' + original message. No change to source meaning or scripted review."
+  },
+  "rows": [
+    {
+      "topic": "Kanał zwrotu",
+      "text": "Kanał zgłoszenia to formularz.",
+      "category": "FACT",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Identyfikacja zwrotu",
+      "text": "Zgłoszenie otrzymuje numer.",
+      "category": "FACT",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Weryfikacja uprawnień",
+      "text": "Pracownik punktu sprawdza numer umowy i listę wydanego sprzętu przed przyjęciem paczki.",
+      "category": "FACT",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Brak kompletu",
+      "text": "Jeśli brakuje zasilacza, pracownik rejestruje brak i przekazuje sprawę do rozliczenia.",
+      "category": "RULE",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Potwierdzenie odbioru",
+      "text": "Klient dostaje potwierdzenie przyjęcia paczki dopiero po odczytaniu numeru seryjnego.",
+      "category": "FACT",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Właściciel reklamacji",
+      "text": "Nie ustaliliśmy, kto odpowiada za reklamację po przekazaniu sprzętu do magazynu.",
+      "category": "QUESTION",
+      "status": "OPEN",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Przyczyna opóźnienia",
+      "text": "Podejrzewamy, że opóźnienia wynikają z ręcznego porównywania numerów seryjnych.",
+      "category": "PROBLEM",
+      "status": "HYPOTHESIS",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Termin transportu",
+      "text": "Magazyn powinien odebrać paczki w ciągu trzech dni roboczych.",
+      "category": "RULE",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "save"
+    },
+    {
+      "topic": "Termin transportu",
+      "text": "Magazyn powinien odebrać paczki w ciągu siedmiu dni roboczych.",
+      "category": "RULE",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "reject",
+      "reason": "contradiction; owner has not authorized change"
+    },
+    {
+      "topic": "Zakres analizy",
+      "text": "Ustalam, że rozliczenie kar pozostaje poza zakresem tej analizy.",
+      "category": "DECISION",
+      "status": "DECISION",
+      "area": "ANALYSIS",
+      "review": "save"
+    },
+    {
+      "topic": "Kontrola zdjęć",
+      "text": "Rezygnujemy z fotografowania uszkodzonego sprzętu.",
+      "message": "Na spotkaniu nie podjęto decyzji o rezygnacji z fotografowania uszkodzonego sprzętu.",
+      "category": "DECISION",
+      "status": "DECISION",
+      "area": "PROCESS",
+      "review": "reject",
+      "reason": "unsupported extractor proposal; source explicitly negates decision"
+    },
+    {
+      "topic": "Wydanie dokumentu",
+      "text": "Po zamknięciu sprawy numer protokołu zostaje dopisany do historii umowy.",
+      "category": "FACT",
+      "status": "DECLARED",
+      "area": "PROCESS",
+      "review": "save"
+    }
+  ]
+}
