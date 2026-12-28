@@ -3226,3 +3226,78 @@ def test_v4_public_draft_import_and_freshness(document_api, monkeypatch, stale_b
          expected_revision=1, decision="CONFIRM")
     post("/evidence/tasks", "disabled-v4", 422, task="AS_IS_DRAFT", query="")
     assert client.get(url, headers=HEADERS).json()["snapshot"]["as_is"][1]["status"] == "DRAFT"
+
+
+def test_v4_review_discard_and_freshness(document_api, monkeypatch):
+    from app.agent.evidence_synthesis import MODEL, FakeEvidenceAdapter
+
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    url, record = start_workflow()
+    version = record["state_version"]
+    calls = []
+
+    def fake(self, task, system, user):
+        calls.append(task.task_type)
+        pack = json.loads(user)
+        ref = pack["excerpts"][0]
+        output = {"task": "AS_IS_DRAFT", "items": [{
+            "key": "step", "label": "Odbiór", "role": None, "order": 1, "next_keys": [],
+            "citations": [{"field": f, "excerpt_id": ref["excerpt_id"], "offset": 0,
+                           "length": len(ref["text"])} for f in ("label", "order", "next_keys")],
+            "uncertainties": [{"field": "role", "reason": "Kto odbiera?"}],
+        }], "exceptions": []}
+        return AIResult(json.dumps(output), "fake", MODEL, *task.versions, None, 0, {})
+
+    monkeypatch.setattr(FakeEvidenceAdapter, "complete", fake)
+
+    def post(path, operation, status=200, **fields):
+        nonlocal version
+        payload = {"operation_id": operation, "expected_version": version, **fields}
+        response = client.post(url+path, headers=HEADERS, json=payload)
+        assert response.status_code == status, response.text
+        if status == 200:
+            record = response.json()
+            assert client.post(url+path, headers=HEADERS, json=payload).json() == record
+            version = record["state_version"]
+            return record["snapshot"]
+        assert client.get(url, headers=HEADERS).json()["state_version"] == version
+        return None
+
+    post("/conversation", "note", message="Odbiór paczki.")
+    snap = post("/evidence/tasks", "task", task="AS_IS_DRAFT", query="")
+    draft = snap["evidence_first"]["run_events"][-1]["draft"]
+    draft_id = draft["draft_id"]
+    assert client.get(url+"/evidence/freshness", headers=HEADERS).json()["drafts"] == {
+        draft_id: "CURRENT",
+    }
+    fields = {"draft_id": draft_id, "expected_revision": 1, "exception_index": 0}
+    post("/evidence/review", "defer", **fields, action="DEFER", reason="Potrzebne spotkanie")
+    post("/evidence/review", "reopen", **fields, action="REOPEN", reason="Nowe pytanie")
+    snap = post("/evidence/review", "answer", **fields, action="ANSWER", reason="Notatka odpowiedzi")
+    assert not snap["as_is"] and not snap.get("memory_events")
+    assert [r["action"] for r in snap["evidence_first"]["review_events"]] == [
+        "DEFER", "REOPEN", "ANSWER",
+    ]
+    post("/evidence/review", "bad-index", 422, draft_id=draft_id, expected_revision=1,
+         exception_index=999, action="ANSWER", reason="Błędny indeks")
+    post("/conversation", "new-note", message="Nowa notatka.")
+    assert client.get(url+"/evidence/freshness", headers=HEADERS).json()["drafts"] == {
+        draft_id: "STALE",
+    }
+    post("/evidence/review", "discard", draft_id=draft_id, expected_revision=1,
+         action="DISCARD", reason="Zastąpiono materiał")
+    assert client.get(url+"/evidence/freshness", headers=HEADERS).json()["drafts"] == {
+        draft_id: "DISCARDED",
+    }
+    post("/evidence/drafts/import", "discarded-import", 422, draft_id=draft_id,
+         expected_revision=1, keys=["step"], orders={})
+    assert calls == ["EVIDENCE_SYNTHESIS"]
+    trace = client.get(url+"/conversation", headers=HEADERS).json()
+    assert len(trace["evidence_first"]["review_events"]) == 4
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v1")
+    post("/conversation", "legacy-note", 422, message="Nie zmieniaj V4.")
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
+        trace["evidence_first"]
+    )
