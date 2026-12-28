@@ -182,6 +182,7 @@ class _Event(_Strict):
 class _Coverage(_Strict):
     coverage_id: str
     unit_index: int = Field(default=0, ge=0, le=11)
+    document_latest: str | None = None
     source: _SourceRef
     operation_id: str
     state_version: int = Field(ge=2)
@@ -289,6 +290,9 @@ def read_capture(snapshot, project_id, analysis_id):
                 or op["state_version"] != item["state_version"]
                 or item["coverage_id"] != _coverage_id(
                     project_id, analysis_id, item["operation_id"], item["unit_index"])
+                or (item["document_latest"] is not None and (
+                    ref["kind"] != "DOCUMENT_VERSION"
+                    or not _string(item["document_latest"], 256)))
                 or item["processed_units"] > item["expected_units"]
                 or item["exact_matches"] > item["candidate_count"]
                 or any(w not in WARNINGS | {"OTHER_WARNING"} for w in item["warnings"])
@@ -349,7 +353,10 @@ def read_capture(snapshot, project_id, analysis_id):
                     or (op["kind"] != "INVALIDATE" and not (
                         source["kind"] == "DOCUMENT_VERSION"
                         and any(c["operation_id"] == event["operation_id"]
+                                and c["source"]["kind"] == "DOCUMENT_VERSION"
                                 and c["source"]["source_id"] == source["source_id"]
+                                and c["document_latest"] is not None
+                                and c["document_latest"] != source["version"]
                                 for c in coverage.values())
                     ))
                     or event["revision"] != old["revision"] + 1
@@ -542,6 +549,7 @@ def capture_units(snapshot, ctx: Context, units, stamp, *, document_latest=None)
             exact += event["evidence_state"] == "EXACT_SPAN"
         data["coverage"].append({
             "coverage_id": coverage_id, "unit_index": index, "source": ref,
+            "document_latest": document_latest,
             "operation_id": stamp["operation_id"], "state_version": stamp["state_version"],
             "expected_units": unit.expected_units, "processed_units": unit.processed_units,
             "candidate_count": len(unit.cards), "exact_matches": exact,
