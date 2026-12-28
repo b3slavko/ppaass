@@ -200,7 +200,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                     snapshot, confirmation, stamp, confirmation_id,
                     project_id=record.project_id, analysis_id=record.analysis_id,
                     source_current=lambda entry: confirmation_source_current(
-                        repo, snapshot, record.project_id, entry,
+                        repo, snapshot, record.project_id, entry, workflow_id=record.id,
                     ),
                 )
                 domain.invalidate_quality()

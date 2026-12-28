@@ -14,7 +14,7 @@ test('V4 source note, task, explicit import, review, freshness and trace',async 
   await panel.getByLabel('Plik Evidence-First').setInputFiles({
     name:'v4-source.txt',mimeType:'text/plain',buffer:Buffer.from('Instrukcja zwrotu sprzętu.'),
   });
-  await nav('Zapisz plik w projekcie').click();
+  await nav('Zapisz plik w próbie').click();
   await panel.getByText('v4-source.txt',{exact:true}).click();
   await nav('Dołącz wersję 1').click();
   await expect(nav('Odłącz wersję 1')).toBeVisible();

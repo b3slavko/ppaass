@@ -83,7 +83,7 @@ def document_capture(repo, domain, turn, record, analyst_id, stamp, partition):
     documents = UploadedDocuments.from_config(repo.session)
     try:
         document, version, extracted = documents.read_version(
-            record.project_id, src["document_id"], src["version_id"],
+            record.project_id, src["document_id"], src["version_id"], workflow_id=record.id,
         )
         locked = documents.repository.get_by_source(record.project_id, document.source_key)
         versions = documents.repository.list_versions(document.id) if locked else []

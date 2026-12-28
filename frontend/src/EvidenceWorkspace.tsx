@@ -134,20 +134,20 @@ export function EvidenceWorkspace({api,record,locked,update}:{api:Api;record:Wor
   const [reasons,setReasons]=useState<Record<string,string>>({});
   useEffect(()=>{
     let active=true;
-    api.uploadedSources().then(r=>{if(active)setSources(r);}).catch(()=>{if(active)setSourceError("Nie udało się odczytać źródeł.");});
+    api.uploadedSources(record.workflow_id).then(r=>{if(active)setSources(r);}).catch(()=>{if(active)setSourceError("Nie udało się odczytać źródeł.");});
     if(manifest)api.evidenceFreshness(record).then(r=>{if(active)setFresh(r);}).catch(()=>{if(active)setFreshError("Nie udało się sprawdzić aktualności.");});
     return ()=>{active=false;};
   },[api,record,manifest]);
   async function refresh(){
     setRefreshing(true);setFresh(undefined);setFreshError("");
-    try{setSources(await api.uploadedSources());if(manifest)setFresh(await api.evidenceFreshness(record));}
+    try{setSources(await api.uploadedSources(record.workflow_id));if(manifest)setFresh(await api.evidenceFreshness(record));}
     catch{setFreshError("Nie udało się sprawdzić aktualności.");}
     finally{setRefreshing(false);}
   }
   async function upload(){
     if(!file||locked||uploading)return;
     setUploading(true);setSourceError("");setFresh(undefined);
-    try{await api.uploadSource(file);setFile(undefined);await refresh();}
+    try{await api.uploadSource(record.workflow_id, file);setFile(undefined);await refresh();}
     catch{setSourceError("Nie udało się dodać pliku. Odśwież listę.");}
     finally{setUploading(false);}
   }
@@ -169,7 +169,7 @@ export function EvidenceWorkspace({api,record,locked,update}:{api:Api;record:Wor
     <h3>Materiały źródłowe</h3>
     <label>Plik Evidence-First<Form.Control type="file" accept=".pdf,.txt,.vtt" disabled={disabled}
       onChange={e=>setFile((e.target as HTMLInputElement).files?.[0])}/></label>
-    <Button variant="secondary" disabled={disabled||!file} onClick={()=>void upload()}>Zapisz plik w projekcie</Button>
+    <Button variant="secondary" disabled={disabled||!file} onClick={()=>void upload()}>Zapisz plik w próbie</Button>
     <Button variant="secondary" disabled={uploading||refreshing} onClick={()=>void refresh()}>Sprawdź aktualność źródeł</Button>
     {sourceError&&<Alert variant="warning">{sourceError}</Alert>}{freshError&&<Alert variant="warning">{freshError}</Alert>}
     <p>Do syntezy wchodzą tylko notatki tej analizy oraz jawnie dołączone wersje plików.</p>

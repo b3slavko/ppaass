@@ -56,6 +56,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const [mode, setMode] = useState("");
   const [policy,setPolicy] = useState("");
   const [record, setRecord] = useState<WorkflowRecord>();
+  const activeWorkflow = useRef<string | undefined>(undefined);
+  const updating = useRef(false);
   const [mobilePane,setMobilePane] = useState<"conversation"|"artifacts">("conversation");
   const [view,setArtifactView] = useState<"context"|"process"|"findings"|"quality"|"knowledge">("context");
   function setView(kind: "context"|"process"|"findings"|"quality"|"knowledge"){
@@ -104,7 +106,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
     const id = localStorage.getItem(key);
     Promise.all([api.mode(), id ? getAnalysis(context, id) : undefined])
       .then(([config, saved]) => {
-        if (active) { setMode(config.mode); setConfiguration(config.configuration); setPolicy(config.knowledge_policy_version??""); setRecord(saved); }
+        if (active) { setMode(config.mode); setConfiguration(config.configuration); setPolicy(config.knowledge_policy_version??"");
+          activeWorkflow.current = saved?.workflow_id; setRecord(saved); }
       })
       .catch(() => { if (active) setError("Nie udało się odczytać próby. Odśwież stronę."); })
       .finally(() => { if (active) setBusy(false); });
@@ -116,11 +119,13 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   }, [turns.length]);
 
   async function update(operation: () => Promise<WorkflowRecord>, success: () => void) {
-    if (busy) return;
+    if (busy || updating.current) return;
+    updating.current = true;
     setBusy(true);
     setError("");
     try {
       const result = await operation();
+      activeWorkflow.current = result.workflow_id;
       localStorage.setItem(key, result.workflow_id);
       setRecord(result);
       setBlocked(false);
@@ -138,7 +143,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
         const hint = e instanceof ApiError && e.code ? failureHints[e.code] : undefined;
         setError((hint ?? "Nie potwierdzono zapisu.") + " Sprawdź stan przed ponownym wysłaniem.");
       }
-    } finally {setBusy(false);}
+    } finally {
+      updating.current = false;
+      setBusy(false);
+    }
   }
   function newTrial() {
     void update(() => startAnalysis(context, crypto.randomUUID()), () => {
@@ -178,21 +186,15 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const cannotSend = locked || unavailable;
 
   async function reviewSource(source: {document_id:string; version_id:string}, part: number) {
-    if (cannotSend || (mode !== "mock" && mode !== "live")) return;
+    if (!record || record.workflow_id !== activeWorkflow.current || updating.current || cannotSend
+        || (mode !== "mock" && mode !== "live")) return;
     if (mode === "live" && !confirm(
       "Wysłać tę część syntetycznego źródła do OpenAI? Analiza użyje jednego wywołania.",
     )) return;
-    await update(async () => {
-      const current = record ?? await startAnalysis(context, crypto.randomUUID());
-      if (!record) {
-        setRecord(current);
-        localStorage.setItem(key, current.workflow_id);
-      }
-      return api.reviewSource(current, {
-        document_id:source.document_id, version_id:source.version_id,
-        part, mode, consent:mode === "live",
-      });
-    }, () => {});
+    await update(() => api.reviewSource(record, {
+      document_id:source.document_id, version_id:source.version_id,
+      part, mode, consent:mode === "live",
+    }), () => {});
   }
 
   return <main className="trial" data-mobile-pane={mobilePane}>
@@ -222,8 +224,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           mode === "live" && unavailable ? "Wysyłanie do modelu jest zablokowane." :
           mode === "live" ? "LIVE • Do 2 płatnych wywołań OpenAI na wiadomość. PAC otrzyma historię, ekstraktor tylko wiadomość i aktywne ustalenia." : "Sprawdzanie trybu…"}</p>
         <p>Wyłącznie dane syntetyczne. Rozmowa i oceny pozostają w projekcie. Nie wpisuj danych osobowych ani kluczy.</p>
-        {!evidenceMode && view === "findings" && <TrialSourceUploads api={api} reviews={turns}
-          canReview={!cannotSend} autoReview={mode==="mock"} review={reviewSource}/>}
+        {!evidenceMode && view === "findings" && (record ?
+          <TrialSourceUploads key={record.workflow_id} workflowId={record.workflow_id} api={api}
+            reviews={turns} canReview={!cannotSend} autoReview={mode==="mock"} review={reviewSource}/> :
+          <p>Rozpocznij próbę, aby dodać pliki źródłowe.</p>)}
         {record && <>
           <p>{turns.length} wymian · {turns.filter(t=>t.reviews.length).length} ocenionych</p>
           <Button variant="secondary" disabled={busy || (!turns.length && !record.snapshot.memory_events?.length &&
@@ -299,8 +303,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                   }}>Otwórz zapisane ustalenie biznesowe</a> : <ProposalCard card={card}
                     events={record?.snapshot.memory_events ?? []} disabled={locked} turnVersion={t.state_version}
                     scope={record?.snapshot.scope ?? {}} openScope={openScope}
-                    evidence={card.source && <SourceProposalEvidence source={card.source}
-                      quote={card.quote} api={api}/>}
+                    evidence={card.source && record && <SourceProposalEvidence source={card.source}
+                      workflowId={record.workflow_id} quote={card.quote} api={api}/>}
                     resolve={action=>void update(()=>api.resolve(record!,card.id,action),()=>{})}/>}
                 {!card.source && !card.resolution && card.area==="PROCESS" && card.category==="PROBLEM" &&
                   <details><summary>Przygotuj szkic ze źródłem</summary>

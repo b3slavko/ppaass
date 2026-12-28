@@ -82,8 +82,11 @@ def save_source_turn(service, context, workflow_id, version, operation_id, data)
     return repo.save(record, version, operation_id, payload, {"next_version": version+1})
 
 
-def _resolve(documents, project, document_id, version_id):
-    document, version, extracted = documents.read_version(project, document_id, version_id)
+def _resolve(documents, record, document_id, version_id):
+    project = record.project_id
+    document, version, extracted = documents.read_version(
+        project, document_id, version_id, workflow_id=record.id,
+    )
     locked = documents.repository.get_by_source(project, document.source_key)
     versions = documents.repository.list_versions(document_id) if locked else []
     if not locked or locked.id != document_id or not versions:
@@ -111,7 +114,7 @@ def attach_source(service, context, workflow_id, version, operation_id,
     manifest = domain.snapshot["evidence_first"]
     if selected:
         documents = UploadedDocuments.from_config(repo.session)
-        doc_version, _, _ = _resolve(documents, record.project_id, document_id, version_id)
+        doc_version, _, _ = _resolve(documents, record, document_id, version_id)
         checksum = doc_version.checksum_sha256
     else:
         matches = [e for e in active_attachments(manifest)
@@ -201,7 +204,7 @@ def resolve_pack(service, record, task, query, *, sources_only=False):
     for ref in active_attachments(manifest):
         try:
             doc_version, extracted, latest = _resolve(
-                documents, record.project_id, ref["document_id"], ref["version_id"],
+                documents, record, ref["document_id"], ref["version_id"],
             )
             if doc_version.checksum_sha256 != ref["checksum"]:
                 raise WorkflowPolicyError("Attached source checksum changed.")

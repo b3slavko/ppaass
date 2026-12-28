@@ -3,7 +3,8 @@ import { Button } from "react-bootstrap";
 import type { UploadedSourceRef, trialClient } from "./api/client";
 import type { components } from "./api/schema";
 
-export function SourceProposalEvidence({ source, quote, api }: {
+export function SourceProposalEvidence({ source, quote, api, workflowId }: {
+  workflowId: string;
   source: UploadedSourceRef;
   quote: string;
   api: ReturnType<typeof trialClient>;
@@ -16,7 +17,7 @@ export function SourceProposalEvidence({ source, quote, api }: {
     setBusy(true);
     setError(false);
     try {
-      const result = await api.uploadedFragment(source.document_id, source.version_id, source.number);
+      const result = await api.uploadedFragment(workflowId, source.document_id, source.version_id, source.number);
       if (result.checksum_sha256 !== source.checksum_sha256) throw Error("Source version mismatch");
       setFragment(result);
     } catch {
