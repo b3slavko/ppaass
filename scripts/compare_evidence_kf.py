@@ -31,6 +31,7 @@ def compare(directory, suffix=""):
             "question_writes": counts["question_write"],
             "manual_recommendation": counts.get("manual_recommendation", 0),
             "pending_cards": row["pending_cards"],
+            "explicit_activity_order_values": row["explicit_activity_order_values"],
             "active_register": row["active_register"],
             "scripted_model_tasks": sum(row["calls"].values()),
             "gate_probes": counts["gate_probe"],
@@ -40,7 +41,8 @@ def compare(directory, suffix=""):
     v4 = results[-1]["workflow_requests_excluding_probes"]
     return {
         "case": "F01", "cohort": rows[0]["cohort"], "same_required_artifact_fields_statuses": True,
-        "same_intermediate_knowledge_authority": False,
+        "same_intermediate_knowledge_authority": rows[0]["cohort"] == "F2",
+        "same_intermediate_knowledge_product": False,
         "full_equal_authority_target_assessed": False,
         "human_time_target_assessed": False,
         "profiles": results,
