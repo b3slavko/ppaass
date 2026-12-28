@@ -225,7 +225,7 @@ def save_entry(events, data, stamp):
         event["category"] = prior["category"]
     from app.config import settings
 
-    extended = (settings.knowledge_policy_version == "v2"
+    extended = (settings.knowledge_policy_version in ("v2", "v3")
                 or any(e.get("knowledge_policy", {}).get("schema_version") == 2 for e in events)
                 or len(decision_context(events)) > 4000)
     if extended:
