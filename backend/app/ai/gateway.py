@@ -131,9 +131,25 @@ class NoTestRedirect(HTTPRedirectHandler):
 class OpenAICompatibleAdapter:
     """Only this adapter performs provider network I/O; no SDK types escape."""
 
+    def __init__(self, *, experimental_budget=None):
+        self._experimental_budget = experimental_budget
+
     def complete(
         self, task: TaskModel, system: str, user: str, timeout: float = 45
     ) -> AIResult:
+        experimental = self._experimental_budget
+        if experimental is not None:
+            from app.config import settings
+
+            if (settings.ai_automated_test or settings.environment != "local"
+                    or settings.ai_mode != "mock" or settings.ai_live_authorized
+                    or task.task_type != "EVIDENCE_SYNTHESIS"
+                    or task.provider != "openai"
+                    or task.base_url != "https://api.openai.com/v1"
+                    or task.output_schema is None):
+                raise AIError("V4_CONSENT_DENIED", "Experimental transport is not authorized.")
+        elif task.task_type == "EVIDENCE_SYNTHESIS":
+            raise AIError("V4_CONSENT_DENIED", "Experimental budget is required.")
         if not task.api_key:
             raise AIError("AI_NOT_CONFIGURED", "Live AI mode requires an API key.")
         payload: dict[str, Any] = {
@@ -164,7 +180,7 @@ class OpenAICompatibleAdapter:
             },
             method="POST",
         )
-        budget = automated_test_budget()
+        budget = experimental if experimental is not None else automated_test_budget()
         if budget is not None:
             budget.reserve()
         started = time.monotonic()
@@ -174,6 +190,8 @@ class OpenAICompatibleAdapter:
                 raw = response.read(2_000_001)
                 request_id = response.headers.get("x-request-id")
         except HTTPError as exc:
+            if experimental is not None:
+                experimental.stop()
             if exc.code == 401:
                 raise AIError(
                     "AI_AUTHENTICATION_FAILED", "AI provider authentication failed."
@@ -202,6 +220,8 @@ class OpenAICompatibleAdapter:
                             "config_version": task.config_version},
             ) from exc
         if len(raw) > 2_000_000:
+            if experimental is not None:
+                experimental.stop()
             raise AIError(
                 "AI_RESPONSE_TOO_LARGE",
                 "AI provider response exceeded the prototype response limit.",
