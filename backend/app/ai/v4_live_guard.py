@@ -181,7 +181,9 @@ class DurableRunBudget:
             _sync_directory(path)
         except OSError:
             # Even partially created runs cannot be reopened.
-            raise AIError("V4_RUN_EXISTS_OR_IO", "Run journal unavailable or already used.") from None
+            raise AIError(
+                "V4_RUN_EXISTS_OR_IO", "Run journal unavailable or already used.",
+            ) from None
         return cls(path, consent, clock)
 
     def for_operation(self, operation_id):
@@ -191,6 +193,8 @@ class DurableRunBudget:
 
     def _reserve(self, operation_id):
         with self._lock:
+            if operation_id not in self._consent.operation_ids:
+                raise denied()
             if self._stopped or self._clock() >= self._consent.expires:
                 raise AIError("AI_TEST_STOPPED", "Experimental run stopped or expired.")
             if self._used >= self._consent.max_calls:
@@ -227,6 +231,24 @@ class DurableRunBudget:
 class OperationBudget:
     _run: DurableRunBudget
     operation_id: str
+
+    def authorize(self, task, system):
+        from app.ai.v4_live_preflight import task_model
+
+        consent = self._run._consent
+        op = next((o for o in consent.public()["operations"]
+                   if o["id"] == self.operation_id), None)
+        if op is None:
+            raise denied()
+        expected, expected_system = task_model(consent, op["task"], task.api_key)
+        if task != expected or system != expected_system:
+            raise denied()
+
+    def check_returned_model(self, returned):
+        consent = self._run._consent.public()
+        op = next(o for o in consent["operations"] if o["id"] == self.operation_id)
+        if returned not in consent["models"][op["task"]]["returned"]:
+            raise denied()
 
     def reserve(self):
         self._run._reserve(self.operation_id)
