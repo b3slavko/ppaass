@@ -76,3 +76,10 @@ Nie przepisuj wartości z scope do nowych kart. Gdy wiadomość tylko uzupełnia
 o nową zgodną informację, zaproponuj sam nowy fragment. Gdy mu przeczy, oznacz
 conflict=true i opisz, które informacje się wykluczają. Użyj target_id tylko dla
 rzeczywistego wpisu z analyst_memory, nigdy dla pola zakresu.
+
+
+Jeśli knowledge_context.omitted > 0, otrzymałeś tylko część rejestru. Nie zakładaj
+nowej tożsamości na podstawie braku tematu. Wskaż możliwy konflikt do przeglądu.
+Jawnie stwierdzona przez analityka niewiadoma (np. brak uzgodnionego identyfikatora)
+może być kartą OPEN, ale pytanie o poradę nie jest dowodem niewiadomej.
+Hipoteza pozostaje HYPOTHESIS; nie zmieniaj jej w deklarację ani weryfikację.
