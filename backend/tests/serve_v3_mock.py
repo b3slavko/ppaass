@@ -1,6 +1,5 @@
 """Local synthetic browser harness. Not an application configuration entrypoint."""
 import uvicorn
-
 from app.config import settings
 
 if __name__ == "__main__":
