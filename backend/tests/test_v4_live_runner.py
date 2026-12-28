@@ -150,6 +150,9 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     # No automatic confirmation; exact review token and named finding required.
     with pytest.raises(WorkflowPolicyError):
         run.confirm_finding("op2", finding["id"], 1, "wrong")
+    with pytest.raises(WorkflowPolicyError):
+        run.synthesize("op3")
+    assert run.budget_snapshot()["used"] == 2
     token = run.review_token("op2", finding["id"], 1)
     run.confirm_finding("op2", finding["id"], 1, token)
     third = run.synthesize("op3")
@@ -188,3 +191,53 @@ def test_unapproved_bundle_cannot_create_run(tmp_path):
     with pytest.raises(AIError):
         IsolatedEvidenceRun.create(tmp_path, consent, bundle+b" ", KEY, clock=lambda: NOW)
     assert not list(tmp_path.iterdir())
+
+
+def test_source_corruption_stops_before_transport(isolated, monkeypatch):
+    calls = transport(monkeypatch, isolated)
+    isolated.prepare("returns", 1)
+    directory = isolated._budget.directory
+    files = [p for p in (directory/"documents").rglob("*") if p.is_file()]
+    assert len(files) == 1
+    files[0].write_bytes(b"not authorized")
+    with pytest.raises(AIError):
+        isolated.synthesize("op1")
+    assert not calls and isolated.budget_snapshot()["stopped"]
+    assert isolated.budget_snapshot()["used"] == 0
+
+
+def test_snapshot_mutation_stops_before_transport(isolated, monkeypatch):
+    from app.agent.models import WorkflowRecord
+
+    calls = transport(monkeypatch, isolated)
+    exposed = isolated.prepare("returns", 1)
+    exposed["turns"][0]["message"] = "Not authorized"
+    # Caller-facing snapshot is detached, but direct DB tampering is detected.
+    state = isolated._states[("returns", 1)]
+    record = isolated._session.get(WorkflowRecord, state.workflow_id)
+    assert record.snapshot["turns"][0]["message"] == NOTE
+    record.snapshot = exposed
+    isolated._session.commit()
+    with pytest.raises(AIError):
+        isolated.synthesize("op1")
+    assert not calls and isolated.budget_snapshot()["stopped"]
+
+
+def test_raw_evidence_retained_and_bound_to_reservation(isolated, monkeypatch):
+    from app.agent.evidence_first import digest, encode
+
+    transport(monkeypatch, isolated)
+    isolated.prepare("returns", 1)
+    finish = isolated.synthesize("op1")
+    directory = isolated._budget.directory
+    assert (directory/"consent.raw").read_bytes() == isolated._budget._consent.raw
+    bundle = (directory/"bundle.json").read_bytes()
+    assert hashlib.sha256(bundle).hexdigest() == isolated._budget._consent.public()["bundle_sha256"]
+    receipt = json.loads((directory/"responses"/"op1.json").read_text())
+    assert receipt["metadata"] == finish["live"]
+    assert digest(receipt["response"]) == finish["output_digest"]
+    attempt = json.loads((directory/"attempts"/"op1.json").read_text())
+    state = isolated._states[("returns", 1)]
+    pack = isolated._record(state).snapshot["evidence_first"]["run_events"][0]["pack"]
+    assert attempt["context_sha256"] == hashlib.sha256(encode(pack["context"]).encode()).hexdigest()
+    assert KEY not in (directory/"responses"/"op1.json").read_text()
