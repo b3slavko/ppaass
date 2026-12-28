@@ -17,13 +17,13 @@ test('V4 source note, task, explicit import, review, freshness and trace',async 
   await nav('Zapisz plik w projekcie').click();
   await panel.getByText('v4-source.txt',{exact:true}).click();
   await nav('Dołącz wersję 1').click();
-  await expect(nav('Odłącz wersję 1')).toBeAttached();
+  await expect(nav('Odłącz wersję 1')).toBeVisible();
   await nav('Uruchom syntezę MOCK').click();
   const draft=panel.locator('details.knowledge-group').filter({hasText:'Model AS-IS'});
   await expect(draft.locator('summary').first()).toContainText('Aktualne źródła i zależności');
   await draft.locator('summary').first().click();
   await draft.getByText('Źródło · Czynność',{exact:true}).click();
-  await expect(draft.getByText('Pracownik przyjmuje zwrot sprzętu.',{exact:true}).first()).toBeVisible();
+  await expect(draft.locator('blockquote').filter({hasText:'Pracownik przyjmuje zwrot sprzętu.'}).first()).toBeVisible();
   await draft.getByText(/MISSING · Jaka jest kolejność/).click();
   const review=draft.locator('details').filter({has:page.locator('summary').filter({hasText:'Jaka jest kolejność?'})}).last();
   await review.getByLabel('Odpowiedź lub uzasadnienie').fill('Kolejność sprawdzona przez analityka.');
