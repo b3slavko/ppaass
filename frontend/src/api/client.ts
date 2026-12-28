@@ -161,6 +161,8 @@ export type TrialTurn = {
   outcome?: "pending" | "success" | "partial" | "failed";
   source_review?:SourceReview;
   knowledge_context?:{total:number; selected:number; omitted:number; source_revision:number};
+  knowledge_source_coverage?:{total:number; matched:number; status:"REVIEWED"|"PARTIAL";
+    missing:{offset:number; length:number}[]};
   proposals?: Proposal[];
   context?: {source_id: string; content: string}[];
   id: string;
