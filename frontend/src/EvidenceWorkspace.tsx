@@ -173,7 +173,8 @@ export function EvidenceWorkspace({api,record,locked,update}:{api:Api;record:Wor
     <Button variant="secondary" disabled={uploading||refreshing} onClick={()=>void refresh()}>Sprawdź aktualność źródeł</Button>
     {sourceError&&<Alert variant="warning">{sourceError}</Alert>}{freshError&&<Alert variant="warning">{freshError}</Alert>}
     <p>Do syntezy wchodzą tylko notatki tej analizy oraz jawnie dołączone wersje plików.</p>
-    {sources.map(s=><details key={s.document_id}><summary>{s.filename}</summary>
+    {sources.map(s=><details key={s.document_id} open={s.versions.some(v=>
+      latestAttachments.get(s.document_id+"/"+v.version_id)?.selected===true)||undefined}><summary>{s.filename}</summary>
       {s.versions.map(v=>{
         const selected=latestAttachments.get(s.document_id+"/"+v.version_id)?.selected===true;
         return <div key={v.version_id}><p>Wersja {v.version_number} · {v.extraction_status} · {selected?"Dołączona":"Niedołączona"}</p>
