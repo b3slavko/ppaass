@@ -1,6 +1,6 @@
 # V4 Evidence-First validation protocol — K-F.1
 
-Status: proposed oracle, not executed. #144 / #82. [Detailed contract](../architecture/contracts/evidence-first-v4-contract.md). Preserve original benchmark evidence and source/authority semantics.
+Status: K-F.1 design oracle and K-F.3 measured synthetic comparison; see §6 for results and outstanding criteria. #144 / #82. [Detailed contract](../architecture/contracts/evidence-first-v4-contract.md). Preserve original benchmark evidence and source/authority semantics.
 
 ## 1. Fixed comparisons
 
