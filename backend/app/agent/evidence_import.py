@@ -220,6 +220,8 @@ def check_import_freshness(service, record, *, target=None):
             if target == key:
                 raise WorkflowPolicyError("Inactive imported artifact.")
             continue
+        queue.extend(("AS_IS" if key[0] == "AS_IS" else key[0], t["target_id"])
+                     for t in artifact.get("transitions", []))
         for kind, field in (("AS_IS", "activity_ids"), ("BUSINESS_FINDING", "finding_ids"),
                             ("AS_IS", "as_is_ids"), ("RECOMMENDATION", "recommendation_ids")):
             queue.extend((kind, ref) for ref in artifact.get(field, []))
