@@ -3,7 +3,24 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      historical: ${{ steps.suites.outputs.historical }}
+      browser_v2: ${{ steps.suites.outputs.browser_v2 }}
+      browser_v3: ${{ steps.suites.outputs.browser_v3 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select regression suites
+        id: suites
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash scripts/ci_scope.sh
   windows-launcher:
     runs-on: windows-latest
     steps:
@@ -12,6 +29,8 @@ jobs:
         shell: powershell
         run: ./scripts/tests/test-start-local.ps1
   backend:
+    needs: scope
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +43,7 @@ jobs:
       - run: uv run --locked ruff check backend
       - run: uv run --locked pytest
       - name: K-C paired historical baseline and Autopilot (MOCK)
+        if: needs.scope.outputs.historical != 'false'
         env:
           PPAASS_AI_MODE: mock
           PPAASS_AI_LIVE_AUTHORIZED: "false"
@@ -44,13 +64,14 @@ jobs:
           "$python_exe" -m pytest -s backend/tests/test_knowledge_comparative.py
           "$python_exe" scripts/compare_knowledge_runs.py "$RUNNER_TEMP/kc-results/baseline.jsonl" "$RUNNER_TEMP/kc-results/autopilot.jsonl" "$RUNNER_TEMP/kc-results/comparison.json"
       - name: Preserve K-C measurement evidence
-        if: always()
+        if: always() && needs.scope.outputs.historical != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: knowledge-comparative-results
           path: ${{ runner.temp }}/kc-results/
           if-no-files-found: ignore
       - name: K-D three-arm original and expanded comparison (MOCK)
+        if: needs.scope.outputs.historical != 'false'
         env:
           PPAASS_AI_MODE: mock
           PPAASS_AI_LIVE_AUTHORIZED: "false"
@@ -78,13 +99,14 @@ jobs:
           done
           "$python_exe" scripts/compare_knowledge_kd.py "$RUNNER_TEMP/kd-results/baseline.jsonl" "$RUNNER_TEMP/kd-results/v1.jsonl" "$RUNNER_TEMP/kd-results/v2.jsonl" "$RUNNER_TEMP/kd-results/comparison.json"
       - name: Preserve K-D measurement evidence
-        if: always()
+        if: always() && needs.scope.outputs.historical != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: knowledge-kd-results
           path: ${{ runner.temp }}/kd-results/
           if-no-files-found: ignore
       - name: H01 new process scenario comparison (MOCK)
+        if: needs.scope.outputs.historical != 'false'
         env:
           PPAASS_AI_MODE: mock
           PPAASS_AI_LIVE_AUTHORIZED: "false"
@@ -107,13 +129,14 @@ jobs:
           done
           "$python_exe" scripts/compare_knowledge_h01.py "$RUNNER_TEMP/h01-results/baseline.jsonl" "$RUNNER_TEMP/h01-results/v1.jsonl" "$RUNNER_TEMP/h01-results/v2.jsonl" "$RUNNER_TEMP/h01-results/comparison.json"
       - name: Preserve H01 measurement evidence
-        if: always()
+        if: always() && needs.scope.outputs.historical != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: knowledge-h01-results
           path: ${{ runner.temp }}/h01-results/
           if-no-files-found: warn
       - name: K-E E1 equal-authority and E2 investigative comparison (MOCK)
+        if: needs.scope.outputs.historical != 'false'
         env:
           PPAASS_AI_MODE: mock
           PPAASS_AI_LIVE_AUTHORIZED: "false"
@@ -130,13 +153,14 @@ jobs:
           "$python_exe" -m pytest -s backend/tests/test_ke_e1_*.py backend/tests/test_knowledge_ke_e2.py
           "$python_exe" scripts/compare_ke.py "$RUNNER_TEMP/kd-results/baseline.jsonl" "$RUNNER_TEMP/kd-results/v2.jsonl" "$KD_RESULTS" "$RUNNER_TEMP/h01-results/baseline.jsonl" "$RUNNER_TEMP/h01-results/v2.jsonl" "$H01_RESULTS" "$KE_E2_RESULTS" "$RUNNER_TEMP/ke-results/comparison.json"
       - name: Preserve K-E evidence
-        if: always()
+        if: always() && needs.scope.outputs.historical != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: knowledge-ke-results
           path: ${{ runner.temp }}/ke-results/
           if-no-files-found: warn
       - name: K-F frozen F01 five-profile task and authority comparison (MOCK)
+        if: needs.scope.outputs.historical != 'false'
         env:
           PPAASS_AI_MODE: mock
           PPAASS_AI_LIVE_AUTHORIZED: "false"
@@ -169,7 +193,7 @@ jobs:
           done
           PYTHONPATH=backend "$python_exe" scripts/compare_evidence_kf.py "$RUNNER_TEMP/kf-results"
       - name: Preserve K-F evidence
-        if: always()
+        if: always() && needs.scope.outputs.historical != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: evidence-kf-results
@@ -297,6 +321,8 @@ jobs:
         run: cat /tmp/backend.log /tmp/frontend.log || true
 
   browser-v2:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.browser_v2 != 'false' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -364,6 +390,8 @@ jobs:
         run: cat /tmp/backend.log /tmp/frontend.log || true
 
   browser-v3:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.browser_v3 != 'false' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
