@@ -68,6 +68,13 @@ class WorkflowRepository:
         payload: dict,
         outcome: dict,
     ) -> WorkflowRecord:
+        from app.config import settings
+
+        if settings.knowledge_policy_version == "v3":
+            from app.agent.knowledge_capture import check_snapshot_size, read_capture
+
+            read_capture(record.snapshot, record.project_id, record.analysis_id)
+            check_snapshot_size(record.snapshot)
         values = {
             "snapshot": record.snapshot,
             "status": record.status,
