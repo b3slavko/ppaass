@@ -2888,8 +2888,11 @@ def test_v4_ordinary_source_guard_and_external_config(document_api, monkeypatch)
     assert client.get(url, headers=HEADERS).json() == record
 
 
-@pytest.mark.parametrize("outcome", ["valid", "invalid", "failed", "workflow_changed", "source_changed"])
+@pytest.mark.parametrize(
+    "outcome", ["valid", "invalid", "failed", "workflow_changed", "source_changed"],
+)
 def test_v4_asis_synthesis_persistence_and_replay(document_api, monkeypatch, outcome):
+    from app.agent.errors import WorkflowConflict
     from app.agent.evidence_first_service import attach_source, save_source_turn
     from app.agent.evidence_synthesis import (
         MODEL,
@@ -2898,7 +2901,6 @@ def test_v4_asis_synthesis_persistence_and_replay(document_api, monkeypatch, out
         FakeEvidenceAdapter,
     )
     from app.agent.evidence_synthesis_service import synthesize_asis
-    from app.agent.errors import WorkflowConflict
     from app.agent.service import AgentWorkflowService
 
     monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
