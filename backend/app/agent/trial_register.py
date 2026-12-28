@@ -42,7 +42,10 @@ def register_summary(events: list[dict], scope: dict | None = None) -> str:
             topic = TOPICS.get(row["topic"], row["topic"])
             label = STATUSES[row["status"]]
             if row.get("knowledge_policy"):
-                label = "Robocze — zapis automatyczny"
+                label = {"OPEN": "Niewiadoma — nierozstrzygnięta",
+                         "HYPOTHESIS": "Hipoteza robocza — niezweryfikowana"}.get(
+                    row["status"], "Robocze — zapis automatyczny",
+                )
             elif row.get("human_confirmation"):
                 label = "Potwierdzone przez analityka — deklaracja"
             lines.append(f'• {topic} · {label}\n  {row["text"]}')
