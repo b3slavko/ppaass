@@ -5,7 +5,7 @@ const base = 'http://127.0.0.1:5173';
 const nav = (page, name) => page.getByRole('button', {name, exact:true});
 const log = page => page.getByRole('log', {name:'Rozmowa'});
 const inbox = page => page.getByRole('region', {name:'Kolejka wiedzy'});
-const receipts = page => log(page).getByText(/Automatyczne operacje wiedzy/);
+const receipts = page => log(page).locator('summary').filter({hasText:/^Automatyczne operacje wiedzy/});
 
 async function start(page) {
   await page.goto(base+'/coach');
@@ -114,7 +114,7 @@ test('v2: source review exposes continuation, pinned evidence and complete regis
   await start(page);
   await nav(page,'Ustalenia i źródła').click();
   const panel = page.getByRole('region',{name:'Pliki źródłowe'});
-  const name = 'v2-browser-five-lines.txt';
+  const name = 'v2-browser-five-lines-'+Date.now()+'.txt';
   const lines = [
     'Konsultant rejestruje zgłoszenie w CRM.',
     'Kanał zgłoszenia to e-mail.',
@@ -141,7 +141,7 @@ test('v2: source review exposes continuation, pinned evidence and complete regis
   await page.keyboard.press('Enter');
   const card = page.locator('.trial-proposal').filter({hasText:lines[4]});
   await expect(card).toBeVisible();
-  await card.getByText(/Źródło · v2-browser-five-lines.txt · wersja 1/).click();
+  await card.getByText('Źródło · '+name+' · wersja 1',{exact:false}).click();
   await card.getByRole('button',{name:'Otwórz fragment źródła'}).click();
   await expect(card.locator('.evidence-inspector')).toContainText(lines[4]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
