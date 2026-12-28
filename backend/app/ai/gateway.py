@@ -131,9 +131,41 @@ class NoTestRedirect(HTTPRedirectHandler):
 class OpenAICompatibleAdapter:
     """Only this adapter performs provider network I/O; no SDK types escape."""
 
+    def __init__(self, *, experimental_budget=None):
+        self._experimental_budget = experimental_budget
+
     def complete(
         self, task: TaskModel, system: str, user: str, timeout: float = 45
     ) -> AIResult:
+        try:
+            return self._complete(task, system, user, timeout)
+        except AIError:
+            if self._experimental_budget is not None:
+                from app.ai.v4_live_guard import OperationBudget
+
+                if isinstance(self._experimental_budget, OperationBudget):
+                    self._experimental_budget.stop()
+            raise
+
+    def _complete(
+        self, task: TaskModel, system: str, user: str, timeout: float
+    ) -> AIResult:
+        experimental = self._experimental_budget
+        if experimental is not None:
+            from app.ai.v4_live_guard import OperationBudget
+            from app.config import settings
+
+            if (not isinstance(experimental, OperationBudget)
+                    or settings.ai_automated_test or settings.environment != "local"
+                    or settings.ai_mode != "mock" or settings.ai_live_authorized
+                    or task.task_type != "EVIDENCE_SYNTHESIS"
+                    or task.provider != "openai"
+                    or task.base_url != "https://api.openai.com/v1"
+                    or task.output_schema is None):
+                raise AIError("V4_CONSENT_DENIED", "Experimental transport is not authorized.")
+            experimental.authorize(task, system)
+        elif task.task_type == "EVIDENCE_SYNTHESIS":
+            raise AIError("V4_CONSENT_DENIED", "Experimental budget is required.")
         if not task.api_key:
             raise AIError("AI_NOT_CONFIGURED", "Live AI mode requires an API key.")
         payload: dict[str, Any] = {
@@ -164,7 +196,7 @@ class OpenAICompatibleAdapter:
             },
             method="POST",
         )
-        budget = automated_test_budget()
+        budget = experimental if experimental is not None else automated_test_budget()
         if budget is not None:
             budget.reserve()
         started = time.monotonic()
@@ -174,6 +206,8 @@ class OpenAICompatibleAdapter:
                 raw = response.read(2_000_001)
                 request_id = response.headers.get("x-request-id")
         except HTTPError as exc:
+            if experimental is not None:
+                experimental.stop()
             if exc.code == 401:
                 raise AIError(
                     "AI_AUTHENTICATION_FAILED", "AI provider authentication failed."
@@ -202,6 +236,8 @@ class OpenAICompatibleAdapter:
                             "config_version": task.config_version},
             ) from exc
         if len(raw) > 2_000_000:
+            if experimental is not None:
+                experimental.stop()
             raise AIError(
                 "AI_RESPONSE_TOO_LARGE",
                 "AI provider response exceeded the prototype response limit.",
@@ -217,6 +253,8 @@ class OpenAICompatibleAdapter:
             raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid response envelope.",
                           diagnostic="INVALID_ENVELOPE", invocation=metadata) from None
         returned = envelope.get("model")
+        if experimental is not None:
+            experimental.check_returned_model(returned)
         metadata["returned_model"] = returned if isinstance(returned, str) else task.model
         usage_raw = envelope.get("usage")
         if usage_raw is None:
@@ -238,7 +276,8 @@ class OpenAICompatibleAdapter:
                 raise ValueError
             if message.get("refusal") or choice.get("finish_reason") == "content_filter":
                 raise AIError("AI_REFUSAL", "AI provider refused the request.", invocation=metadata)
-            if task.output_schema and choice.get("finish_reason") not in (None, "stop"):
+            if (experimental is not None and choice.get("finish_reason") != "stop"
+                    or task.output_schema and choice.get("finish_reason") not in (None, "stop")):
                 raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Incomplete response.",
                               diagnostic="INCOMPLETE_RESPONSE", invocation=metadata)
             content = message.get("content")
