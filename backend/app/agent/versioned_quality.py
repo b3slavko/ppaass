@@ -63,6 +63,10 @@ def apply_quality(service, context, workflow_id, version, operation_id, command,
         raise WorkflowPolicyError("Completed analyses are read-only.")
     if record.snapshot.get("schema_version") != 2:
         raise WorkflowPolicyError("Quality review requires versioned artifacts.")
+    if "evidence_first" in record.snapshot:
+        from app.agent.evidence_first_service import _guard
+
+        _guard()
     domain = ArtifactSnapshot(record.snapshot, context.analyst_id)
     snapshot = domain.snapshot
     if command == "quality_review":
