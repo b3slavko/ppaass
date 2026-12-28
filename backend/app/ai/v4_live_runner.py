@@ -59,7 +59,9 @@ class IsolatedEvidenceRun:
         cases = read_bundle(bundle, consent)
         if (settings.environment != "local" or settings.knowledge_policy_version != "v4"
                 or settings.ai_mode != "mock" or settings.ai_live_authorized
-                or settings.ai_automated_test or not isinstance(api_key, str)
+                or settings.ai_automated_test
+                or settings.ai_base_url != "https://api.openai.com/v1"
+                or not isinstance(api_key, str)
                 or not api_key.strip() or api_key.encode() in bundle
                 or not root.is_dir() or root.is_symlink() or root.stat().st_mode & 0o077):
             raise denied()
@@ -206,6 +208,15 @@ class IsolatedEvidenceRun:
                 return deepcopy(previous)
             self._active()
             query = self._cases[op["case"]]["queries"][op["task"]]
+            try:
+                current = resolve_pack(self._service, record, "AS_IS_DRAFT", "", sources_only=True)
+                if (current["catalogue_digest"] != state.catalogue_digest
+                        or current["coverage"]["unavailable_units"]):
+                    raise denied()
+            except Exception:
+                self._budget.stop()
+                self._session.rollback()
+                raise
             # Prerequisite failure happens before stage/reservation and may be
             # corrected through explicit import/review, not an automatic retry.
             try:
