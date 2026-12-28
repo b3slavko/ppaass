@@ -226,6 +226,71 @@ class ArtifactCommandRequest(CompleteAnalysisRequest):
     expected_version: int = Field(ge=1, strict=True)
 
 
+class EvidenceAttachmentRequest(ArtifactCommandRequest):
+    document_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+    selected: bool = Field(strict=True)
+
+
+class EvidenceTaskRequest(ArtifactCommandRequest):
+    task: Literal["AS_IS_DRAFT", "FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"]
+    query: str = Field(default="", max_length=1000)
+
+
+class EvidenceImportRequest(ArtifactCommandRequest):
+    draft_id: str = Field(min_length=1, max_length=128)
+    expected_revision: int = Field(ge=1, strict=True)
+    keys: list[str] = Field(min_length=1, max_length=12)
+    orders: dict[str, Annotated[int, Field(strict=True, ge=1, le=10000)]] = Field(
+        default_factory=dict, max_length=12,
+    )
+
+
+@router.post("/{workflow_id}/evidence/sources", response_model=WorkflowResponse)
+def select_evidence_source(
+    workflow_id: str, body: EvidenceAttachmentRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    from app.agent.evidence_first_service import attach_source
+
+    try:
+        return serialize(attach_source(
+            AgentWorkflowService(session), context, workflow_id, body.expected_version,
+            body.operation_id, body.document_id, body.version_id, body.selected,
+        ))
+    except DocumentPipelineError as exc:
+        _raise_document_error(exc)
+
+
+@router.post("/{workflow_id}/evidence/tasks", response_model=WorkflowResponse)
+def run_evidence_task(
+    workflow_id: str, body: EvidenceTaskRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    from app.agent.evidence_synthesis_service import synthesize
+
+    return serialize(synthesize(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, body.task, body.query,
+    ))
+
+
+@router.post("/{workflow_id}/evidence/drafts/import", response_model=WorkflowResponse)
+def import_evidence_draft(
+    workflow_id: str, body: EvidenceImportRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    from app.agent.evidence_import import import_draft
+
+    return serialize(import_draft(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, body.draft_id, body.expected_revision, body.keys, body.orders,
+    ))
+
+
 class QualityDecisionRequest(ArtifactCommandRequest):
     assessment_id: str = Field(min_length=1, max_length=36)
     decision: Literal["CONFIRM", "DISMISS", "RESOLVE"]
@@ -579,6 +644,7 @@ class TrialExport(BaseModel):
     scope_history: list[dict[str, object]] = Field(default_factory=list)
     knowledge_capture: dict[str, object] | None = None
     observation_view: dict[str, object] | None = None
+    evidence_first: dict[str, object] | None = None
 
 
 @router.get("/{workflow_id}/conversation")
@@ -599,6 +665,7 @@ def export_trial(
                        turns=snapshot.get("turns", []), quality=quality or None,
                        scope=snapshot.get("scope", {}),
                        knowledge_capture=snapshot.get("knowledge_capture"),
+                       evidence_first=snapshot.get("evidence_first"),
                        observation_view=observation_view(
                            snapshot, record.project_id, record.analysis_id,
                        ) if "knowledge_capture" in snapshot else None,
