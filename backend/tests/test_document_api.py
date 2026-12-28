@@ -753,7 +753,7 @@ def test_live_trial_separates_analyst_memory_from_older_claims(document_api, mon
             assert set(json.loads(user)) == {"current", "analyst_memory"}
             return AIResult('{"proposals":[]}', "openai", task.model,
                             *task.versions, "extract", 1, {})
-        assert task.versions == ("pac-2.0-trial-v16", "trial-reply-v10")
+        assert task.versions == ("pac-2.0-trial-v17", "trial-reply-v10")
         assert "zacznij od gotowej wersji roboczej" in system
         calls.append(json.loads(user))
         return AIResult(
@@ -895,7 +895,7 @@ def test_trial_partial_and_failed_outputs_keep_trace(document_api, monkeypatch):
     assert export.json()["memory_events"] == []
     partial, failed, retried = export.json()["turns"]
     assert partial["extraction"]["outcome"] == "partial"
-    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v9"
+    assert partial["extraction"]["prompt_version"] == "knowledge-extractor-v10"
     assert failed["extraction"] is None
     assert partial["reply"] == "Draft" and partial["outcome"] == "partial"
     assert partial["warnings"] == ["INVALID_TARGET", "INVALID_PROPOSAL_SCHEMA",
@@ -2266,3 +2266,99 @@ def test_deferral_preserves_candidate_and_allows_later_explicit_review(document_
     assert accepted.json()["snapshot"]["turns"][0]["proposals"][0]["resolution"]["action"] == (
         "APPROVE"
     )
+
+
+def test_v2_conversation_uncertainty_and_conflict_persist(document_api, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v2")
+    url, record = start_workflow()
+    thread = url + "/conversation"
+
+    def send(message, expected=200):
+        nonlocal record
+        response = client.post(thread, headers=HEADERS, json={
+            "operation_id": "v2-" + str(record["state_version"]),
+            "expected_version": record["state_version"], "message": message,
+        })
+        assert response.status_code == expected, response.text
+        if expected == 200:
+            record = response.json()
+        return response
+
+    send("Pracownik przyjmuje reklamację w systemie obsługi.")
+    send("Konsultant rejestruje zgłoszenie w CRM.\nNie ustalono identyfikatora zgłoszenia.")
+    send("Przyczyna opóźnień może wynikać z obciążenia zespołu.")
+    events = record["snapshot"]["memory_events"]
+    assert [e["status"] for e in events] == ["DECLARED", "DECLARED", "OPEN", "HYPOTHESIS"]
+    assert all(e["knowledge_policy"]["schema_version"] == 2 for e in events)
+    question = events[2]
+    send(f"Potwierdzam ustalenie: {question['entry_id']}@{question['state_version']}", 422)
+    send("Konsultant rejestruje zgłoszenie w ERP.")
+    assert record["snapshot"]["memory_events"] == events
+    pending = record["snapshot"]["turns"][-1]["proposals"][0]
+    assert pending["resolution"] is None
+    assert pending["knowledge_review_reason"] == "IDENTITY_OR_CONFLICT_REVIEW"
+    assert client.get(url, headers=HEADERS).json() == record
+
+
+def test_v2_source_parts_preserve_coverage_and_current_version(document_api, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v2")
+    source_text = (
+        "Konsultant rejestruje zgłoszenie w CRM.\n"
+        "Kanał zgłoszenia to e-mail.\nZgłoszenie otrzymuje numer.\n"
+        "Pracownik przyjmuje reklamację w systemie obsługi.\nNarzędzie ewidencji to ERP."
+    )
+    uploaded = client.post("/api/v1/projects/project-local/documents/uploads",
+                           headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                           params={"filename": "kd-five-lines.txt"},
+                           content=source_text.encode())
+    assert uploaded.is_success, uploaded.text
+    source = uploaded.json()
+    url, record = start_workflow()
+    for part in (1, 2):
+        payload = {"operation_id": f"v2-part-{part}",
+                   "expected_version": record["state_version"],
+                   "document_id": source["document_id"], "version_id": source["version_id"],
+                   "part": part, "mode": "mock"}
+        result = client.post(url+"/conversation/source-reviews", headers=HEADERS, json=payload)
+        assert result.is_success, result.text
+        record = result.json()
+        review = record["snapshot"]["turns"][-1]["source_review"]
+        assert review["parts"] == 2 and review["partition_version"] == "lines-v2"
+        assert review["coverage"]["status"] == "REVIEWED"
+        assert review["coverage"]["matched"] == (4 if part == 1 else 1)
+        assert client.post(url+"/conversation/source-reviews", headers=HEADERS,
+                           json=payload).json() == record
+    events = record["snapshot"]["memory_events"]
+    assert len(events) == 5 and len({e["entry_id"] for e in events}) == 5
+    assert all(e["knowledge_policy"]["source_ref"]["version"] == source["version_id"]
+               for e in events)
+    assert all(e["source"]["version_id"] == source["version_id"] for e in events)
+
+
+def test_v2_bounded_context_and_v1_rollback_keep_large_register(document_api, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v2")
+    url, record = start_workflow()
+    thread = url + "/conversation"
+    for i in range(30):
+        result = client.post(thread+"/memory", headers=HEADERS, json={
+            "operation_id": f"v2-memory-{i}", "expected_version": record["state_version"],
+            "area": "ANALYSIS", "topic": f"Pole {i}", "status": "DECLARED",
+            "text": f"Opis pola {i} " + "x"*150,
+        })
+        assert result.is_success, result.text
+        record = result.json()
+    original = record["snapshot"]["memory_events"]
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v1")
+    message = client.post(thread, headers=HEADERS, json={
+        "operation_id": "after-rollback", "expected_version": record["state_version"],
+        "message": "Pytanie o aktualny kontekst",
+    })
+    assert message.is_success, message.text
+    snap = message.json()["snapshot"]
+    assert snap["memory_events"] == original
+    turn = snap["turns"][-1]
+    assert turn["knowledge_context"]["total"] == 30
+    assert turn["knowledge_context"]["omitted"] > 0
+    memory, = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v3"]
+    assert len(memory["content"]) <= 4000
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["memory_events"] == original

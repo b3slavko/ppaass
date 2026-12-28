@@ -23,6 +23,10 @@ type Status = keyof typeof statuses;
 function areaOf(item: {area?:Area; topic:string}):Area {
   return item.area ?? (topics.has(item.topic) ? "ANALYSIS" : "LEGACY");
 }
+function automaticLabel(status:string) {
+  return status==="OPEN" ? "Niewiadoma — nierozstrzygnięta" : status==="HYPOTHESIS" ?
+    "Hipoteza robocza — niezweryfikowana" : "Robocze — zapis automatyczny";
+}
 function statusOptions() {
   return Object.entries(statuses).map(([id,label])=><option key={id} value={id}>{label}</option>);
 }
@@ -69,7 +73,7 @@ export function TrialDecisions({events, disabled, save, restore, openCard}: Prop
   const done = () => {setEdit(undefined); setCustom("");};
   return <section className="trial-decisions">
     <h2>Ustalenia analityka</h2>
-    <p>W tej próbie PAC otrzyma aktualne wpisy z każdą wiadomością. Zapis nie wysyła zapytania do AI.</p>
+    <p>PAC korzysta z aktualnych wpisów w ograniczonym kontekście zadania. Zapis nie wysyła zapytania do AI.</p>
     <Form.Label htmlFor="register-search">Szukaj w rejestrze ustaleń</Form.Label>
     <Form.Control id="register-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
     {(Object.keys(areas) as Area[]).map(group=>{
@@ -82,14 +86,14 @@ export function TrialDecisions({events, disabled, save, restore, openCard}: Prop
         {[...entries].filter(([,item])=>matches(item)).map(([topic,item])=>{
           const name = topics.get(topic) ?? topic;
           return <div key={topic}>
-            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? "Robocze — zapis automatyczny" :
+            <strong>{name}</strong> · {item.status!=="WITHDRAWN" && (item.knowledge_policy ? automaticLabel(item.status) :
               item.human_confirmation ? "Potwierdzone przez analityka — deklaracja" : statuses[item.status])}
             {item.category && <small>{categories[item.category]}</small>}
             <p>{item.text}</p>
             {item.proposal_id && openCard && <Button variant="secondary" onClick={()=>openCard(item.proposal_id!)}>
               Źródło ustalenia · {name}
             </Button>}
-            {item.knowledge_policy && item.entry_id && <small>
+            {item.knowledge_policy && item.status==="DECLARED" && item.entry_id && <small>
               Potwierdzenie w rozmowie: <code>Potwierdzam ustalenie: {item.entry_id}@{item.state_version}</code>
             </small>}
             <Button variant="secondary" disabled={disabled || !!edit} onClick={()=>select(topic,group)}>
@@ -103,7 +107,7 @@ export function TrialDecisions({events, disabled, save, restore, openCard}: Prop
       <Button variant="secondary" aria-expanded={history} onClick={()=>setHistory(!history)}>Historia ustaleń</Button>
       {history && versions.filter(matches).slice().reverse().map(v=><div key={`${v.entry_id ?? v.topic}/${v.state_version}`}>
         <strong>{areas[areaOf(v)]} · {topics.get(v.topic) ?? v.topic}</strong>
-        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? "Robocze — zapis automatyczny" :
+        <p>Wersja {v.state_version} · {v.status!=="WITHDRAWN" && (v.knowledge_policy ? automaticLabel(v.status) :
           v.human_confirmation ? "Potwierdzone przez analityka — deklaracja" : statuses[v.status])}</p>
         <p>{v.text}</p>
         {v.proposal_id && openCard && <Button variant="secondary" onClick={()=>openCard(v.proposal_id!)}>
@@ -231,7 +235,7 @@ export function ProposalCard({card,events,disabled,resolve,scope,openScope,evide
     </p> : card.resolution?.action === "AUTO_LINK" ? <p className="trial-result">
       Połączono automatycznie kolejne źródło z istniejącym ustaleniem. Status pozostaje roboczy.
     </p> : card.resolution?.action === "AUTO_ADMIT" ? <p className="trial-result">
-      Robocze — zapis automatyczny. Nie jest to potwierdzenie faktu.
+      {automaticLabel(card.status ?? "DECLARED")}. Nie jest to potwierdzenie faktu.
     </p> : card.resolution ? <p className="trial-result">{applied ?
       "Zatwierdzono w wersji "+applied.state_version+" · "+(applied.status==="WITHDRAWN" ? "" : statuses[applied.status])+" · "+applied.text : "Odrzucono"}</p> : <>
       {area!=="LEGACY" && !scopeEditor &&

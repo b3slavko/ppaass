@@ -175,9 +175,15 @@ def apply_admission(snapshot: dict, card: dict, ctx: Context, evidence: Evidence
 
 def admit_turn(snapshot, turn, ctx, evidence_for, stamp):
     """Use one common path for conversations and resolved uploaded sources."""
+    if settings.knowledge_policy_version == "v2":
+        from app.agent.knowledge_v2_integration import apply_v2
+
+        apply = apply_v2
+    else:
+        apply = apply_admission
     count = 0
     for card in turn.get("proposals", []):
         evidence = evidence_for(card)
-        if evidence is not None and apply_admission(snapshot, card, ctx, evidence, stamp):
+        if evidence is not None and apply(snapshot, card, ctx, evidence, stamp):
             count += 1
     return count

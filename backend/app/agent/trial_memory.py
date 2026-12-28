@@ -4,6 +4,7 @@ import re
 
 from app.agent.errors import WorkflowPolicyError
 from app.agent.knowledge_policy import read_dimensions
+from app.config import settings
 
 SUMMARY_SOURCE = "trial-summary-v1"
 IMPORTANT = re.compile(
@@ -117,8 +118,12 @@ def register(events: list[dict]) -> dict:
 
 
 def decision_context(events: list[dict]) -> str:
+    return _encode_entries(register(events).values())
+
+
+def _encode_entries(entries) -> str:
     active = {}
-    for event in register(events).values():
+    for event in entries:
         if event["status"] != "WITHDRAWN":
             entry = {
                 key: event[key]
@@ -129,9 +134,61 @@ def decision_context(events: list[dict]) -> str:
                 try:
                     dimensions = read_dimensions(event)
                     entry["knowledge_disposition"] = dimensions["disposition"]
-                    if "human_confirmation" in event:
+                    if ("human_confirmation" in event
+                            or event.get("knowledge_policy", {}).get("schema_version") == 2):
                         entry["epistemic_state"] = dimensions["epistemic_state"]
+                    if event.get("knowledge_policy", {}).get("schema_version") == 2:
+                        metadata = event["knowledge_policy"]
+                        entry["freshness"] = ("UNKNOWN" if event.get("restored_from")
+                                              or metadata["source_ref"]["origin"] == "DOCUMENT"
+                                              else dimensions["freshness"])
+                        entry["allowed_uses"] = metadata["allowed_uses"]
                 except ValueError as exc:
                     raise WorkflowPolicyError("Invalid knowledge policy record.") from exc
             active.setdefault(event["area"], {})[event["topic"]] = entry
     return encode(active) if active else ""
+
+
+def expanded_context(events):
+    # A rollback stops new v2 admission, not the ability to read a larger register.
+    return (settings.knowledge_policy_version == "v2"
+            or any(e.get("knowledge_policy", {}).get("schema_version") == 2 for e in events)
+            or len(decision_context(events)) > 4000)
+
+
+def project_context(events, query, revision, *, budget=4000):
+    """Bound a task projection without truncating records or changing the source of truth."""
+    entries = [e for e in register(events).values() if e["status"] != "WITHDRAWN"]
+    by_id = {e["entry_id"]: e for e in entries}
+    refs = {tuple(map(int, pair)) for pair in re.findall(
+        r"(?<!\d)([1-9]\d{0,15})@([1-9]\d{0,15})(?!\d)", query,
+    )}
+    if any(identity not in by_id or by_id[identity]["state_version"] != version
+           for identity, version in refs):
+        raise WorkflowPolicyError("Referenced knowledge is missing or stale.")
+    explicit = {identity for identity, _ in refs}
+    words = set(re.findall(r"[^\W_]{3,}", query.casefold()))
+
+    def relevance(entry):
+        tokens = set(re.findall(r"[^\W_]{3,}", (entry["topic"]+" "+entry["text"]).casefold()))
+        return len(words & tokens)
+
+    mandatory = [entry for entry in entries if entry["entry_id"] in explicit
+                 or entry["status"] == "DECISION"
+                 or (entry["status"] in ("OPEN", "HYPOTHESIS") and relevance(entry))]
+    mandatory.sort(key=lambda e: e["entry_id"])
+    selected = list(mandatory)
+    encoded = _encode_entries(selected)
+    if len(encoded) > budget:
+        raise WorkflowPolicyError("Mandatory knowledge exceeds the task context budget.")
+    included = {e["entry_id"] for e in selected}
+    rest = sorted((e for e in entries if e["entry_id"] not in included),
+                  key=lambda e: (-relevance(e), -e["state_version"], e["entry_id"]))
+    for entry in rest:
+        candidate = _encode_entries([*selected, entry])
+        if len(candidate) <= budget:
+            selected.append(entry)
+            encoded = candidate
+    return encoded, {"total": len(entries), "selected": len(selected),
+                     "omitted": len(entries)-len(selected), "source_revision": revision,
+                     "reason": "BOUNDED_TASK_PROJECTION"}

@@ -305,7 +305,7 @@ def read_dimensions(event: dict) -> dict:
         human = event["human_confirmation"]
         if (not isinstance(human, dict) or event.get("status") != "CONFIRMED"
                 or human.get("actor_type") != "HUMAN"
-                or human.get("policy_version") != POLICY_VERSION
+                or human.get("policy_version") not in (POLICY_VERSION, "knowledge-risk-based-v2")
                 or human.get("epistemic_state") != "DECLARED"
                 or not _positive(human.get("entry_id"))
                 or not _positive(human.get("confirmed_version"))
@@ -313,6 +313,12 @@ def read_dimensions(event: dict) -> dict:
                 or not all(_text(human.get(k)) for k in ("actor_ref", "turn_id"))
                 or not isinstance(human.get("source_ref"), dict)):
             raise ValueError("Invalid human confirmation metadata.")
+        if human["policy_version"] == "knowledge-risk-based-v2":
+            from app.agent.knowledge_v2 import parse_assertion
+
+            typed = parse_assertion(event.get("text"))
+            if typed is None or typed.modality != "DECLARED" or typed.category != "FACT":
+                raise ValueError("Invalid v2 human confirmation.")
         return {
             "epistemic_state": "DECLARED", "evidence_state": "SUPPORTS",
             "disposition": "HUMAN_CONFIRMED", "risk": "LOW",

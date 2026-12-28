@@ -10,7 +10,7 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, TaskModel
 from app.config import settings
 
-PROMPT = "knowledge-extractor-v9"
+PROMPT = "knowledge-extractor-v10"
 SCHEMA = "knowledge-cards-v3"
 SYSTEM = files("app.agent").joinpath("extractor.md").read_text(encoding="utf-8")
 
@@ -28,11 +28,17 @@ def extract(context: TaskContext):
     activities = next((json.loads(s.content) for s in context.segments
                        if s.source_id == "trial-activities-v1"), [])
     payload = {"current": asdict(current), "analyst_memory": entries}
+    coverage = next((json.loads(s.content) for s in context.segments
+                     if s.source_id == "trial-knowledge-coverage-v1"), None)
+    if coverage:
+        payload["knowledge_context"] = coverage
     if activities:
         payload["activities"] = activities
     explicit = current.source_id == FINDING_REQUEST_SOURCE
     trace = {"prompt_version": PROMPT, "schema_version": SCHEMA,
              "sources": [current.source_id] + (["trial-decisions-v3"] if entries else [])}
+    if coverage:
+        trace["sources"].append("trial-knowledge-coverage-v1")
     if activities:
         trace["sources"].append("trial-activities-v1")
     scope = next((segment for segment in context.segments
