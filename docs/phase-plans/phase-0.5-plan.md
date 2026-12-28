@@ -447,3 +447,6 @@ Use focused Issue/PRs; K-B.1 authorized by owner continuation on 2026-12-27; no 
 - #133.1: controlled server configuration opt-in v2 in MOCK only, default v1, LIVE authorization false; configuration, provider boundary, audit and rollback regression. Separate PR acceptance before use.
 - #133.2: dedicated v2 browser validation and independently specified synthetic scenario; report unresolved work and limitations. Actual analyst time remains unmeasured.
 - #82.4.3: owner readiness decision. No LIVE, C or participant authorization inferred.
+
+
+**#133.2 — dedicated v2 browser validation (PR pending CI):** #134 merged at cfa31d0 after PR CI 52260166686 passed. Add a separate `browser-v2` CI job with its own PostgreSQL service, explicit v2 MOCK configuration and no LIVE authorization. Run three synthetic browser journeys with no in-process policy override: declaration-only batch confirmation, uncertainty and conflict visibility after reload; partial message and explicit missing clause follow-up; two-part uploaded source, pinned evidence inspection and mobile keyboard navigation. Export JSON traces with exact persisted policy version and no provider invocation assertions. Keep default v1 browser regression unchanged. Independent human-authored workload and human-active-time measurement remain open, no readiness authorization.
