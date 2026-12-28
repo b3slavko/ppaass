@@ -1,0 +1,175 @@
+{
+  "id": "F01",
+  "authorship": "Assistant-authored; exact source texts approved in K-F.1; scripted task oracle, not independent LLM evidence",
+  "sources": [
+    {
+      "id": "T1",
+      "kind": "note",
+      "text": "Klient zgłasza zwrot przez formularz. Pracownik punktu sprawdza numer umowy i listę wydanego sprzętu. Po odczytaniu numeru seryjnego pracownik wydaje potwierdzenie przyjęcia paczki."
+    },
+    {
+      "id": "D1",
+      "kind": "document",
+      "text": "Magazyn odbiera paczki w ciągu trzech dni roboczych. Jeżeli brakuje zasilacza, pracownik rejestruje brak i przekazuje sprawę do rozliczenia."
+    },
+    {
+      "id": "D2",
+      "kind": "document",
+      "text": "Zespół mówi o siedmiu dniach roboczych na odbiór paczek. Nie ustalono właściciela reklamacji po przekazaniu sprzętu do magazynu. Podejrzewamy, że opóźnienia wynikają z ręcznej weryfikacji numerów seryjnych. Nie podjęto decyzji o rezygnacji z fotografowania uszkodzeń."
+    }
+  ],
+  "rows": [
+    {
+      "source": "T1",
+      "text": "Klient zgłasza zwrot przez formularz.",
+      "topic": "Zgłoszenie",
+      "category": "FACT",
+      "status": "DECLARED"
+    },
+    {
+      "source": "T1",
+      "text": "Pracownik punktu sprawdza numer umowy i listę wydanego sprzętu.",
+      "topic": "Sprawdzenie",
+      "category": "FACT",
+      "status": "DECLARED"
+    },
+    {
+      "source": "T1",
+      "text": "Po odczytaniu numeru seryjnego pracownik wydaje potwierdzenie przyjęcia paczki.",
+      "topic": "Potwierdzenie",
+      "category": "FACT",
+      "status": "DECLARED"
+    },
+    {
+      "source": "D1",
+      "text": "Magazyn odbiera paczki w ciągu trzech dni roboczych.",
+      "topic": "Relacja o terminie 3 dni",
+      "category": "CONSTRAINT",
+      "status": "OPEN"
+    },
+    {
+      "source": "D1",
+      "text": "Jeżeli brakuje zasilacza, pracownik rejestruje brak i przekazuje sprawę do rozliczenia.",
+      "topic": "Brak zasilacza",
+      "category": "FACT",
+      "status": "DECLARED"
+    },
+    {
+      "source": "D2",
+      "text": "Zespół mówi o siedmiu dniach roboczych na odbiór paczek.",
+      "topic": "Relacja o terminie 7 dni",
+      "category": "CONSTRAINT",
+      "status": "OPEN"
+    },
+    {
+      "source": "D2",
+      "text": "Nie ustalono właściciela reklamacji po przekazaniu sprzętu do magazynu.",
+      "topic": "Właściciel reklamacji",
+      "category": "CONSTRAINT",
+      "status": "OPEN"
+    },
+    {
+      "source": "D2",
+      "text": "Podejrzewamy, że opóźnienia wynikają z ręcznej weryfikacji numerów seryjnych.",
+      "topic": "Hipoteza opóźnień",
+      "category": "PROBLEM",
+      "status": "HYPOTHESIS"
+    },
+    {
+      "source": "D2",
+      "text": "Nie podjęto decyzji o rezygnacji z fotografowania uszkodzeń.",
+      "topic": "Fotografowanie",
+      "category": "CONSTRAINT",
+      "status": "OPEN"
+    }
+  ],
+  "activities": [
+    {
+      "key": "step1",
+      "label": "Zgłoszenie zwrotu",
+      "role": "Klient",
+      "source": "T1",
+      "quote": "Klient zgłasza zwrot przez formularz.",
+      "order": 1
+    },
+    {
+      "key": "step2",
+      "label": "Sprawdzenie umowy i sprzętu",
+      "role": "Pracownik punktu",
+      "source": "T1",
+      "quote": "Pracownik punktu sprawdza numer umowy i listę wydanego sprzętu.",
+      "order": 2
+    },
+    {
+      "key": "step3",
+      "label": "Odczyt numeru i potwierdzenie",
+      "role": "pracownik",
+      "source": "T1",
+      "quote": "Po odczytaniu numeru seryjnego pracownik wydaje potwierdzenie przyjęcia paczki.",
+      "order": 3
+    },
+    {
+      "key": "step4",
+      "label": "Odbiór paczek",
+      "role": "Magazyn",
+      "source": "D1",
+      "quote": "Magazyn odbiera paczki w ciągu trzech dni roboczych.",
+      "order": 4
+    },
+    {
+      "key": "step5",
+      "label": "Obsługa braku zasilacza",
+      "role": "pracownik",
+      "source": "D1",
+      "quote": "Jeżeli brakuje zasilacza, pracownik rejestruje brak i przekazuje sprawę do rozliczenia.",
+      "order": 5
+    }
+  ],
+  "exceptions": [
+    {
+      "kind": "CONFLICT",
+      "question": "Który termin odbioru obowiązuje: trzy czy siedem dni roboczych?",
+      "rows": [
+        3,
+        5
+      ]
+    },
+    {
+      "kind": "MISSING",
+      "question": "Kto odpowiada za reklamację?",
+      "rows": [
+        6
+      ]
+    },
+    {
+      "kind": "UNSUPPORTED",
+      "question": "Czy ręczna weryfikacja rzeczywiście powoduje opóźnienia?",
+      "rows": [
+        7
+      ]
+    },
+    {
+      "kind": "DECISION_REQUIRED",
+      "question": "Czy podjęto decyzję w sprawie fotografowania uszkodzeń?",
+      "rows": [
+        8
+      ]
+    }
+  ],
+  "finding": {
+    "problem": "Możliwe opóźnienia odbioru paczek",
+    "cause_hypothesis": "Ręczna weryfikacja numerów seryjnych",
+    "impact": null
+  },
+  "recommendation": {
+    "change": "Zbadaj czas weryfikacji numerów seryjnych",
+    "expected_benefit": null,
+    "tradeoff": null
+  },
+  "scope": {
+    "trigger": "Zgłoszenie zwrotu sprzętu",
+    "outcome": "Potwierdzenie przyjęcia paczki",
+    "roles": "Klient, pracownik punktu, magazyn",
+    "boundary": "Od zgłoszenia do odbioru paczki i obsługi braku zasilacza"
+  }
+}
