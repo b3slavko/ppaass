@@ -25,6 +25,7 @@ WARNINGS = {
     "PROPOSAL_LIMIT_EXCEEDED", "INVALID_PROPOSAL_SCHEMA", "INVALID_TARGET",
     "INVALID_ACTIVITY_TARGET", "DUPLICATE_TOPIC", "SOURCE_CONTEXT_OMITTED",
     "SOURCE_CARD_LIMIT", "KNOWLEDGE_SOURCE_COVERAGE_REVIEW", "EXTRACTION_FAILED",
+    "INVALID_SOURCE_PROPOSAL", "INVALID_SOURCE_QUOTE", "CAPTURE_SOURCE_UNRESOLVED",
 }
 CATEGORIES = {"FACT", "RULE", "NEED", "PROBLEM", "CONSTRAINT", "DECISION", "QUESTION"}
 STATUSES = {"DECLARED", "OPEN", "HYPOTHESIS", "CONFIRMED", "DECISION"}
@@ -180,6 +181,7 @@ class _Event(_Strict):
 
 class _Coverage(_Strict):
     coverage_id: str
+    unit_index: int = Field(default=0, ge=0, le=11)
     source: _SourceRef
     operation_id: str
     state_version: int = Field(ge=2)
@@ -246,6 +248,14 @@ def _identity(event):
     )})
 
 
+def _coverage_id(project_id, analysis_id, operation_id, index=0):
+    data = {"project_id": project_id, "analysis_id": analysis_id,
+            "operation_id": operation_id}
+    if index:
+        data["unit_index"] = index
+    return "cov-" + _digest(data)
+
+
 def read_capture(snapshot, project_id, analysis_id):
     """Validate persisted v1 capture-only data; legacy snapshots have no observations.
 
@@ -277,10 +287,8 @@ def read_capture(snapshot, project_id, analysis_id):
         op = operations.get(item["operation_id"])
         if (item["coverage_id"] in coverage or not op or op["kind"] != "CAPTURE"
                 or op["state_version"] != item["state_version"]
-                or item["coverage_id"] != "cov-" + _digest({
-                    "project_id": project_id, "analysis_id": analysis_id,
-                    "operation_id": item["operation_id"],
-                })
+                or item["coverage_id"] != _coverage_id(
+                    project_id, analysis_id, item["operation_id"], item["unit_index"])
                 or item["processed_units"] > item["expected_units"]
                 or item["exact_matches"] > item["candidate_count"]
                 or any(w not in WARNINGS | {"OTHER_WARNING"} for w in item["warnings"])
@@ -337,7 +345,13 @@ def read_capture(snapshot, project_id, analysis_id):
             changed = {"revision", "prior_revision", "event_kind", "operation_id",
                        "state_version", "at", "freshness", "disposition",
                        "allowed_uses", "reason_codes"}
-            if (event["event_kind"] != "INVALIDATE" or op["kind"] != "INVALIDATE"
+            if (event["event_kind"] != "INVALIDATE"
+                    or (op["kind"] != "INVALIDATE" and not (
+                        source["kind"] == "DOCUMENT_VERSION"
+                        and any(c["operation_id"] == event["operation_id"]
+                                and c["source"]["source_id"] == source["source_id"]
+                                for c in coverage.values())
+                    ))
                     or event["revision"] != old["revision"] + 1
                     or event["prior_revision"] != old["revision"]
                     or event["state_version"] <= old["state_version"]
@@ -405,7 +419,8 @@ def _event(ctx, source, card, stamp, coverage_id):
             reason, evidence = "EMBEDDED_OR_RESERVED", "EXACT_SPAN"
     freshness = ("CURRENT_SOURCE" if source.resolved and source.current else
                  "SUPERSEDED_SOURCE" if source.resolved else "UNKNOWN")
-    recorded = (evidence == "EXACT_SPAN" and source.text == card.text
+    recorded = (source.kind == "ANALYST_TURN" and evidence == "EXACT_SPAN"
+                and source.text == card.text
                 and freshness == "CURRENT_SOURCE" and card.area == "PROCESS"
                 and card.category in ("FACT", "QUESTION", "PROBLEM", "NEED")
                 and card.status in ("DECLARED", "OPEN", "HYPOTHESIS"))
@@ -427,69 +442,124 @@ def _event(ctx, source, card, stamp, coverage_id):
     return {"observation_id": _identity(event), **event}
 
 
+@dataclass(frozen=True)
+class Unit:
+    source: Source
+    cards: tuple[Candidate, ...] = ()
+    warnings: tuple[str, ...] = ()
+    expected_units: int = 1
+    processed_units: int = 1
+    failed: bool = False
+
+
 def capture_batch(snapshot, ctx: Context, source, cards, stamp, *, warnings=(),
                   expected_units=1, processed_units=1, failed=False):
-    """Capture validated candidates; source resolution is a trusted caller responsibility.
+    """Single source convenience wrapper; source context is caller-resolved."""
+    if not isinstance(cards, (tuple, list)) or not isinstance(warnings, (tuple, list)):
+        raise _fail()
+    return capture_units(snapshot, ctx, (Unit(source, tuple(cards), tuple(warnings),
+                                               expected_units, processed_units, failed),), stamp)
 
-    Exact match is lexical only, never factual support. Embedded text, paraphrase,
-    ambiguity and decision-like candidates are quarantined in this first increment.
+
+def capture_units(snapshot, ctx: Context, units, stamp, *, document_latest=None):
+    """Capture a bounded source part in one workflow revision and fingerprint.
+
+    Each passage has its own coverage and exact source locator. document_latest
+    comes only from the caller's locked repository lookup, never model output.
     """
     _scope(ctx, stamp)
-    _validate_source(ctx, source)
-    if (not isinstance(cards, (tuple, list)) or len(cards) > 4
-            or not isinstance(warnings, (tuple, list)) or len(warnings) > 32
-            or any(not isinstance(w, str) for w in warnings)
-            or not _integer(expected_units) or not _integer(processed_units)
-            or processed_units > expected_units or type(failed) is not bool
-            or (failed and cards)):
+    if not isinstance(units, (tuple, list)) or not 1 <= len(units) <= 12:
         raise _fail()
-    for card in cards:
-        _validate_candidate(card)
-    if len({card.proposal_id for card in cards}) != len(cards):
+    normalized = []
+    for unit in units:
+        if not isinstance(unit, Unit):
+            raise _fail()
+        _validate_source(ctx, unit.source)
+        if (not isinstance(unit.cards, tuple) or not isinstance(unit.warnings, tuple)
+                or len(unit.warnings) > 32 or any(not isinstance(w, str) for w in unit.warnings)
+                or not _integer(unit.expected_units) or not _integer(unit.processed_units)
+                or unit.processed_units > unit.expected_units or type(unit.failed) is not bool
+                or (unit.failed and unit.cards)):
+            raise _fail()
+        for card in unit.cards:
+            _validate_candidate(card)
+        normalized.append(Unit(
+            unit.source, unit.cards,
+            tuple(w if w in WARNINGS else "OTHER_WARNING" for w in unit.warnings),
+            unit.expected_units, 0 if unit.failed else unit.processed_units, unit.failed,
+        ))
+    ids = [card.proposal_id for unit in normalized for card in unit.cards]
+    if len(ids) > 4 or len(ids) != len(set(ids)):
         raise _fail()
-    safe_warnings = [w if w in WARNINGS else "OTHER_WARNING" for w in warnings]
-    processed = 0 if failed else processed_units
-    fingerprint = _digest({"kind": "CAPTURE", "source": asdict(source),
-                           "cards": [asdict(card) for card in cards], "warnings": safe_warnings,
-                           "expected": expected_units, "processed": processed, "failed": failed})
+    if document_latest is not None and (
+        not _string(document_latest, 256)
+        or any(unit.source.kind != "DOCUMENT_VERSION" for unit in normalized)
+        or len({unit.source.source_id for unit in normalized}) != 1
+        or any(unit.source.current != (unit.source.version == document_latest)
+               for unit in normalized if unit.source.resolved)
+    ):
+        raise _fail()
+    fingerprint = _digest({"kind": "CAPTURE", "units": [asdict(unit) for unit in normalized],
+                           "document_latest": document_latest})
     data, latest, replay = _prepare(snapshot, ctx, stamp, fingerprint)
     if replay:
         return snapshot
-    ref = _source_ref(source)
-    # Detect inconsistent immutable source content before deriving another observation.
-    for coverage in data["coverage"]:
-        old = coverage["source"]
-        key = ("kind", "source_id", "version", "fragment", "context_offset")
-        if (all(old[k] == ref[k] for k in key) and old["context_digest"] is not None
-                and ref["context_digest"] is not None
-                and (old["context_digest"], old["checksum"]) != (
-                    ref["context_digest"], ref["checksum"])):
-            raise WorkflowConflict("Immutable capture source changed.")
-    coverage_id = "cov-" + _digest({"project_id": ctx.project_id, "analysis_id": ctx.analysis_id,
-                                    "operation_id": stamp["operation_id"]})
-    exact = 0
-    for card in cards:
-        event = _event(ctx, source, card, stamp, coverage_id)
-        ident = event["observation_id"]
-        if data["proposal_links"].get(card.proposal_id, ident) != ident:
-            raise WorkflowConflict("Capture proposal identity changed.")
-        data["proposal_links"][card.proposal_id] = ident
-        if (ident in latest and latest[ident]["freshness"] == "CURRENT_SOURCE"
-                and event["freshness"] != "CURRENT_SOURCE"):
-            raise WorkflowConflict("Invalidate the prior observation before stale capture.")
-        if ident not in latest:
-            data["events"].append(event)
-            latest[ident] = event
-        exact += event["evidence_state"] == "EXACT_SPAN"
-    data["coverage"].append({
-        "coverage_id": coverage_id, "source": ref, "operation_id": stamp["operation_id"],
-        "state_version": stamp["state_version"], "expected_units": expected_units,
-        "processed_units": processed, "candidate_count": len(cards), "exact_matches": exact,
-        "warnings": safe_warnings, "semantic_complete": False,
-        "status": ("FAILED" if failed else "PARTIAL" if (
-            safe_warnings or processed != expected_units or not source.resolved) else "REVIEWED"),
-    })
+    if document_latest is not None:
+        doc_id = normalized[0].source.source_id
+        for ident, old in list(latest.items()):
+            ref = old["source"]
+            if (ref["kind"] == "DOCUMENT_VERSION" and ref["source_id"] == doc_id
+                    and ref["version"] != document_latest
+                    and old["freshness"] != "SUPERSEDED_SOURCE"):
+                retired = _invalidated(old, stamp)
+                data["events"].append(retired)
+                latest[ident] = retired
+    for index, unit in enumerate(normalized):
+        source = unit.source
+        ref = _source_ref(source)
+        for coverage in data["coverage"]:
+            old = coverage["source"]
+            key = ("kind", "source_id", "version", "fragment", "context_offset")
+            if (all(old[k] == ref[k] for k in key) and old["context_digest"] is not None
+                    and ref["context_digest"] is not None
+                    and (old["context_digest"], old["checksum"]) != (
+                        ref["context_digest"], ref["checksum"])):
+                raise WorkflowConflict("Immutable capture source changed.")
+        coverage_id = _coverage_id(ctx.project_id, ctx.analysis_id, stamp["operation_id"], index)
+        exact = 0
+        for card in unit.cards:
+            event = _event(ctx, source, card, stamp, coverage_id)
+            ident = event["observation_id"]
+            if data["proposal_links"].get(card.proposal_id, ident) != ident:
+                raise WorkflowConflict("Capture proposal identity changed.")
+            data["proposal_links"][card.proposal_id] = ident
+            if (ident in latest and latest[ident]["freshness"] == "CURRENT_SOURCE"
+                    and event["freshness"] != "CURRENT_SOURCE"):
+                raise WorkflowConflict("Invalidate the prior observation before stale capture.")
+            if ident not in latest:
+                data["events"].append(event)
+                latest[ident] = event
+            exact += event["evidence_state"] == "EXACT_SPAN"
+        data["coverage"].append({
+            "coverage_id": coverage_id, "unit_index": index, "source": ref,
+            "operation_id": stamp["operation_id"], "state_version": stamp["state_version"],
+            "expected_units": unit.expected_units, "processed_units": unit.processed_units,
+            "candidate_count": len(unit.cards), "exact_matches": exact,
+            "warnings": list(unit.warnings), "semantic_complete": False,
+            "status": ("FAILED" if unit.failed else "PARTIAL" if (
+                unit.warnings or unit.processed_units != unit.expected_units
+                or not source.resolved) else "REVIEWED"),
+        })
     return _finish(snapshot, data, ctx, stamp, fingerprint, "CAPTURE")
+
+
+def _invalidated(old, stamp):
+    return {
+        **old, **stamp, "revision": old["revision"] + 1, "prior_revision": old["revision"],
+        "event_kind": "INVALIDATE", "freshness": "SUPERSEDED_SOURCE",
+        "disposition": "QUARANTINED", "allowed_uses": ["AUDIT_ONLY"],
+        "reason_codes": ["SOURCE_STALE"],
+    }
 
 
 def retire_observation(snapshot, ctx: Context, identity, revision, stamp):
@@ -504,10 +574,5 @@ def retire_observation(snapshot, ctx: Context, identity, revision, stamp):
     old = latest.get(identity)
     if old is None or old["revision"] != revision:
         raise WorkflowConflict("Capture observation revision changed.")
-    data["events"].append({
-        **old, **stamp, "revision": revision + 1, "prior_revision": revision,
-        "event_kind": "INVALIDATE", "freshness": "SUPERSEDED_SOURCE",
-        "disposition": "QUARANTINED", "allowed_uses": ["AUDIT_ONLY"],
-        "reason_codes": ["SOURCE_STALE"],
-    })
+    data["events"].append(_invalidated(old, stamp))
     return _finish(snapshot, data, ctx, stamp, fingerprint, "INVALIDATE")
