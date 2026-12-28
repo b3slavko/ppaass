@@ -15,6 +15,7 @@ Use sequential identifiers and preserve accepted decisions. If a decision is sup
 | [ADR-0005](ADR-0005-central-ai-gateway.md) | Central AI Gateway with OpenAI-compatible provider integration | Accepted |
 | [ADR-0006](ADR-0006-trial-extraction.md) | Separate trial coaching and knowledge extraction | Accepted |
 | [ADR-0007](ADR-0007-knowledge-capture-and-governance.md) | Separate knowledge capture, reasoning and governance | Accepted |
+| [ADR-0008](ADR-0008-evidence-first-knowledge-management.md) | Evidence-First Knowledge Management (V4) | Proposed |
 
 ADR-0001 through ADR-0007 have been explicitly accepted by the project owner.
 
