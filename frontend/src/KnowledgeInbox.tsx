@@ -1,6 +1,6 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import {useState} from "react";
-import type {MemoryEvent, Proposal, TrialTurn} from "./api/client";
+import type {MemoryEvent, ObservationView, Proposal, TrialTurn} from "./api/client";
 
 type Pending = {card:Proposal; turn:TrialTurn};
 type Selection = {key:string; ref:string; label:string; text:string};
@@ -32,8 +32,8 @@ function isConflict(card:Proposal) {
   return card.conflict || card.knowledge_review_reason==="IDENTITY_OR_CONFLICT_REVIEW";
 }
 
-export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,openCard,openRegister,submit,error,blocked,refresh}: {
-  turns:TrialTurn[]; events:MemoryEvent[]; locked:boolean; formalBlocked:boolean;
+export function KnowledgeInbox({turns,events,observations,locked,formalBlocked,openQuality,openCard,openRegister,submit,error,blocked,refresh}: {
+  turns:TrialTurn[]; events:MemoryEvent[]; observations?:ObservationView; locked:boolean; formalBlocked:boolean;
   openQuality:()=>void; openCard:(id:string)=>void; openRegister:()=>void;
   error:string; blocked:boolean; refresh:()=>void;
   submit:(message:string,done:()=>void)=>void;
@@ -86,6 +86,33 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
       <Button variant="secondary" onClick={openQuality}>Sprawdź formalne wymagania</Button>
     </div>}
     {!pending.length && !unresolved.length && <p>Brak otwartych propozycji. Możesz kontynuować analizę.</p>}
+    {observations && <details className="knowledge-group">
+      <summary>Zarejestrowane obserwacje ({observations.observations.length}) — nie są zatwierdzonymi faktami</summary>
+      <p>Rejestracja nie zastępuje rozstrzygnięcia. Cytat i interpretacja mogą się różnić.</p>
+      <p>{observations.observations.filter(o=>o.review_required).length} obserwacji z otwartym przeglądem lub relacją ·
+        {" "}{observations.coverage.filter(c=>c.status!=="REVIEWED").length} niepełnych lub nieudanych jednostek źródła.</p>
+      {observations.observations.filter(o=>matches(o.topic,o.proposed_text)).map(o=>
+        <div className="knowledge-row" key={o.observation_id}>
+          <strong>{o.topic}</strong><p>{o.proposed_text}</p>
+          <small>{o.disposition==="QUARANTINED" ? "Materiał audytowy — niezweryfikowany" : "Obserwacja — niezweryfikowana"}
+            {" · "}{o.proposed_status==="HYPOTHESIS" ? "Hipoteza" : o.proposed_status==="OPEN" ? "Nierozstrzygnięte" : "Interpretacja"}
+            {" · "}{o.review_state==="REJECTED" ? "Odrzucone" : o.review_state==="HISTORICAL_LINK" ? "Historyczne powiązanie" :
+              o.review_state==="LINKED" ? "Powiązane z rejestrem" : "Sprawdź stan przeglądu"}
+            {o.freshness!=="CURRENT_SOURCE" && " · Źródło nieaktualne lub nieustalone"}</small>
+          <small>Źródło: {o.source.kind==="DOCUMENT_VERSION" ? "dokument" : "rozmowa"} · wersja {o.source.version}</small>
+          {o.proposal_ids[0] && turns.some(t=>t.proposals?.some(p=>p.id===o.proposal_ids[0])) &&
+            <Button variant="secondary" onClick={()=>openCard(o.proposal_ids[0])}>Źródło obserwacji · {o.topic}</Button>}
+        </div>)}
+      <h3>Możliwe powiązania ({observations.relations.length})</h3>
+      {observations.relations.map(r=>{
+        const left=observations.observations.find(o=>o.observation_id===r.left_id);
+        const right=observations.observations.find(o=>o.observation_id===r.right_id);
+        return <div key={r.relation_id} className="knowledge-row">
+          <strong>{r.kind==="POSSIBLE_CONFLICT" ? "Możliwa sprzeczność" : "Możliwy duplikat"}{r.status==="STALE" ? " — historyczny" : ""}</strong>
+          <p>{left?.proposed_text} / {right?.proposed_text}</p><small>Propozycja powiązania, bez zmiany autoryzacji.</small>
+        </div>;
+      })}
+    </details>}
     <Form.Label htmlFor="knowledge-search">Szukaj w wiedzy i wyjątkach</Form.Label>
     <Form.Control id="knowledge-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
     <div className="knowledge-toolbar" role="group" aria-label="Działanie zbiorcze">
@@ -134,7 +161,8 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
           </Button>}
         </div>)}
     </details>
-    {q && !pending.some(({card})=>matches(card.topic,card.text)) &&
+    {q && !observations?.observations.some(o=>matches(o.topic,o.proposed_text)) &&
+      !pending.some(({card})=>matches(card.topic,card.text)) &&
       ![...operational,...unresolved].some(event=>matches(event.topic,event.text)) && <p>Brak wyników wyszukiwania.</p>}
     <p role="status">Wybrano {chosen.length} z maks. 4</p>
     <Button variant="primary" disabled={locked || !chosen.length} onClick={()=>setPreview(true)}>
