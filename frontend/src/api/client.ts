@@ -124,7 +124,7 @@ export type RecommendationDraft = components["schemas"]["Recommendation"];
 export type Recommendation = RecommendationDraft & {id:string; revision:number; status:string};
 export type MemoryEdit = Pick<components["schemas"]["TrialMemoryRequest"], "area" | "topic" | "text" | "status">;
 export type MemoryEvent = MemoryEdit & {state_version:number; entry_id?:number; proposal_id?:string;
-  category?:Proposal["category"]; knowledge_policy?:{disposition:"OPERATIONAL"; actor_type:"POLICY"};
+  category?:Proposal["category"]; knowledge_policy?:{disposition:"OPERATIONAL"; actor_type:"POLICY"; epistemic_state?:string};
   human_confirmation?:{actor_type:"HUMAN"; epistemic_state:"DECLARED"}};
 export type ReviewChoice = "ACCEPT" | "REVISE" | "REJECT";
 export type ProposalAction = Pick<components["schemas"]["ResolveProposalRequest"], "category" | "status" | "action" | "text" | "target_id" | "target_version" | "area" | "topic" | "scope">;
@@ -134,6 +134,7 @@ export type UploadedSourceRef = {
 };
 export type SourceReview = Pick<UploadedSourceRef, "document_id" | "version_id" | "filename"> & {
   part:number; parts:number;
+  coverage?:{total:number; matched:number; status:"REVIEWED"|"PARTIAL"; missing:object[]};
 };
 
 export type Proposal = {
@@ -159,6 +160,7 @@ export type TrialTurn = {
   diagnostic?: string | null;
   outcome?: "pending" | "success" | "partial" | "failed";
   source_review?:SourceReview;
+  knowledge_context?:{total:number; selected:number; omitted:number; source_revision:number};
   proposals?: Proposal[];
   context?: {source_id: string; content: string}[];
   id: string;
