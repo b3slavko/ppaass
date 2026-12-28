@@ -246,7 +246,9 @@ def test_adapter_reserves_before_transport_and_never_retries(tmp_path, monkeypat
         pytest.fail("Unbudgeted transport forbidden")
 
     monkeypatch.setattr(gateway, "urlopen", no_network)
-    adapter = gateway.OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1"))
+    adapter = gateway.OpenAICompatibleAdapter(
+        experimental_budget=budget.for_operation("op1").bind("{}"),
+    )
     with pytest.raises(AIError):
         gateway.OpenAICompatibleAdapter().complete(task, system, "{}")
     if outcome == "success":
@@ -272,9 +274,9 @@ def test_experimental_transport_rejects_mixed_budget(tmp_path, monkeypatch):
     task, system = task_model(consent, TASK, "synthetic-key")
     monkeypatch.setattr(settings, "ai_automated_test", True)
     with pytest.raises(AIError):
-        OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1")).complete(
-            task, system, "{}",
-        )
+        OpenAICompatibleAdapter(
+            experimental_budget=budget.for_operation("op1").bind("{}"),
+        ).complete(task, system, "{}")
     assert budget.snapshot()["used"] == 0
 
 
@@ -297,7 +299,9 @@ def test_adapter_rejects_tampered_task_before_reservation(tmp_path, monkeypatch)
         pytest.fail("Unauthorized network")
 
     monkeypatch.setattr(gateway, "build_opener", denied_network)
-    adapter = gateway.OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1"))
+    adapter = gateway.OpenAICompatibleAdapter(
+        experimental_budget=budget.for_operation("op1").bind("{}"),
+    )
     with pytest.raises(AIError):
         adapter.complete(replace(task, model="gpt-4.1"), system, "{}")
     assert budget.snapshot()["used"] == 0
@@ -320,3 +324,30 @@ def test_reservation_io_failure_stops_run(tmp_path, monkeypatch):
         budget.for_operation("op2").reserve()
     with pytest.raises(AIError):
         DurableRunBudget.create(tmp_path, approved(), clock=lambda: NOW)
+
+
+@pytest.mark.parametrize("bound", [False, True])
+def test_unbound_or_substituted_context_denied(tmp_path, monkeypatch, bound):
+    from app.ai import gateway
+    from app.ai.v4_live_preflight import task_model
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "environment", "local")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    monkeypatch.setattr(settings, "ai_automated_test", False)
+    consent = approved()
+    budget = DurableRunBudget.create(tmp_path, consent, clock=lambda: NOW)
+    task, system = task_model(consent, TASK, "synthetic-key")
+
+    def denied_network(*args, **kwargs):
+        pytest.fail("Unauthorized context reached network")
+
+    monkeypatch.setattr(gateway, "build_opener", denied_network)
+    operation = budget.for_operation("op1")
+    if bound:
+        operation = operation.bind("{}")
+    adapter = gateway.OpenAICompatibleAdapter(experimental_budget=operation)
+    with pytest.raises(AIError):
+        adapter.complete(task, system, '{"unexpected":"source"}')
+    assert budget.snapshot()["used"] == 0 and budget.snapshot()["stopped"]

@@ -113,7 +113,7 @@ def attach_source(service, context, workflow_id, version, operation_id,
     domain = _domain(record, context)
     manifest = domain.snapshot["evidence_first"]
     if selected:
-        documents = UploadedDocuments.from_config(repo.session)
+        documents = service.evidence_documents or UploadedDocuments.from_config(repo.session)
         doc_version, _, _ = _resolve(documents, record, document_id, version_id)
         checksum = doc_version.checksum_sha256
     else:
@@ -199,7 +199,9 @@ def resolve_pack(service, record, task, query, *, sources_only=False):
                 str(turn["state_version"]), 1, "message", turn["message"],
                 attribution=record.analyst_id,
             ))
-    documents = UploadedDocuments.from_config(service.repository.session)
+    documents = service.evidence_documents or UploadedDocuments.from_config(
+        service.repository.session,
+    )
     # Stable document ordering reduces lock-order variation.
     for ref in active_attachments(manifest):
         try:
