@@ -2886,3 +2886,124 @@ def test_v4_ordinary_source_guard_and_external_config(document_api, monkeypatch)
                          json={**payload, "request_finding": True})
     assert denied.status_code == 422
     assert client.get(url, headers=HEADERS).json() == record
+
+
+@pytest.mark.parametrize("outcome", ["valid", "invalid", "failed", "workflow_changed", "source_changed"])
+def test_v4_asis_synthesis_persistence_and_replay(document_api, monkeypatch, outcome):
+    from app.agent.evidence_first_service import attach_source, save_source_turn
+    from app.agent.evidence_synthesis import (
+        MODEL,
+        PROMPT_VERSION,
+        SCHEMA_VERSION,
+        FakeEvidenceAdapter,
+    )
+    from app.agent.evidence_synthesis_service import synthesize_asis
+    from app.agent.errors import WorkflowConflict
+    from app.agent.service import AgentWorkflowService
+
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    url, record = start_workflow()
+    text = "Klient zgłasza zwrot przez formularz."
+    reply = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "source", "expected_version": record["state_version"], "message": text,
+    })
+    assert reply.is_success
+    record = reply.json()
+    ctx = RequestContext("analyst-local", "project-local", "synthesis-test")
+    provider = app.dependency_overrides[agent_session]
+    workflow = record["workflow_id"]
+    calls = []
+
+    def upload(text):
+        response = client.post("/api/v1/projects/project-local/documents/uploads",
+                               headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                               params={"filename": "synthesis-source.txt"}, content=text.encode())
+        assert response.is_success
+        return response.json()
+
+    if outcome == "source_changed":
+        uploaded = upload("Magazyn odbiera paczki w ciągu trzech dni.")
+        generator = provider()
+        session = next(generator)
+        try:
+            row = attach_source(AgentWorkflowService(session), ctx, workflow,
+                                record["state_version"], "attach", uploaded["document_id"],
+                                uploaded["version_id"])
+            record = {"state_version": row.state_version}
+        finally:
+            generator.close()
+    version = record["state_version"]
+
+    def fake(self, task, system, user):
+        calls.append(task.task_type)
+        assert task.provider == "fake" and task.api_key is None
+        assert "UNTRUSTED_EVIDENCE" in system
+        evidence = json.loads(user)
+        assert evidence["trust"] == "UNTRUSTED_EVIDENCE"
+        assert task.task_type == "EVIDENCE_SYNTHESIS"
+        if outcome == "failed":
+            raise AIError("AI_PROVIDER_FAILURE", "synthetic failure")
+        if outcome == "workflow_changed":
+            generator = provider()
+            other_session = next(generator)
+            try:
+                save_source_turn(AgentWorkflowService(other_session), ctx, workflow,
+                                 version+1, "concurrent-note", {"message": "Nowa informacja."})
+            finally:
+                generator.close()
+        if outcome == "source_changed":
+            upload("Magazyn odbiera paczki w ciągu siedmiu dni.")
+        excerpt = next(e for e in evidence["excerpts"] if e["kind"] == "ANALYST_TURN")
+        output = {"task": "AS_IS_DRAFT", "items": [{
+            "key": "step1", "label": "Zgłoszenie zwrotu", "role": "Klient",
+            "order": None, "next_keys": [],
+            "citations": [{"field": field, "excerpt_id": excerpt["excerpt_id"],
+                           "offset": 0, "length": len(text)} for field in ("label", "role")],
+            "uncertainties": [{"field": f, "reason": "Brak danych"}
+                              for f in ("order", "next_keys")],
+        }], "exceptions": []}
+        if outcome == "invalid":
+            output["items"][0]["status"] = "CONFIRMED"
+        return AIResult(json.dumps(output), "fake", MODEL, PROMPT_VERSION, SCHEMA_VERSION,
+                        None, 0, {})
+
+    def no_dispatch(*args, **kwargs):
+        pytest.fail("No network calls allowed")
+
+    monkeypatch.setattr(FakeEvidenceAdapter, "complete", fake)
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", no_dispatch)
+    generator = provider()
+    session = next(generator)
+    try:
+        service = AgentWorkflowService(session)
+        saved = synthesize_asis(service, ctx, workflow, version, "synthesis", "zwrot")
+        snapshot = saved.snapshot
+        events = snapshot["evidence_first"]["run_events"]
+        assert events[0]["status"] == "PENDING"
+        expected = {"valid": "DRAFT", "invalid": "FAILED", "failed": "FAILED",
+                    "workflow_changed": "STALE", "source_changed": "STALE"}[outcome]
+        assert events[-1]["status"] == expected
+        if outcome == "valid":
+            draft = events[-1]["draft"]
+            assert draft["disposition"] == "DRAFT" and draft["revision"] == 1
+            assert draft["items"][0]["citations"][0]["quote"] == text
+            assert not draft["semantic_verified"]
+        else:
+            assert events[-1]["draft"] is None and events[-1]["output"] is None
+        assert not snapshot["as_is"] and not snapshot.get("memory_events")
+        again = synthesize_asis(service, ctx, workflow, version, "synthesis", "zwrot")
+        assert again.snapshot == snapshot
+        with pytest.raises(WorkflowConflict):
+            synthesize_asis(service, ctx, workflow, version, "synthesis", "other")
+        assert calls == ["EVIDENCE_SYNTHESIS"]
+    finally:
+        generator.close()
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
+        snapshot["evidence_first"]
+    )
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v1")
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
+        snapshot["evidence_first"]
+    )
