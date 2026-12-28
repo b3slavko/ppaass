@@ -78,3 +78,32 @@ def test_unknown_schema_and_stale_sources():
     pack = build_pack(P, A, 2, "AS_IS_DRAFT", "", [old], [])
     assert pack["excerpts"] == []
     assert pack["coverage"]["unavailable_units"] == 1
+
+
+def test_capacity_rejection_preserves_manifest(monkeypatch):
+    from app.agent import evidence_first
+
+    snapshot = set_attachment({}, P, A, DOC, True, STAMP)
+    monkeypatch.setattr(evidence_first, "MAX_ATTACHMENTS", 1)
+    with pytest.raises(WorkflowPolicyError):
+        set_attachment(snapshot, P, A, {**DOC, "document_id": "other"}, True,
+                       {**STAMP, "state_version": 3})
+    assert len(read_manifest(snapshot, P, A)["attachments"]) == 1
+    monkeypatch.setattr(evidence_first, "MAX_SNAPSHOT_BYTES", 1)
+    with pytest.raises(WorkflowPolicyError):
+        set_attachment({}, P, A, DOC, True, STAMP)
+
+
+def test_partial_fragment_has_exact_omitted_ranges(monkeypatch):
+    from app.agent import evidence_first
+
+    monkeypatch.setattr(evidence_first, "MAX_EXCERPTS", 1)
+    fragment = Fragment(P, A, "ANALYST_TURN", "t", "1", 1, "message",
+                        "📦" + "x"*799 + "koniec")
+    pack = build_pack(P, A, 2, "AS_IS_DRAFT", "", [fragment], [])
+    excerpt, = pack["excerpts"]
+    assert excerpt["excerpt_length"] == 800
+    assert pack["omitted"] == [{"occurrence_id": excerpt["occurrence_id"],
+                                "offset": 800, "length": 6}]
+    assert pack["coverage"]["omitted_units"] == 1
+    assert pack["context"]["coverage"]["semantic_complete"] is False
