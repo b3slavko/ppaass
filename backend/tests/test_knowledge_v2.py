@@ -125,3 +125,20 @@ def test_configuration_default_and_invalid(monkeypatch):
         monkeypatch.setenv(name, value)
         with pytest.raises(ValidationError):
             Settings(_env_file=None)
+
+
+def test_variants_and_overlapping_slots():
+    a = parse_assertion("W wariancie A: " + CRM)
+    b = parse_assertion("W wariancie B: " + ERP)
+    assert a and b and a.topic != b.topic
+    assert compare_identity(a, b) == Relation.INDEPENDENT
+    assert compare_identity(a, parse_assertion(CRM)) == Relation.UNKNOWN
+    assert compare_identity(parse_assertion(CHANNEL), parse_assertion(
+        "Wejście zgłoszenia to formularz."
+    )) == Relation.UNKNOWN
+
+
+def test_v2_is_not_activatable_yet(monkeypatch):
+    monkeypatch.setenv("PPAASS_KNOWLEDGE_POLICY_VERSION", "v2")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
