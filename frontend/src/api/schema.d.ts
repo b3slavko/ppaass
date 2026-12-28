@@ -817,7 +817,7 @@ export interface components {
             operation_id: string;
             /**
              * Query
-             * @default 
+             * @default
              */
             query: string;
             /**
