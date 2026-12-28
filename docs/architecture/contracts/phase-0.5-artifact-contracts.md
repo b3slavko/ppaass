@@ -6,6 +6,8 @@ Status: proposed implementation contract refinement; owner review required. Rela
 
 > **K-E accepted design (#138, PR #139):** [Capture contract](knowledge-capture-contract.md) extends Project Memory with non-authoritative observations and advisory relations, with phased implementation. These are not authoritative artifact references or formal gate inputs; the existing artifact contract remains unchanged.
 
+> **K-F proposal (#144):** [V4 Evidence-First contract](evidence-first-v4-contract.md) proposes task-oriented synthesis and atomic DRAFT-only import. All existing formal artifact confirmations, domain prerequisites and quality gates remain unchanged. The V4-specific import, source lineage and freshness checks require reviewed implementation; no draft or source citation grants authority.
+
 ## 1. Ownership and data contract
 
 AGT-01 orchestrates commands; AGT-03 owns transactional snapshot persistence; AGT-11 owns analyst decisions; AGT-12 mediates knowledge access. QLT owns assessment, DOC owns immutable source resolution, AI owns provider calls. No new container or project-wide memory.
