@@ -126,6 +126,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         return save_source_turn(service, context, workflow_id, version, operation_id, data)
     repo = service.repository
     record = service.get(workflow_id, context)
+    if "evidence_first" in record.snapshot or settings.knowledge_policy_version == "v4":
+        raise WorkflowPolicyError("Use V4 evidence tasks and explicit artifact commands.")
     memory_edit = any(
         key in data for key in ("topic", "proposal_id", "restore_version", "activity_label")
     )
