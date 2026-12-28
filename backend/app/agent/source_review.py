@@ -337,6 +337,8 @@ def _finish_review(service, context, workflow_id, turn, candidates):
 
 
 def review_source(service, context, workflow_id, version, operation_id, data):
+    if not settings.knowledge_mode_compatible:
+        raise WorkflowPolicyError("Incompatible knowledge policy and AI mode.")
     repo = service.repository
     record = service.get(workflow_id, context)
     payload = {"command": "source_review", "expected_version": version, "data": data}
@@ -425,6 +427,7 @@ def review_source(service, context, workflow_id, version, operation_id, data):
         "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
         "started_at": now(), "finished_at": None, "duration_ms": None,
         "mode": mode, "message": f"Analiza źródła · {document.filename}",
+        "knowledge_policy_version": settings.knowledge_policy_version,
         "reply": None, "proposals": [], "reviews": [], "error_code": None,
         "outcome": "pending", "warnings": [], "source_review": source,
         "provider": "openai" if task else "mock", "model": task.model if task else "source-mock-v1",
