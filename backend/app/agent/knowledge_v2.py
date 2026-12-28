@@ -84,6 +84,9 @@ def parse_assertion(text: str) -> Assertion | None:
             return Assertion(scope, subject, relation, normalized,
                              match[q] if q else "", "DECLARED", "FACT",
                              topic if scope == "analysis" else f"{topic} · {scope}")
+    if field := re.fullmatch(r"pole ([1-9][0-9]{0,2}) wymaga uzupełnienia", value):
+        return Assertion(scope, "pole:"+field[1], "missing", "", "", "UNKNOWN",
+                         "CONSTRAINT", f"Pole {field[1]} · {scope}")
     if value == "nie ustalono identyfikatora zgłoszenia":
         return Assertion(scope, "zgłoszenie", "identifier", "", "", "UNKNOWN",
                          "QUESTION", "Identyfikator zgłoszenia" if scope == "analysis"
@@ -93,6 +96,27 @@ def parse_assertion(text: str) -> Assertion | None:
                          "HYPOTHESIS", "PROBLEM", "Hipoteza przyczyny opóźnień"
                          if scope == "analysis" else f"Hipoteza przyczyny opóźnień · {scope}")
     return None
+
+
+def boundary_identity(text: str) -> Assertion | None:
+    """Recognize a small set of reserved clauses for overlap checks, never admission."""
+    if not isinstance(text, str):
+        return None
+    value = text.strip().casefold().removesuffix(".")
+    sla = re.fullmatch(r"sla wynosi ([1-9][0-9]{0,2}) dni(?: robocze| roboczych)?", value)
+    if sla:
+        return Assertion("analysis", "zgłoszenie", "sla", sla[1], value, "DECLARED",
+                         "RULE", "SLA")
+    deadline = re.fullmatch(r"analityk przyjmuje termin analizy ([1-9][0-9]{0,2}) tygodnie",
+                            value)
+    if deadline:
+        return Assertion("analysis", "analiza", "deadline", deadline[1], value,
+                         "DECISION", "DECISION", "Termin")
+    return None
+
+
+def identity_for_review(text: str) -> Assertion | None:
+    return parse_assertion(text) or boundary_identity(text)
 
 
 def compare_identity(a: Assertion | None, b: Assertion | None) -> Relation:
@@ -121,7 +145,7 @@ def source_spans(text: str) -> list[Span]:
     for line in text.splitlines(keepends=True):
         value = line.strip()
         if value:
-            assertion = parse_assertion(value)
+            assertion = identity_for_review(value)
             if assertion is None or any(
                 compare_identity(assertion, span.assertion) != Relation.INDEPENDENT
                 for span in spans
