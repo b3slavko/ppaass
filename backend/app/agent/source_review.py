@@ -335,9 +335,22 @@ def _finish_review(service, context, workflow_id, turn, candidates):
                         "Informacje robocze, niepotwierdzone."
                     )
         if capture_v3:
-            document_capture(repo, domain, finished, current, context.analyst_id, {
-                "state_version": current.state_version+1, "operation_id": finish_id, "at": now(),
-            }, source_parts_v2 if typed_partition else source_parts)
+            try:
+                document_capture(repo, domain, finished, current, context.analyst_id, {
+                    "state_version": current.state_version+1,
+                    "operation_id": finish_id, "at": now(),
+                }, source_parts_v2 if typed_partition else source_parts)
+            except (WorkflowPolicyError, WorkflowConflict):
+                # The initial source attempt is already committed. Keep that
+                # source and mark the failed finalization, with no partial admission.
+                domain = ArtifactSnapshot(current.snapshot, context.analyst_id)
+                domain.snapshot["turns"][index] = {
+                    **turn, "proposals": [], "outcome": "failed",
+                    "error_code": "POLICY_NOT_SATISFIED",
+                    "warnings": ["KNOWLEDGE_CAPTURE_REJECTED"],
+                    "reply": "Nie zapisano obserwacji. Źródło pozostaje dostępne do przeglądu.",
+                    "knowledge_capture": {"status": "FAILED", "semantic_complete": False},
+                }
         current.snapshot = domain.snapshot
         try:
             return repo.save(current, current.state_version, finish_id,
@@ -391,8 +404,8 @@ def review_source(service, context, workflow_id, version, operation_id, data):
         context.project_id, data["document_id"], data["version_id"],
     )
     partition_version = (matches[0]["source_review"].get("partition_version", "v1")
-                         if matches else ("lines-v2" if settings.knowledge_policy_version in ("v2", "v3")
-                                          else "v1"))
+                         if matches else ("lines-v2" if settings.knowledge_policy_version in (
+                             "v2", "v3") else "v1"))
     parts = source_parts_v2 if partition_version == "lines-v2" else source_parts
     passages, part_count = None, 0
     for part_count, part in enumerate(parts(extracted.fragments), 1):
