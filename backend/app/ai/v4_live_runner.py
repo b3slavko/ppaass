@@ -23,7 +23,7 @@ from app.agent.evidence_synthesis_service import _synthesize
 from app.agent.service import AgentWorkflowService
 from app.ai.gateway import AIError
 from app.ai.v4_live_bundle import read_bundle
-from app.ai.v4_live_guard import DurableRunBudget, check_consent, denied
+from app.ai.v4_live_guard import DurableRunBudget, _exclusive_bytes, check_consent, denied
 from app.auth.context import RequestContext
 from app.config import settings
 from app.documents.models import DocumentBase
@@ -67,6 +67,7 @@ class IsolatedEvidenceRun:
             raise denied()
         budget = DurableRunBudget.create(root, consent, clock=clock)
         try:
+            _exclusive_bytes(budget.directory/"bundle.json", bundle)
             (budget.directory/"responses").mkdir(mode=0o700)
             database = budget.directory/"workflow.sqlite3"
             # Exclusive file creation; never bind to configured app database.
