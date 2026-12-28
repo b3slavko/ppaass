@@ -70,6 +70,10 @@ def parse_assertion(text: str) -> Assertion | None:
     if not isinstance(text, str) or not text.strip() or "\n" in text.strip():
         return None
     value = text.strip().casefold().removesuffix(".")
+    scope = "analysis"
+    variant = re.fullmatch(r"w wariancie ([a-z]): (.+)", value)
+    if variant:
+        scope, value = "variant:" + variant[1], variant[2]
     for pattern, subject, relation, topic, v, q in _RULES:
         match = re.fullmatch(pattern, value)
         if match:
@@ -77,22 +81,32 @@ def parse_assertion(text: str) -> Assertion | None:
             if relation == "channel" and normalized == "poczta elektroniczna":
                 normalized = "e-mail"
             # Identifier and number are not assumed equivalent without a defined mapping.
-            return Assertion("analysis", subject, relation, normalized,
-                             match[q] if q else "", "DECLARED", "FACT", topic)
+            return Assertion(scope, subject, relation, normalized,
+                             match[q] if q else "", "DECLARED", "FACT",
+                             topic if scope == "analysis" else f"{topic} · {scope}")
     if value == "nie ustalono identyfikatora zgłoszenia":
-        return Assertion("analysis", "zgłoszenie", "identifier", "", "", "UNKNOWN",
-                         "QUESTION", "Identyfikator zgłoszenia")
+        return Assertion(scope, "zgłoszenie", "identifier", "", "", "UNKNOWN",
+                         "QUESTION", "Identyfikator zgłoszenia" if scope == "analysis"
+                         else f"Identyfikator zgłoszenia · {scope}")
     if value == "przyczyna opóźnień może wynikać z obciążenia zespołu":
-        return Assertion("analysis", "opóźnienia", "cause", "obciążenie zespołu", "",
-                         "HYPOTHESIS", "PROBLEM", "Hipoteza przyczyny opóźnień")
+        return Assertion(scope, "opóźnienia", "cause", "obciążenie zespołu", "",
+                         "HYPOTHESIS", "PROBLEM", "Hipoteza przyczyny opóźnień"
+                         if scope == "analysis" else f"Hipoteza przyczyny opóźnień · {scope}")
     return None
 
 
 def compare_identity(a: Assertion | None, b: Assertion | None) -> Relation:
-    if a is None or b is None or a.scope != b.scope:
+    if a is None or b is None:
         return Relation.UNKNOWN
+    if a.scope != b.scope:
+        return (Relation.INDEPENDENT if a.scope.startswith("variant:")
+                and b.scope.startswith("variant:") else Relation.UNKNOWN)
     # Explicitly typed disjoint relation slots, not free-text topic similarity.
     if (a.subject, a.relation) != (b.subject, b.relation):
+        if a.subject == b.subject and {a.relation, b.relation} in (
+            {"channel", "input"}, {"identifier", "output"},
+        ):
+            return Relation.UNKNOWN
         return Relation.INDEPENDENT
     if a.qualifier != b.qualifier:
         return Relation.UNKNOWN
