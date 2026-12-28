@@ -322,6 +322,7 @@ def test_f01_paired_task(monkeypatch, cohort):
         "source_bytes": sum(len(t.encode()) for t in sources.values()),
         "source_units": len(sources),
         "first_importable_draft_requests": first_draft_requests,
+        "explicit_activity_order_values": len(case["activities"]),
         "active_register": len(active), "pending_cards": sum(not c["resolution"] for c in cards),
         "draft_items": sum(len(d["items"]) for d in drafts) if drafts else None,
         "draft_exceptions": sum(len(d["exceptions"]) for d in drafts) if drafts else None,
