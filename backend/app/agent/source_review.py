@@ -9,7 +9,8 @@ from app.agent.context import MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
-from app.agent.trial_memory import decision_context, register
+from app.agent.knowledge_v2 import Relation, compare_identity, identity_for_review
+from app.agent.trial_memory import decision_context, expanded_context, project_context, register
 from app.agent.trial_proposals import EXTRACTION_SCHEMA, closed_object, prepare, validate_cards
 from app.agent.trial_scope import scope_summary
 from app.ai.configuration import live_task
@@ -61,6 +62,56 @@ def source_parts(fragments):
             size += len(text)
     if part:
         yield part
+
+
+def source_parts_v2(fragments):
+    """Preserve exact line offsets and bound the number of extraction units."""
+    part, size = [], 0
+    for number, fragment in enumerate(fragments, 1):
+        offset = 0
+        for line in fragment.text.splitlines(keepends=True):
+            for start in range(0, len(line), PASSAGE_CHARS):
+                text = line[start:start + PASSAGE_CHARS]
+                if not text.strip():
+                    continue
+                if len(part) >= CARD_LIMIT or size + len(text) > PART_CHARS:
+                    yield part
+                    part, size = [], 0
+                part.append({"id": len(part)+1, "number": number, "location": fragment.location,
+                             "offset": offset+start, "text": text})
+                size += len(text)
+            offset += len(line)
+    if part:
+        yield part
+
+
+def _coverage(passages, candidates):
+    """Structural span coverage, not a claim of complete semantic extraction."""
+    matched = {(passage["number"], passage["offset"]) for proposal, passage in candidates
+               if proposal.quote == passage["text"].strip()
+               and proposal.text == proposal.quote}
+    missing = [{"number": p["number"], "offset": p["offset"], "length": len(p["text"])}
+               for p in passages if (p["number"], p["offset"]) not in matched]
+    return {"total": len(passages), "matched": len(passages)-len(missing),
+            "missing": missing, "status": "REVIEWED" if not missing else "PARTIAL"}
+
+
+def _mock_output_v2(passages):
+    rows = []
+    for passage in passages[:CARD_LIMIT]:
+        value = passage["text"].strip()
+        typed = identity_for_review(value)
+        if typed is None:
+            rows.extend(_mock_output([passage])["proposals"])
+            continue
+        rows.append({
+            "category": typed.category, "area": "ANALYSIS" if typed.category == "DECISION"
+            else "PROCESS", "status": "OPEN" if typed.modality == "UNKNOWN" else typed.modality,
+            "topic": typed.topic, "text": value, "target_id": 0, "recommendation": "",
+            "conflict": False, "impact": "Test źródła.", "activity_id": None,
+            "passage": passage["id"], "excerpt": value,
+        })
+    return {"proposals": rows[:CARD_LIMIT]}
 
 
 def _mock_output(passages):
@@ -161,6 +212,69 @@ def _whole_source_evidence(repo, current, turn):
         return {}
     return {card_id: evidence[key] for key, card_id in matched.items()}
 
+def _typed_source_evidence(repo, current, turn):
+    """Re-resolve the complete document and exact current part before v2 admission."""
+    src = turn["source_review"]
+    documents = UploadedDocuments.from_config(repo.session)
+    try:
+        document, version, extracted = documents.read_version(
+            current.project_id, src["document_id"], src["version_id"],
+        )
+    except DocumentPipelineError:
+        return {}
+    locked = documents.repository.get_by_source(current.project_id, document.source_key)
+    if locked is None or locked.id != document.id:
+        return {}
+    versions = documents.repository.list_versions(document.id)
+    if (not versions or versions[-1].id != version.id
+            or version.checksum_sha256 != src["checksum_sha256"]
+            or extracted.status != "SUCCEEDED" or src.get("omitted_context")):
+        return {}
+    parts = list(source_parts_v2(extracted.fragments))
+    if len(parts) != src["parts"] or not 1 <= src["part"] <= len(parts):
+        return {}
+    # Do not admit a positive fragment of an unclassified/mixed or contradictory document.
+    typed = []
+    for part in parts:
+        for passage in part:
+            value = passage["text"].strip()
+            assertion = identity_for_review(value)
+            if assertion is None or any(compare_identity(assertion, old) in (
+                Relation.UNKNOWN, Relation.CONFLICT,
+            ) for old in typed):
+                return {}
+            # A long passage split mid-clause cannot be used as evidence.
+            fragment = extracted.fragments[passage["number"]-1].text
+            begin, end = passage["offset"], passage["offset"]+len(passage["text"])
+            if (begin and fragment[begin-1] not in "\\r\\n") or (
+                end < len(fragment) and fragment[end-1] not in "\\r\\n"
+            ):
+                return {}
+            typed.append(assertion)
+    part = parts[src["part"]-1]
+    expected = {}
+    for p in part:
+        value = p["text"].strip()
+        offset = p["offset"] + len(p["text"])-len(p["text"].lstrip())
+        expected[(p["number"], p["location"], offset, value)] = Evidence(
+            current.project_id, current.analysis_id, document.id, version.id,
+            f"{p['number']}:{p['location']}:{offset}", value, "DOCUMENT", True,
+            checksum=version.checksum_sha256,
+        )
+    matched = {}
+    for card in turn["proposals"]:
+        source = card["source"]
+        key = source["number"], source["location"], source["offset"], card["quote"]
+        if (key not in expected or key in matched or card["text"] != card["quote"]
+                or source["document_id"] != document.id or source["version_id"] != version.id
+                or source["checksum_sha256"] != version.checksum_sha256):
+            return {}
+        matched[key] = card["id"]
+    if set(matched) != set(expected):
+        return {}
+    return {card_id: expected[key] for key, card_id in matched.items()}
+
+
 def _finish_review(service, context, workflow_id, turn, candidates):
     repo = service.repository
     for _ in range(3):
@@ -192,9 +306,13 @@ def _finish_review(service, context, workflow_id, turn, candidates):
         finished = {**turn, "proposals": cards}
         turns[index] = finished
         finish_id = str(uuid4())
+        v2 = settings.knowledge_policy_version == "v2"
+        typed_partition = turn["source_review"].get("partition_version") == "lines-v2"
         if (finished["outcome"] == "success" and current.state_version == turn["state_version"]
-                and cards and turn["source_review"]["parts"] == 1):
-            evidence = _whole_source_evidence(repo, current, finished)
+                and cards and (v2 and typed_partition or not typed_partition
+                               and turn["source_review"]["parts"] == 1)):
+            evidence = (_typed_source_evidence(repo, current, finished) if v2 and typed_partition
+                        else _whole_source_evidence(repo, current, finished))
             if evidence is not None:
                 ctx = Context(current.project_id, current.analysis_id, current.state_version,
                               turn["state_version"], True, False)
@@ -258,19 +376,32 @@ def review_source(service, context, workflow_id, version, operation_id, data):
     document, source_version, extracted = UploadedDocuments.from_config(repo.session).read_version(
         context.project_id, data["document_id"], data["version_id"],
     )
+    partition_version = (matches[0]["source_review"].get("partition_version", "v1")
+                         if matches else ("lines-v2" if settings.knowledge_policy_version == "v2"
+                                          else "v1"))
+    parts = source_parts_v2 if partition_version == "lines-v2" else source_parts
     passages, part_count = None, 0
-    for part_count, part in enumerate(source_parts(extracted.fragments), 1):
+    for part_count, part in enumerate(parts(extracted.fragments), 1):
         if part_count == part_number:
             passages = part
     if not part_count:
         raise WorkflowPolicyError("This source version has no readable text.")
     if passages is None:
         raise WorkflowPolicyError("This source version has no further parts.")
-    memory = json.loads(decision_context(domain.snapshot.get("memory_events", [])) or "{}")
+    events = domain.snapshot.get("memory_events", [])
+    coverage = None
+    if expanded_context(events):
+        projection, coverage = project_context(events, "\\n".join(p["text"] for p in passages),
+                                               version)
+    else:
+        projection = decision_context(events)
+    memory = json.loads(projection or "{}")
     model_input = {
         "trust": "UNTRUSTED_EVIDENCE", "passages": passages, "analyst_memory": memory,
         "scope": scope_summary(domain.snapshot.get("scope", {}), 2_000),
     }
+    if coverage:
+        model_input["knowledge_context"] = coverage
     wire = json.dumps(model_input, ensure_ascii=False)
     omitted_context = []
     for key in ("scope", "analyst_memory"):
@@ -287,6 +418,7 @@ def review_source(service, context, workflow_id, version, operation_id, data):
         "version_number": source_version.version_number, "filename": document.filename,
         "checksum_sha256": source_version.checksum_sha256, "part": part_number,
         "parts": part_count, "omitted_context": omitted_context,
+        **({"partition_version": partition_version} if partition_version != "v1" else {}),
     }
     turn = {
         "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
@@ -319,8 +451,16 @@ def review_source(service, context, workflow_id, version, operation_id, data):
             except (ValueError, RecursionError):
                 raise AIError("AI_INVALID_PROVIDER_OUTPUT", "Invalid source review JSON.") from None
         else:
-            raw = _mock_output(passages)
+            raw = (_mock_output_v2(passages) if partition_version == "lines-v2"
+                   else _mock_output(passages))
         candidates, warnings = _validate_output(raw, passages, model_input["analyst_memory"])
+        if partition_version == "lines-v2":
+            coverage_result = _coverage(passages, candidates)
+            turn["source_review"] = {**turn["source_review"], "coverage": coverage_result}
+            if coverage_result["missing"]:
+                warnings.append("KNOWLEDGE_SOURCE_COVERAGE_REVIEW")
+            elif len(candidates) == CARD_LIMIT:
+                warnings = [w for w in warnings if w != "SOURCE_CARD_LIMIT"]
         if omitted_context:
             warnings.append("SOURCE_CONTEXT_OMITTED")
         turn.update(outcome="partial" if warnings else "success", warnings=warnings,
