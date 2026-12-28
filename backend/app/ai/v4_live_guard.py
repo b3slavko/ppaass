@@ -152,6 +152,15 @@ def _exclusive_json(path, value):
     _sync_directory(path.parent)
 
 
+def _exclusive_bytes(path, value):
+    with path.open("xb") as stream:
+        os.chmod(path, 0o600)
+        stream.write(value)
+        stream.flush()
+        os.fsync(stream.fileno())
+    _sync_directory(path.parent)
+
+
 class DurableRunBudget:
     """No reopen/resume path. Exclusive mkdir is the cross-process one-shot lock."""
 
@@ -175,6 +184,7 @@ class DurableRunBudget:
             path.mkdir(mode=0o700, exist_ok=False)
             _sync_directory(root)
             (path/"attempts").mkdir(mode=0o700)
+            _exclusive_bytes(path/"consent.raw", consent.raw)
             _exclusive_json(path/"consent.json", {
                 "manifest": consent.public(), "sha256": consent.digest,
             })
