@@ -7,11 +7,8 @@ from app.agent.evidence_synthesis import (
     MAX_RUN_EVENTS,
     MAX_RUNS,
     MODEL,
-    PROMPT_VERSION,
-    SCHEMA_VERSION,
-    SYSTEM,
     FakeEvidenceAdapter,
-    Output,
+    contract,
     run_identity,
     validate_output,
     validate_runs,
@@ -19,20 +16,24 @@ from app.agent.evidence_synthesis import (
 from app.ai.gateway import AIError, AIGateway, TaskModel
 
 
-def synthesize_asis(service, context, workflow_id, version, operation_id, query):
+def synthesize(service, context, workflow_id, version, operation_id, task_kind, query):
     """No client-selected adapter/model; no automatic retry or live dispatch.
 
     Pending attempts are durable. A retry of an interrupted attempt returns
     its saved pending state, never another invocation.
     """
     _guard()
+    prompt, schema, system, output_schema = contract(task_kind)
     string(operation_id, 128)
     string(query, 1000, empty=True)
     if operation_id.startswith("v4-finish-"):
         raise WorkflowPolicyError("Reserved synthesis operation ID.")
     repo = service.repository
     record = service.get(workflow_id, context)
-    payload = {"command": "v4_asis_synthesis", "expected_version": version, "query": query}
+    command = {"AS_IS_DRAFT": "v4_asis_synthesis",
+               "FINDINGS_DRAFT": "v4_findings_synthesis",
+               "RECOMMENDATIONS_DRAFT": "v4_recommendations_synthesis"}[task_kind]
+    payload = {"command": command, "expected_version": version, "query": query}
     ident = run_identity(record.project_id, record.analysis_id, operation_id)
     finish_id = "v4-finish-" + digest(ident)
     finish_payload = {"command": "v4_synthesis_finish", "run_id": ident}
@@ -48,11 +49,11 @@ def synthesize_asis(service, context, workflow_id, version, operation_id, query)
     if (len(runs) >= MAX_RUNS or len(events) + 2 > MAX_RUN_EVENTS
             or repo.find_operation(workflow_id, finish_id) is not None):
         raise WorkflowPolicyError("Synthesis capacity or operation conflict.")
-    pack = retrieve(service, context, workflow_id, version, "AS_IS_DRAFT", query)
+    pack = retrieve(service, context, workflow_id, version, task_kind, query)
     stage = {
         "run_id": ident, "operation_id": operation_id, "state_version": version+1,
         "status": "PENDING", "at": now(), "actor": context.analyst_id, "pack": pack,
-        "model": MODEL, "prompt_version": PROMPT_VERSION, "schema_version": SCHEMA_VERSION,
+        "model": MODEL, "prompt_version": prompt, "schema_version": schema,
     }
     events.append(stage)
     snapshot = {**record.snapshot, "evidence_first": manifest}
@@ -66,13 +67,13 @@ def synthesize_asis(service, context, workflow_id, version, operation_id, query)
         # Schema is part of the fake task prompt; local strict validator is
         # authoritative. Never extend the LIVE task allowlist here.
         task = TaskModel("EVIDENCE_SYNTHESIS", "fake", MODEL, "", None,
-                         versions=(PROMPT_VERSION, SCHEMA_VERSION))
+                         versions=(prompt, schema))
         result = AIGateway(adapter=FakeEvidenceAdapter()).invoke(
-            task, SYSTEM + "\nSchema: " + encode(Output.model_json_schema()),
+            task, system + "\nSchema: " + encode(output_schema.model_json_schema()),
             encode(pack["context"]),
         )
         if (result.provider, result.model, result.prompt_version, result.schema_version) != (
-            "fake", MODEL, PROMPT_VERSION, SCHEMA_VERSION,
+            "fake", MODEL, prompt, schema,
         ):
             raise WorkflowPolicyError("Unexpected synthesis adapter metadata.")
         draft = validate_output(pack, result.content)
@@ -96,7 +97,7 @@ def synthesize_asis(service, context, workflow_id, version, operation_id, query)
     else:
         try:
             fresh = retrieve(service, context, workflow_id, current.state_version,
-                             "AS_IS_DRAFT", query)
+                             task_kind, query)
             if (fresh["catalogue_digest"] != pack["catalogue_digest"]
                     or fresh["context"] != pack["context"]):
                 status, reason = "STALE", "SOURCE_CHANGED"
@@ -125,3 +126,9 @@ def synthesize_asis(service, context, workflow_id, version, operation_id, query)
         raise WorkflowConflict("Synthesis history capacity changed.")
     current.snapshot = snapshot
     return repo.save(current, current.state_version, finish_id, finish_payload, {})
+
+
+def synthesize_asis(service, context, workflow_id, version, operation_id, query):
+    """Preserve the original AS-IS command and replay contract."""
+    return synthesize(service, context, workflow_id, version, operation_id,
+                      "AS_IS_DRAFT", query)
