@@ -308,12 +308,15 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             **({"knowledge_context": coverage} if coverage else {}),
         }
         turns.append(turn)
-        if not failure and not result.warnings and not finding_requested and not local:
+        typed_v2 = settings.knowledge_policy_version == "v2"
+        partial_limit_only = (typed_v2 and set(result.warnings) == {"PROPOSAL_LIMIT_EXCEEDED"})
+        if (not failure and (not result.warnings or partial_limit_only)
+                and not finding_requested and not local):
             policy_context = Context(record.project_id, record.analysis_id, record.state_version,
                                      version, True, record.status == "COMPLETED")
-            spans = ([(span.offset, span.text, span.assertion.topic)
-                      for span in source_spans(message)]
-                     if settings.knowledge_policy_version == "v2" else routine_spans(message))
+            typed_spans = source_spans(message) if typed_v2 else []
+            spans = ([(span.offset, span.text, span.assertion.topic) for span in typed_spans]
+                     if typed_v2 else routine_spans(message))
             evidence_by_text = {
                 value: Evidence(record.project_id, record.analysis_id, turn["id"],
                                 str(version + 1), "message" if len(spans) == 1
@@ -324,11 +327,29 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                      "author": context.analyst_id}
             count = 0
             # A complete routine message must have a card for every source span.
-            if (len(result.proposals) == len(evidence_by_text)
-                    and {item.text for item in result.proposals} == set(evidence_by_text)):
+            extracted = {item.text for item in result.proposals}
+            complete_coverage = (len(result.proposals) == len(evidence_by_text)
+                                 and extracted == set(evidence_by_text))
+            missing = [span for span in typed_spans if span.text not in extracted]
+            partial_safe = (
+                partial_limit_only and bool(typed_spans) and len(result.proposals) == 4
+                and len(extracted) == 4 and extracted < set(evidence_by_text)
+                and all(span.assertion.modality in ("DECLARED", "UNKNOWN", "HYPOTHESIS")
+                        and span.assertion.category in ("FACT", "QUESTION", "PROBLEM", "CONSTRAINT")
+                        for span in typed_spans)
+            )
+            if typed_v2 and typed_spans:
+                turn["knowledge_source_coverage"] = {
+                    "total": len(typed_spans),
+                    "matched": len(extracted & set(evidence_by_text)),
+                    "missing": [{"offset": span.offset, "length": len(span.text)}
+                                for span in missing],
+                    "status": "REVIEWED" if complete_coverage else "PARTIAL",
+                }
+            if complete_coverage or partial_safe:
                 count = admit_turn(snapshot, turn, policy_context,
                                    lambda card: evidence_by_text.get(card["text"]), stamp)
-            elif evidence_by_text:
+            if evidence_by_text and not complete_coverage:
                 turn["warnings"].append("KNOWLEDGE_SOURCE_COVERAGE_REVIEW")
                 turn["outcome"] = "partial"
             if count:
