@@ -7,8 +7,9 @@ PROFILES = ("baseline", "v1", "v2", "v3", "v4")
 NON_REQUESTS = {"candidate_items", "automatic", "gate_probe"}
 
 
-def main(directory):
-    rows = [json.loads((directory / f"{p}.json").read_text()) for p in PROFILES]
+def compare(directory, suffix=""):
+    rows = [json.loads((directory / f"{p}{suffix}.json").read_text()) for p in PROFILES]
+    assert len({r["cohort"] for r in rows}) == 1
     assert [r["profile"] for r in rows] == list(PROFILES)
     assert len({r["fixture_sha256"] for r in rows}) == 1
     assert len({r["source_bytes"] for r in rows}) == 1
@@ -24,10 +25,12 @@ def main(directory):
             "first_importable_draft_requests": row["first_importable_draft_requests"],
             "knowledge_save": counts.get("knowledge_save", 0),
             "candidate_items": counts.get("candidate_items", 0),
-            "formal_confirm": counts["formal_confirm"],
+            "formal_confirm": counts.get("formal_confirm", 0),
             "artifact_writes": counts.get("artifact_write", 0),
             "synthesis_and_import": counts.get("task", 0) + counts.get("draft_import", 0),
             "question_writes": counts["question_write"],
+            "manual_recommendation": counts.get("manual_recommendation", 0),
+            "pending_cards": row["pending_cards"],
             "active_register": row["active_register"],
             "scripted_model_tasks": sum(row["calls"].values()),
             "gate_probes": counts["gate_probe"],
@@ -35,8 +38,8 @@ def main(directory):
         })
     base = results[0]["workflow_requests_excluding_probes"]
     v4 = results[-1]["workflow_requests_excluding_probes"]
-    result = {
-        "case": "F01", "same_required_artifact_fields_statuses": True,
+    return {
+        "case": "F01", "cohort": rows[0]["cohort"], "same_required_artifact_fields_statuses": True,
         "same_intermediate_knowledge_authority": False,
         "full_equal_authority_target_assessed": False,
         "human_time_target_assessed": False,
@@ -50,9 +53,14 @@ def main(directory):
             "Scripted output, not measured LLM quality.",
             "Legacy register entries and V4 source/draft lineage are not equivalent products.",
             "Request counts exclude test-only denied probes and read-side UI interactions.",
-            "One cohort with confirmed findings and a recommendation draft, not unreviewed full synthesis.",
+            "F1 confirms findings before recommendations; F2 uses manual recommendation fallback.",
         ],
     }
+
+
+def main(directory):
+    result = compare(directory)
+    result["investigative"] = compare(directory, "-f2")
     text = json.dumps(result, indent=2, ensure_ascii=False)
     (directory / "comparison.json").write_text(text+"\n", encoding="utf-8")
     print("KF_COMPARISON "+json.dumps(result, ensure_ascii=False))
