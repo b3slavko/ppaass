@@ -10,14 +10,22 @@ export function pendingKnowledge(turns:TrialTurn[]):Pending[] {
     .map(card=>({card,turn})));
 }
 
-export function operationalKnowledge(events:MemoryEvent[]) {
+function currentKnowledge(events:MemoryEvent[]) {
   const active = new Map<string,MemoryEvent>();
   for (const event of events) {
     const key = (event.area ?? "LEGACY")+"/"+event.topic.toLowerCase();
     active.set(key,event);
   }
-  return [...active.values()].filter(event=>event.status==="DECLARED" &&
-    event.knowledge_policy?.disposition==="OPERATIONAL" && event.entry_id !== undefined);
+  return [...active.values()].filter(event=>event.knowledge_policy?.disposition==="OPERATIONAL" &&
+    event.entry_id !== undefined && event.status!=="WITHDRAWN");
+}
+
+export function operationalKnowledge(events:MemoryEvent[]) {
+  return currentKnowledge(events).filter(event=>event.status==="DECLARED");
+}
+
+export function unresolvedKnowledge(events:MemoryEvent[]) {
+  return currentKnowledge(events).filter(event=>["OPEN","HYPOTHESIS"].includes(event.status));
 }
 
 function isConflict(card:Proposal) {
@@ -32,6 +40,7 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
 }) {
   const pending = pendingKnowledge(turns);
   const operational = operationalKnowledge(events);
+  const unresolved = unresolvedKnowledge(events);
   const [selected,setSelected] = useState<string[]>([]);
   const [kind,setKind] = useState<"defer"|"confirm">("defer");
   const [preview,setPreview] = useState(false);
@@ -66,7 +75,7 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
   }
   return <section className="knowledge-inbox" aria-label="Kolejka wiedzy">
     <h2>Wiedza — wyjątki</h2>
-    <p role="status">{pending.length} do rozstrzygnięcia · {operational.length} roboczych</p>
+    <p role="status">{pending.length+unresolved.length} do rozstrzygnięcia · {operational.length} roboczych</p>
     <Button variant="secondary" onClick={openRegister}>Pełny rejestr i historia</Button>
     {error && <Alert variant="danger" role="alert">{error}
       {blocked && <Button variant="secondary" onClick={refresh}>Sprawdź stan wiedzy</Button>}
@@ -76,7 +85,7 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
       <p>Weryfikacja wiedzy nie zastępuje wymaganych decyzji i reguł jakości.</p>
       <Button variant="secondary" onClick={openQuality}>Sprawdź formalne wymagania</Button>
     </div>}
-    {!pending.length && <p>Brak otwartych propozycji. Możesz kontynuować analizę.</p>}
+    {!pending.length && !unresolved.length && <p>Brak otwartych propozycji. Możesz kontynuować analizę.</p>}
     <Form.Label htmlFor="knowledge-search">Szukaj w wiedzy i wyjątkach</Form.Label>
     <Form.Control id="knowledge-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
     <div className="knowledge-toolbar" role="group" aria-label="Działanie zbiorcze">
@@ -101,6 +110,19 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
           <Button variant="secondary" onClick={()=>openCard(card.id)}>Przejrzyj · {card.topic}</Button>
         </div>)}
     </section>)}
+    {!!unresolved.length && <section className="knowledge-group">
+      <h3>Niewiadome i hipotezy ({unresolved.length})</h3>
+      <p>Zapisano roboczo, ale nie rozstrzygnięto. Weryfikuj w pełnym rejestrze.</p>
+      {unresolved.filter(event=>matches(event.topic,event.text)).map(event=>
+        <div className="knowledge-row" key={event.entry_id}>
+          <strong>{event.topic}</strong><p>{event.text}</p>
+          <small>{event.status==="OPEN" ? "Niewiadoma — nierozstrzygnięta" : "Hipoteza — niezweryfikowana"}</small>
+          {event.proposal_id && <Button variant="secondary" onClick={()=>openCard(event.proposal_id!)}>
+            Źródło i zapis · {event.topic}
+          </Button>}
+          <Button variant="secondary" onClick={openRegister}>Przejdź do rejestru</Button>
+        </div>)}
+    </section>}
     <details key={kind} open={kind==="confirm" || undefined} className="knowledge-group">
       <summary>Wiedza robocza ({operational.length})</summary>
       {operational.filter(event=>matches(event.topic,event.text)).map(event=>
@@ -113,7 +135,7 @@ export function KnowledgeInbox({turns,events,locked,formalBlocked,openQuality,op
         </div>)}
     </details>
     {q && !pending.some(({card})=>matches(card.topic,card.text)) &&
-      !operational.some(event=>matches(event.topic,event.text)) && <p>Brak wyników wyszukiwania.</p>}
+      ![...operational,...unresolved].some(event=>matches(event.topic,event.text)) && <p>Brak wyników wyszukiwania.</p>}
     <p role="status">Wybrano {chosen.length} z maks. 4</p>
     <Button variant="primary" disabled={locked || !chosen.length} onClick={()=>setPreview(true)}>
       Sprawdź wybór ({chosen.length})
