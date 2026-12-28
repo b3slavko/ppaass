@@ -2495,3 +2495,167 @@ def test_capture_kernel_repository_roundtrip_and_replay(document_api):
     finally:
         generator.close()
     assert client.get(url, headers=HEADERS).json()["state_version"] == version+1
+
+
+def _enable_capture(monkeypatch):
+    # External v3 config remains rejected; this is a scoped in-process test seam.
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v3")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+
+
+def test_v3_capture_conversation_freeform_and_legacy_duplicate(document_api, monkeypatch):
+    from app.agent import conversation
+    from app.agent.knowledge_capture import read_capture
+    from app.agent.ports import CandidateSuggestions
+    from app.agent.trial_proposals import validate_cards
+
+    _enable_capture(monkeypatch)
+    url, record = start_workflow()
+    text = "Pracownik przyjmuje zwracany sprzęt."
+    message = "📦 Notatka ze spotkania: " + text
+    raw = {"area": "PROCESS", "category": "FACT", "status": "DECLARED",
+           "topic": "Zwrot sprzętu", "text": text, "target_id": 0, "recommendation": "",
+           "conflict": False, "impact": "Test"}
+    monkeypatch.setattr(conversation, "mock_reply", lambda msg, *args:
+                        CandidateSuggestions(("Test.",), proposals=validate_cards([raw], msg)[0]))
+    payload = {"operation_id": "capture-freeform", "expected_version": record["state_version"],
+               "message": message}
+    result = client.post(url+"/conversation", headers=HEADERS, json=payload)
+    assert result.is_success, result.text
+    record = result.json()
+    snap = record["snapshot"]
+    turn = snap["turns"][-1]
+    assert turn["knowledge_policy_version"] == "v3" and turn["invocation"] is None
+    assert not snap.get("memory_events")
+    card, = turn["proposals"]
+    assert card["resolution"] is None
+    event, = read_capture(snap, "project-local", record["analysis_id"]).values()
+    assert event["proposal_id"] == card["id"]
+    assert event["proposed_text"] == text and event["disposition"] == "QUARANTINED"
+    assert message[event["source"]["offset"]:][:event["source"]["length"]] == text
+    assert client.post(url+"/conversation", headers=HEADERS, json=payload).json() == record
+
+    approved = client.post(url+"/conversation/proposals/"+card["id"], headers=HEADERS, json={
+        "operation_id": "human-save", "expected_version": record["state_version"],
+        "action": "APPROVE",
+    })
+    assert approved.is_success, approved.text
+    record = approved.json()
+    second = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "another-occurrence", "expected_version": record["state_version"],
+        "message": text,
+    })
+    assert second.is_success, second.text
+    record = second.json()
+    snap = record["snapshot"]
+    assert len(snap["memory_events"]) == 1
+    assert snap["turns"][-1]["proposals"] == []
+    assert len(snap["turns"][-1]["capture_only_candidates"]) == 1
+    assert len(read_capture(snap, "project-local", record["analysis_id"])) == 2
+    assert client.get(url, headers=HEADERS).json() == record
+
+
+def test_v3_capture_keeps_v2_authority_and_partial_coverage(document_api, monkeypatch):
+    from app.agent.knowledge_capture import read_capture
+
+    _enable_capture(monkeypatch)
+    url, record = start_workflow()
+    message = "\n".join(f"Pole {i} wymaga uzupełnienia." for i in range(1, 6))
+    result = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "partial-capture", "expected_version": record["state_version"],
+        "message": message,
+    })
+    assert result.is_success, result.text
+    snap = result.json()["snapshot"]
+    turn = snap["turns"][-1]
+    assert turn["outcome"] == "partial"
+    assert turn["knowledge_source_coverage"]["matched"] == 4
+    capture = snap["knowledge_capture"]
+    assert len(capture["events"]) == 4 and len(snap["memory_events"]) == 4
+    assert capture["coverage"][0]["status"] == "PARTIAL"
+    assert capture["coverage"][0]["expected_units"] == 5
+    assert capture["coverage"][0]["processed_units"] == 4
+    assert all(e["allowed_uses"] == ["AUDIT_ONLY"]
+               for e in read_capture(snap, "project-local", result.json()["analysis_id"]).values())
+    assert all(e["knowledge_policy"]["schema_version"] == 2 for e in snap["memory_events"])
+
+
+def test_v3_capture_document_multiple_passages_and_stale_version(document_api, monkeypatch):
+    from app.agent.knowledge_capture import read_capture
+
+    _enable_capture(monkeypatch)
+    filename = "capture-five-lines.txt"
+    source_text = (
+        "Konsultant rejestruje zgłoszenie w CRM.\n"
+        "Kanał zgłoszenia to e-mail.\nZgłoszenie otrzymuje numer.\n"
+        "Pracownik przyjmuje reklamację w systemie obsługi.\nNarzędzie ewidencji to ERP."
+    )
+
+    def upload(text):
+        result = client.post("/api/v1/projects/project-local/documents/uploads",
+                             headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                             params={"filename": filename}, content=text.encode())
+        assert result.is_success, result.text
+        return result.json()
+
+    source = upload(source_text)
+    url, record = start_workflow()
+
+    def review(part, version):
+        nonlocal record
+        payload = {"operation_id": f"capture-doc-{part}",
+                   "expected_version": record["state_version"],
+                   "document_id": version["document_id"], "version_id": version["version_id"],
+                   "part": part, "mode": "mock"}
+        result = client.post(url+"/conversation/source-reviews", headers=HEADERS, json=payload)
+        assert result.is_success, result.text
+        record = result.json()
+        assert client.post(url+"/conversation/source-reviews", headers=HEADERS,
+                           json=payload).json() == record
+
+    review(1, source)
+    snap = record["snapshot"]
+    assert len(snap["knowledge_capture"]["events"]) == 4
+    assert len(snap["knowledge_capture"]["coverage"]) == 4
+    assert len(snap["memory_events"]) == 4
+    newer = upload(source_text+"\nAktualizacja źródła.")
+    assert newer["version_id"] != source["version_id"]
+    review(2, source)
+    snap = record["snapshot"]
+    events = read_capture(snap, "project-local", record["analysis_id"])
+    assert len(events) == 5 and len(snap["memory_events"]) == 4
+    for event in events.values():
+        assert event["source"]["version"] == source["version_id"]
+        assert event["source"]["checksum"] == source["checksum_sha256"]
+        assert event["allowed_uses"] == ["AUDIT_ONLY"]
+    assert all(e["freshness"] == "SUPERSEDED_SOURCE" for e in events.values())
+    assert client.get(url, headers=HEADERS).json() == record
+
+
+def test_v3_capture_failure_preserves_attempt_and_rejects_live(document_api, monkeypatch):
+    from app.agent import conversation
+
+    _enable_capture(monkeypatch)
+    url, record = start_workflow()
+
+    def fail(*args):
+        raise AIError("AI_INVALID_PROVIDER_OUTPUT", "synthetic failure")
+
+    monkeypatch.setattr(conversation, "mock_reply", fail)
+    payload = {"operation_id": "capture-failed", "expected_version": record["state_version"],
+               "message": "Dane pozostają w źródle."}
+    result = client.post(url+"/conversation", headers=HEADERS, json=payload)
+    assert not result.is_success
+    record = client.get(url, headers=HEADERS).json()
+    snap = record["snapshot"]
+    assert snap["turns"][-1]["message"] == payload["message"]
+    assert snap["knowledge_capture"]["coverage"][0]["status"] == "FAILED"
+    assert snap["knowledge_capture"]["events"] == []
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    denied = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "capture-live-denied", "expected_version": record["state_version"],
+        "message": "Nie wysyłaj danych.",
+    })
+    assert denied.status_code == 422
+    assert client.get(url, headers=HEADERS).json() == record
