@@ -102,7 +102,8 @@ def _mock_output_v2(passages):
         value = passage["text"].strip()
         typed = identity_for_review(value)
         if typed is None:
-            rows.extend(_mock_output([passage])["proposals"])
+            fallback = _mock_output([passage])["proposals"]
+            rows.extend({**row, "passage": passage["id"]} for row in fallback)
             continue
         rows.append({
             "category": typed.category, "area": "ANALYSIS" if typed.category == "DECISION"
@@ -246,8 +247,8 @@ def _typed_source_evidence(repo, current, turn):
             # A long passage split mid-clause cannot be used as evidence.
             fragment = extracted.fragments[passage["number"]-1].text
             begin, end = passage["offset"], passage["offset"]+len(passage["text"])
-            if (begin and fragment[begin-1] not in "\\r\\n") or (
-                end < len(fragment) and fragment[end-1] not in "\\r\\n"
+            if (begin and fragment[begin-1] not in "\r\n") or (
+                end < len(fragment) and fragment[end-1] not in "\r\n"
             ):
                 return {}
             typed.append(assertion)
@@ -391,7 +392,7 @@ def review_source(service, context, workflow_id, version, operation_id, data):
     events = domain.snapshot.get("memory_events", [])
     coverage = None
     if expanded_context(events):
-        projection, coverage = project_context(events, "\\n".join(p["text"] for p in passages),
+        projection, coverage = project_context(events, "\n".join(p["text"] for p in passages),
                                                version)
     else:
         projection = decision_context(events)
