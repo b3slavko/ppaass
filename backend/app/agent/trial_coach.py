@@ -11,7 +11,7 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, AIGateway, AIResult, ProviderCapabilityRegistry, TaskModel
 from app.config import settings
 
-PROMPT = "pac-2.0-trial-v16"
+PROMPT = "pac-2.0-trial-v17"
 SCHEMA = "trial-reply-v10"
 SYSTEM = files("app.agent").joinpath("pac-2.0.md").read_text(encoding="utf-8") + """
 
@@ -77,6 +77,9 @@ Jeśli brakuje wersji źródłowej, oznacz rekonstrukcję i nie wymyślaj termin
 Pole analyst_memory zawiera zapisane ustalenia, także robocze z polityki wiedzy.
 knowledge_disposition=OPERATIONAL oznacza zapis automatyczny, nie potwierdzenie.
 Używaj takich deklaracji jako roboczych, nie jako zweryfikowanych faktów ani decyzji.
+OPERATIONAL z OPEN lub HYPOTHESIS pozostaje nierozstrzygnięte. Nie używaj jako faktu.
+Segment trial-knowledge-coverage-v1 opisuje selekcję rejestru. Gdy omitted > 0,
+nie wnioskuj z braku wpisu, że nie istnieje. freshness UNKNOWN nie oznacza aktualności.
 HUMAN_CONFIRMED z epistemic_state=DECLARED oznacza jawne potwierdzenie analityka,
 ale nie niezależną weryfikację prawdziwości ani decyzję właściciela procesu.
 status: OPEN wymaga potwierdzenia, HYPOTHESIS to hipoteza, DECLARED to deklaracja,
