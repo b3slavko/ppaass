@@ -222,7 +222,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         if not local and expanded_context(events):
             memory, coverage = project_context(events, message, version)
         else:
-            memory = "" if local else decision_context(events)
+            memory = "" if local and expanded_context(events) else decision_context(events)
         activities = activity_context(snapshot)
         coverage_text = json.dumps(coverage, ensure_ascii=False) if coverage else ""
         budget = (MAX_CONTEXT_CHARS - len(message) - len(memory) - len(activities)
