@@ -7,7 +7,7 @@ import {
   type LocalAnalystContext, type ReviewChoice, type ScopeField, type WorkflowRecord,
 } from "./api/client";
 import {TrialDecisions, ProposalCard} from "./TrialDecisions";
-import {KnowledgeInbox, pendingKnowledge} from "./KnowledgeInbox";
+import {KnowledgeInbox, pendingKnowledge, unresolvedKnowledge} from "./KnowledgeInbox";
 import {FindingForm, FindingsPanel} from "./TrialFindings";
 import {RecommendationsPanel} from "./TrialRecommendations";
 import {TrialQuality} from "./TrialQuality";
@@ -79,7 +79,8 @@ export function Trial({context}: {context: LocalAnalystContext}) {
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const turns = record?.snapshot.turns ?? [];
-  const pendingCount = pendingKnowledge(turns).length;
+  const pendingCount = pendingKnowledge(turns).length +
+    unresolvedKnowledge(record?.snapshot.memory_events ?? []).length;
   function openKnowledgeCard(id:string) {
     setMobilePane("conversation");
     requestAnimationFrame(()=>{
@@ -314,6 +315,10 @@ export function Trial({context}: {context: LocalAnalystContext}) {
               {t.source_review && <p>
                 Część {t.source_review.part} z {t.source_review.parts}
                 {t.outcome === "pending" && " · oczekuje na wynik"}
+                {t.source_review.coverage && ` · Pokrycie fragmentów ${t.source_review.coverage.matched}/${t.source_review.coverage.total}` }
+              </p>}
+              {t.knowledge_context && t.knowledge_context.omitted>0 && <p>
+                Kontekst wiedzy: {t.knowledge_context.selected}/{t.knowledge_context.total}. Pełny rejestr pozostaje dostępny.
               </p>}
               {t.outcome === "pending" ? null : t.provider === "register" && t.reply ? <pre className="trial-register">{t.reply}</pre> : t.reply ? <div className="trial-reply">
                 <Markdown remarkPlugins={[remarkGfm]} skipHtml unwrapDisallowed
