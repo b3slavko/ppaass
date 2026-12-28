@@ -61,3 +61,37 @@ Preserve >=80% fewer manual knowledge saves on equal-outcome benchmark and >=30%
 E2 exercises H01 meeting-note material plus four assistant-authored negative cases (negation, example, ambiguous repeated phrase and instruction in quoted source) without saving/confirming claims. In both arms the original valid proposal cards remain pending and completion is denied. V3 provides the indexed observations, audit labels, source links and advisory relations, not a reduction in required reviews. No independent human fixture or actual provider extraction. E2 measures inspection capability, not human time or response correctness from a real LLM.
 
 KE01–KE28 remain an oracle, not a claim that every variation was executed. Current implementation uses deterministic typed/text/topic suggestions and derived review linkage; no model-based semantic relation schema or dependency inference, no document context promotion, no external v3 activation. Report these as limitations, not completed features. Results pending.
+
+
+## 5. Recorded K-E.3 result — 2026-12-28
+
+[CI 52300405568](https://github.com/b3slavko/ppaass/actions/runs/52300405568), tested commit d60ff486c96108f7930ac72b8a0679a8e78a14b7, backend 407 tests passed; the dedicated K-E execution added 11 passed tests (nine E1 v3 repetitions, two E2 arms). [Raw K-E artifact](https://github.com/b3slavko/ppaass/actions/runs/52300405568/artifacts/18051028732). No product tuning during K-E.3, no external calls.
+
+| E1 cohort | Historical / v2 / v3 manual saves | v3 reduction vs historical | v3 reduction vs v2 | v3 observations / exact spans / quarantined | v3 active register claims traceable |
+|---|---|---:|---:|---|---:|
+| Original K-C repetition | 19/3/3 | 84.21% | 0% | 22/22/20 | 18/18 |
+| Expanded K-D comparable | 16/7/7 | 56.25% | 0% | 19/19/3 | 16/16 |
+| P4 capacity (separate) | 25 successful + 1 failed / 0 / 0 | not comparable | — | 30/30/0 | 30/30 |
+| H01 | 20/18/18 | 10% | 0% | 24/22/17 | 20/20 |
+
+Across nine v3 E1 executions, 95/95 valid candidate occurrences captured, 93 exact lexical spans, 40 quarantined, nine advisory relations and 84/84 sampled active register claims traceable. Equal final authority outcomes against v2, formal confirmation/rejection counts unchanged; required negative gate probes still pass. P4 remains excluded from historical equal-completion ratios. Capture rate is conditional on valid prepared candidates, not extraction recall or true support. No additional manual save or review reduction over v2 in any cohort. Formal scope confirmations and explicit rejections remain unchanged. Review-required observation flags are advisory, not a count of new mandatory approval actions.
+
+| E2 investigative task | v2 | v3 |
+|---|---:|---:|
+| Valid candidates / unresolved proposal cards | 16/16 | 16/16 |
+| Manual saves / resolutions | 0/0 | 0/0 |
+| Authoritative entries | 0 | 0 |
+| Indexed observations | not implemented | 16 |
+| Exact spans | not implemented | 14 |
+| Quarantined observations | not implemented | 16 |
+| Advisory relations | not implemented | 2 |
+| Eligible for investigative context | not implemented | 0 |
+| Completion without required authority | denied | denied |
+
+E2 shows an audit/indexing capability, not a fulfilled investigative answer or actual reduction in human work: all 16 candidates are still pending and all v3 observations audit-only. The context authorization rule excludes embedded/paraphrased observations even when an exact quote is present. This reproduces the H01 generalization bottleneck at a later lifecycle boundary. The original K-C target is retained from v2; expanded and H01 targets missed. Actual analyst time remains unmeasured.
+
+### Residual scope and owner disposition
+
+K-E implementation delivered a capture-only kernel, application intake, deterministic advisory shortlist, derived version-pinned governance links, limited exact whole-turn investigative context, capture UI/export and one isolated v3 browser journey. This does not deliver unrestricted semantic reasoning, general dependency inference, document-context admission, independently authored human workload, actual model extraction or the complete KE01–KE28 variation matrix. Document observations remain audit-only; review-time invalidation rather than upload-time listener; read source verification excludes documents. No separate RED runs or production load test. Existing review actions are preserved; no silent change to acceptance conditions. External v3 configuration remains rejected.
+
+Owner disposition required because productivity and generalized investigative use are not demonstrated. Do not silently close #138 as successful or activate v3. Recommend retain capture/audit foundation and design a separate explicit investigation-only source-context path: deliver raw attributed source excerpts and candidate interpretations as untrusted questions/evidence-search input, not operational declarations. Introduce structured model-proposed semantics/relations through the existing extractor contract only after review; deterministic authority rules, source checks, unresolved/contradiction visibility and formal gates remain. Validate on a human-authored workload before any real extraction or participant readiness. This changes the approved conservative use rule and requires owner approval. Alternative: accept bounded v3 as an engineering experiment with missed targets and close #138 as such, leaving readiness and optimization open. Keep #133/#121 and 82.4.3 open, no new LIVE or participant authorization.
