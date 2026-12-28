@@ -35,8 +35,10 @@ class AgentWorkflowService:
         session: Session,
         agent: AgentTaskPort | None = None,
         quality_assessor: QualityAssessmentPort | None = None,
+        *, evidence_documents=None,
     ):
         self.repository = WorkflowRepository(session)
+        self.evidence_documents = evidence_documents
         self.agent = agent or configured_agent()
         self.quality_assessor = quality_assessor or QualityEngineAssessmentAdapter()
         self.context_builder = ContextBuilder()

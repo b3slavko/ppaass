@@ -8,7 +8,7 @@ import json
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
@@ -152,6 +152,15 @@ def _exclusive_json(path, value):
     _sync_directory(path.parent)
 
 
+def _exclusive_bytes(path, value):
+    with path.open("xb") as stream:
+        os.chmod(path, 0o600)
+        stream.write(value)
+        stream.flush()
+        os.fsync(stream.fileno())
+    _sync_directory(path.parent)
+
+
 class DurableRunBudget:
     """No reopen/resume path. Exclusive mkdir is the cross-process one-shot lock."""
 
@@ -175,6 +184,7 @@ class DurableRunBudget:
             path.mkdir(mode=0o700, exist_ok=False)
             _sync_directory(root)
             (path/"attempts").mkdir(mode=0o700)
+            _exclusive_bytes(path/"consent.raw", consent.raw)
             _exclusive_json(path/"consent.json", {
                 "manifest": consent.public(), "sha256": consent.digest,
             })
@@ -191,7 +201,7 @@ class DurableRunBudget:
             raise denied()
         return OperationBudget(self, operation_id)
 
-    def _reserve(self, operation_id):
+    def _reserve(self, operation_id, context_digest=None):
         with self._lock:
             if operation_id not in self._consent.operation_ids:
                 raise denied()
@@ -205,7 +215,8 @@ class DurableRunBudget:
             try:
                 _exclusive_json(path, {"operation_id": operation_id,
                                        "ordinal": self._used+1,
-                                       "reserved_at": self._clock().isoformat()})
+                                       "reserved_at": self._clock().isoformat(),
+                                       "context_sha256": context_digest})
             except OSError:
                 self._stopped = True
                 raise AIError("V4_JOURNAL_IO", "Reservation journal write failed.") from None
@@ -232,7 +243,14 @@ class OperationBudget:
     _run: DurableRunBudget
     operation_id: str
 
-    def authorize(self, task, system):
+    context_digest: str | None = None
+
+    def bind(self, user):
+        if self.context_digest is not None or not isinstance(user, str):
+            raise denied()
+        return replace(self, context_digest=sha256(user.encode("utf-8")))
+
+    def authorize(self, task, system, user):
         from app.ai.v4_live_preflight import task_model
 
         consent = self._run._consent
@@ -241,7 +259,8 @@ class OperationBudget:
         if op is None:
             raise denied()
         expected, expected_system = task_model(consent, op["task"], task.api_key)
-        if task != expected or system != expected_system:
+        if (task != expected or system != expected_system
+                or self.context_digest != sha256(user.encode("utf-8"))):
             raise denied()
 
     def check_returned_model(self, returned):
@@ -251,7 +270,7 @@ class OperationBudget:
             raise denied()
 
     def reserve(self):
-        self._run._reserve(self.operation_id)
+        self._run._reserve(self.operation_id, self.context_digest)
 
     def stop(self):
         self._run.stop()

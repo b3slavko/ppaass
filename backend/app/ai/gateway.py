@@ -163,7 +163,7 @@ class OpenAICompatibleAdapter:
                     or task.base_url != "https://api.openai.com/v1"
                     or task.output_schema is None):
                 raise AIError("V4_CONSENT_DENIED", "Experimental transport is not authorized.")
-            experimental.authorize(task, system)
+            experimental.authorize(task, system, user)
         elif task.task_type == "EVIDENCE_SYNTHESIS":
             raise AIError("V4_CONSENT_DENIED", "Experimental budget is required.")
         if not task.api_key:

@@ -1,4 +1,4 @@
-"""V4 task synthesis contracts and fake-only gateway adapter."""
+"""V4 task synthesis contracts, fake adapter and versioned event reader."""
 import json
 from typing import Literal
 
@@ -385,9 +385,10 @@ def validate_runs(events, project, analysis):
             raise fail()
         last_version = revision
         if event["status"] == "PENDING":
+            live = "live" in event
             if (ident in latest or set(event) != common | {
                 "operation_id", "pack", "actor", "model", "prompt_version", "schema_version",
-            }):
+            } | ({"live"} if live else set())):
                 raise fail()
             operation = string(event["operation_id"], 128)
             string(event["actor"], 128)
@@ -398,15 +399,24 @@ def validate_runs(events, project, analysis):
             if (ident != run_identity(project, analysis, operation)
                     or (pack["project_id"], pack["analysis_id"]) != (project, analysis)
                     or pack["state_version"] != revision-1
-                    or (event["model"], event["prompt_version"], event["schema_version"])
-                    != (MODEL, prompt, schema)):
+                    or (not live and
+                        (event["model"], event["prompt_version"], event["schema_version"])
+                        != (MODEL, prompt, schema))):
                 raise fail()
+            if live:
+                from app.agent.evidence_live_history import validate_stage
+
+                validate_stage(event)
             latest[ident] = (event, None)
         else:
-            if (ident not in latest or latest[ident][1] is not None
-                    or set(event) != common | {"reason", "output", "output_digest", "draft"}):
+            if ident not in latest or latest[ident][1] is not None:
                 raise fail()
             stage = latest[ident][0]
+            live = "live" in stage
+            if set(event) != common | {"reason", "output", "output_digest", "draft"} | (
+                {"live"} if live else set()
+            ):
+                raise fail()
             if event["status"] == "DRAFT":
                 if (event["reason"] is not None or not isinstance(event["output"], str)
                         or event["output_digest"] != digest(event["output"])):
@@ -421,5 +431,9 @@ def validate_runs(events, project, analysis):
                                              "SOURCE_CHANGED", "WORKFLOW_CHANGED")
                   or any(event[k] is not None for k in ("output", "output_digest", "draft"))):
                 raise fail()
+            if live:
+                from app.agent.evidence_live_history import validate_finish
+
+                validate_finish(stage, event)
             latest[ident] = (stage, event)
     return latest
