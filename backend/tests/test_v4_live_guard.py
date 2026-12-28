@@ -186,7 +186,7 @@ def test_preflight_has_no_side_effects_and_rejects_runtime_modes(tmp_path, monke
         run(config)
 
 
-@pytest.mark.parametrize("outcome", ["success", "timeout", "http_error"])
+@pytest.mark.parametrize("outcome", ["success", "timeout", "http_error", "wrong_model", "refusal", "truncated"])
 def test_adapter_reserves_before_transport_and_never_retries(tmp_path, monkeypatch, outcome):
     from urllib.error import HTTPError
 
@@ -213,9 +213,12 @@ def test_adapter_reserves_before_transport_and_never_retries(tmp_path, monkeypat
             pass
 
         def read(self, size):
-            return json.dumps({"model": MODEL, "usage": {"total_tokens": 2},
-                               "choices": [{"finish_reason": "stop",
-                                            "message": {"content": "{}"}}]}).encode()
+            return json.dumps({
+                "model": "unapproved" if outcome == "wrong_model" else MODEL,
+                "usage": {"total_tokens": 2},
+                "choices": [{"finish_reason": "length" if outcome == "truncated" else "stop",
+                             "message": {"content": "{}", "refusal": outcome == "refusal"}}],
+            }).encode()
 
     class Opener:
         def open(self, request, timeout):
@@ -271,3 +274,47 @@ def test_experimental_transport_rejects_mixed_budget(tmp_path, monkeypatch):
             task, system, "{}",
         )
     assert budget.snapshot()["used"] == 0
+
+
+def test_adapter_rejects_tampered_task_before_reservation(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from app.ai import gateway
+    from app.ai.v4_live_preflight import task_model
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "environment", "local")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    monkeypatch.setattr(settings, "ai_automated_test", False)
+    consent = approved()
+    budget = DurableRunBudget.create(tmp_path, consent, clock=lambda: NOW)
+    task, system = task_model(consent, TASK, "synthetic-key")
+
+    def denied_network(*args, **kwargs):
+        pytest.fail("Unauthorized network")
+
+    monkeypatch.setattr(gateway, "build_opener", denied_network)
+    adapter = gateway.OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1"))
+    with pytest.raises(AIError):
+        adapter.complete(replace(task, model="gpt-4.1"), system, "{}")
+    assert budget.snapshot()["used"] == 0
+    assert budget.snapshot()["stopped"]
+
+
+def test_reservation_io_failure_stops_run(tmp_path, monkeypatch):
+    from app.ai import v4_live_guard as guard
+
+    budget = DurableRunBudget.create(tmp_path, approved(), clock=lambda: NOW)
+
+    def fail_write(*args):
+        raise OSError("simulated write failure")
+
+    monkeypatch.setattr(guard, "_exclusive_json", fail_write)
+    with pytest.raises(AIError):
+        budget.for_operation("op1").reserve()
+    assert budget.snapshot()["stopped"] and budget.snapshot()["used"] == 0
+    with pytest.raises(AIError):
+        budget.for_operation("op2").reserve()
+    with pytest.raises(AIError):
+        DurableRunBudget.create(tmp_path, approved(), clock=lambda: NOW)
