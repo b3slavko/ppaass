@@ -11,6 +11,7 @@ from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_capture_intake import conversation_capture
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
+from app.agent.knowledge_reasoning import SEGMENT, observation_context
 from app.agent.knowledge_review import (
     confirm_entries,
     confirmation_source_current,
@@ -234,6 +235,12 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         scope = snapshot.get("scope", {})
         scope_context = scope_summary(scope, min(budget, 2000))
         budget -= len(scope_context)
+        observation_wire, observation_coverage = "", None
+        if settings.knowledge_policy_version == "v3" and not local:
+            observation_wire, observation_coverage = observation_context(
+                snapshot, record.project_id, record.analysis_id, message, max(0, budget),
+            )
+            budget -= len(observation_wire)
         segments = [
             {"project_id": context.project_id, "source_id": source,
              "source_version": str(version), "content": content}
@@ -254,6 +261,9 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                 "project_id": context.project_id, "source_id": "trial-knowledge-coverage-v1",
                 "source_version": str(version), "content": coverage_text,
             })
+        if observation_wire:
+            segments.append({"project_id": context.project_id, "source_id": SEGMENT,
+                             "source_version": str(version), "content": observation_wire})
         if memory:
             segments.append({
                 "project_id": context.project_id, "source_id": "trial-decisions-v3",
@@ -314,6 +324,8 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "invocation": result.invocation, "extraction": result.extraction, "reviews": [],
             "context": [asdict(segment) for segment in task.segments],
             **({"knowledge_context": coverage} if coverage else {}),
+            **({"observation_context": observation_coverage}
+               if observation_coverage is not None else {}),
         }
         if suppressed:
             turn["capture_only_candidates"] = suppressed
