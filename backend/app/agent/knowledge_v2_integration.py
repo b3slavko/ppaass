@@ -81,7 +81,9 @@ def _association(ctx, op, prior, card, stamp, examined):
         ctx.project_id, ctx.analysis_id,
     ):
         return None
-    if read_dimensions(prior)["disposition"] != "OPERATIONAL":
+    if (read_dimensions(prior)["disposition"] != "OPERATIONAL"
+            or prior.get("restored_from")
+            or metadata["source_ref"]["origin"] == "DOCUMENT"):
         return None
     e = op.evidence
     source = {"source_id": e.source_id, "version": e.version, "locator": e.locator,
@@ -105,7 +107,8 @@ def _association(ctx, op, prior, card, stamp, examined):
 def apply_v2(snapshot, card, ctx, evidence, stamp):
     """Persist only a new typed declaration/uncertainty or non-destructive association."""
     typed = parse_assertion(card["text"])
-    if (typed is None or card["area"] != "PROCESS" or card["category"] != typed.category or card.get("resolution") is not None
+    if (typed is None or card["area"] != "PROCESS" or card["category"] != typed.category
+            or card.get("resolution") is not None
             or card.get("model_conflict") or card.get("activity_id") or card.get("activity")
             or stamp["state_version"] != ctx.state_version + 1):
         return False
