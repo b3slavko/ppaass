@@ -3009,3 +3009,124 @@ def test_v4_asis_synthesis_persistence_and_replay(document_api, monkeypatch, out
     assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
         snapshot["evidence_first"]
     )
+
+
+def test_v4_secondary_synthesis_prerequisites_and_replay(document_api, monkeypatch):
+    from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+    from app.agent.evidence_synthesis import MODEL, FakeEvidenceAdapter
+    from app.agent.evidence_synthesis_service import synthesize
+    from app.agent.service import AgentWorkflowService
+
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    url, record = start_workflow()
+    text = "Podejrzewamy, że ręczna weryfikacja opóźnia odbiór."
+    result = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "note", "expected_version": record["state_version"], "message": text,
+    })
+    assert result.is_success, result.text
+    record = result.json()
+    ctx = RequestContext("analyst-local", "project-local", "secondary-test")
+    provider = app.dependency_overrides[agent_session]
+    workflow = record["workflow_id"]
+    calls = []
+
+    def fake(self, task, system, user):
+        pack = json.loads(user)
+        kind = pack["task"]
+        calls.append(kind)
+        prerequisite, = [e for e in pack["mandatory"]
+                         if e["kind"] == "SYNTHESIS_PREREQUISITE"]
+        excerpt = pack["excerpts"][0]
+        if kind == "FINDINGS_DRAFT":
+            fields = {"problem": "Opóźnienia", "cause_hypothesis": "Ręczna weryfikacja",
+                      "impact": None}
+            link, primary = "activity_refs", "problem"
+            uncertain = ("cause_hypothesis", "impact")
+        else:
+            assert prerequisite["status"] == "CONFIRMED"
+            fields = {"change": "Pomiar czasu weryfikacji", "expected_benefit": None,
+                      "tradeoff": None}
+            link, primary = "finding_refs", "change"
+            uncertain = ("expected_benefit", "tradeoff")
+        output = {"task": kind, "items": [{
+            "key": "item1", **fields, link: [{"id": prerequisite["artifact_id"],
+                                             "revision": prerequisite["revision"]}],
+            "citations": [{"field": primary, "excerpt_id": excerpt["excerpt_id"],
+                           "offset": 0, "length": len(text)}],
+            "uncertainties": [{"field": field, "reason": "Wymaga weryfikacji"}
+                              for field in uncertain],
+        }], "exceptions": []}
+        return AIResult(json.dumps(output), "fake", MODEL, *task.versions, None, 0, {})
+
+    def no_dispatch(*args, **kwargs):
+        pytest.fail("No network calls allowed")
+
+    monkeypatch.setattr(FakeEvidenceAdapter, "complete", fake)
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", no_dispatch)
+
+    def run(kind, operation, version):
+        generator = provider()
+        session = next(generator)
+        try:
+            row = synthesize(AgentWorkflowService(session), ctx, workflow,
+                             version, operation, kind, "opóźnienia")
+            return row.state_version, row.snapshot
+        finally:
+            generator.close()
+
+    version = record["state_version"]
+    for task in ("FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"):
+        with pytest.raises(WorkflowPolicyError):
+            run(task, "no-prerequisite", version)
+    assert not calls
+    assert client.get(url, headers=HEADERS).json() == record
+
+    def post(path, operation, **data):
+        nonlocal version
+        response = client.post(url+path, headers=HEADERS, json={
+            "operation_id": operation, "expected_version": version, **data,
+        })
+        assert response.is_success, response.text
+        result = response.json()
+        version = result["state_version"]
+        return result["snapshot"]
+
+    activity = post("/artifacts", "create-step", kind="AS_IS", data={
+        "label": "Weryfikacja", "order": 1,
+    })["as_is"][0]
+    start = version
+    version, snapshot = run("FINDINGS_DRAFT", "findings", version)
+    assert snapshot["business_findings"] == []
+    draft = snapshot["evidence_first"]["run_events"][-1]["draft"]
+    assert draft["items"][0]["activity_refs"] == [
+        {"id": activity["id"], "revision": activity["revision"]},
+    ]
+    assert draft["items"][0]["field_status"]["cause_hypothesis"] == "HYPOTHESIS"
+    assert run("FINDINGS_DRAFT", "findings", start) == (version, snapshot)
+    with pytest.raises(WorkflowConflict):
+        run("RECOMMENDATIONS_DRAFT", "findings", start)
+
+    finding = post("/artifacts", "create-finding", kind="BUSINESS_FINDING", data={
+        "problem": "Opóźnienie odbioru", "activity_ids": [activity["id"]],
+    })["business_findings"][0]
+    with pytest.raises(WorkflowPolicyError):
+        run("RECOMMENDATIONS_DRAFT", "unconfirmed", version)
+    finding = post("/artifacts/BUSINESS_FINDING/"+finding["id"]+"/decision", "confirm-finding",
+                   expected_revision=finding["revision"],
+                   decision="CONFIRM")["business_findings"][0]
+    assert finding["status"] == "CONFIRMED"
+    start = version
+    version, snapshot = run("RECOMMENDATIONS_DRAFT", "recommendations", version)
+    assert snapshot["recommendations"] == []
+    draft = snapshot["evidence_first"]["run_events"][-1]["draft"]
+    assert draft["items"][0]["finding_refs"] == [
+        {"id": finding["id"], "revision": finding["revision"]},
+    ]
+    assert draft["items"][0]["field_status"]["expected_benefit"] == "UNKNOWN"
+    assert run("RECOMMENDATIONS_DRAFT", "recommendations", start) == (version, snapshot)
+    assert calls == ["FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"]
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
+        snapshot["evidence_first"]
+    )
