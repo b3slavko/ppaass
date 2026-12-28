@@ -1,6 +1,6 @@
 # K-C — Knowledge Autopilot paired synthetic validation
 
-Status: protocol and executable fixture; results pending CI. Refs #121, #82 / 82.4.3.
+Status: comparative MOCK execution complete; owner review required. Productivity target missed; participant readiness remains open. Refs #121, #82 / 82.4.3.
 
 ## Method
 
@@ -26,3 +26,26 @@ All three exercise a premature completion rejection, explicit scope confirmation
 - No aggregate extrapolation beyond these three selected fixtures. Targets 80% fewer manual confirmations / 30% less time are hypotheses; a missed target or unmeasured metric does not become a PASS from green CI.
 
 Reproduce: run the K-C CI step in `.github/workflows/ci.yml`. It exports `baseline.jsonl`, `autopilot.jsonl` and `comparison.json` as the knowledge-comparative-results CI artifact. Full regression status is recorded separately from measurement. No new LIVE or participant authorization.
+
+
+## Recorded result — 2026-12-28 (Europe/Warsaw)
+
+Evidence: [CI run 52185399015](https://github.com/b3slavko/ppaass/actions/runs/52185399015), tested revision `882c74def98c2600f3b449d773b7a60e2ca83b91`, artifact `knowledge-comparative-results` (three JSON/JSONL files). All five CI jobs passed; historical and candidate runs each passed three comparative tests. Earlier runs 52185185497 and 52185260887 failed on fixture import ordering and duplicate action keyword respectively; corrected without changing the product or acceptance criteria.
+
+| Scenario | Manual approvals baseline → B | Reduction | Manual reviews baseline → B | Active/traceable B | Script ms baseline → B |
+|---|---:|---:|---:|---:|---:|
+| Routine | 3 → 0 | 100% | 3 → 0 | 3/3 | 231.36 → 212.59 |
+| Mixed | 12 → 9 | 25% | 13 → 10 | 11/11 | 456.88 → 404.01 |
+| Conservative | 4 → 4 | 0% | 4 → 4 | 4/4 | 204.17 → 247.31 |
+| Total | 19 → 13 | 31.58% | 20 → 14 | 18/18 | 892.41 → 863.91 |
+
+Twelve formal scope confirmations remain mandatory in each condition; combined approvals and formal confirmations fall from 31 to 25 (19.35%). One rejection and one extraction warning per condition; the mixed fixture explicitly supplies the omitted fifth item. Six automatic admissions and two additional source associations; no double counting of pre-existing duplicate suppression. Same final area/topic/text/status across all pairs; all six workflows complete after explicit gates, and all premature completion/recommendation and late-edit probes reject. No unauthorized reserved decisions, silent conflicting overwrite or unsupported hypothesis promoted to verified status in these fixtures. No external provider calls. Traceability means the sampled active register entries match their stored source quote; it does not prove external truth or universal safety.
+
+### Interpretation and disposition
+
+- Knowledge approval reduction target >=80%: **not met** (31.58%).
+- Analyst active duration reduction target >=30%: **not measured**. Aggregate script duration fell approximately 3.19%, with the conservative case slower; a single ordered API run per condition is not a robust latency benchmark or a human productivity result.
+- Safety/traceability: observed probes pass; 18/18 sampled active entries traceable. Small deterministic fixture coverage, not a safety certification.
+- Main implementation limits: exact Polish routine allowlist, whole-source coverage requirement, conservative deferral after an unknown process entry, and four-card/4000-character context constraints. The conservative fixture exposes zero benefit after an unrelated non-allowlisted process fact. General semantic identity and dependency resolution remain open.
+
+Recommendation: accept this measurement PR as evidence, not as a readiness or productivity success. Keep #121 open; propose a separate bounded optimization issue/PR with risk-typed source-grounded declarations, scoped identity/conflict assessment, and an expanded independently specified mixed corpus. Do not remove human authority or formal gates to reach the numeric target. Re-run the same pinned fixture plus adversarial cases and report both results. Real analyst active time, comprehension and effort require the existing approved three-participant protocol; no new LIVE or participant authorization. Owner decision required before expanding the autonomy policy or proceeding to 82.4.3.
