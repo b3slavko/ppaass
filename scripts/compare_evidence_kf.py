@@ -1,7 +1,10 @@
 """Compare measured F01 API counts without equating a register to an evidence draft."""
+import hashlib
 import json
 import sys
 from pathlib import Path
+
+from app.agent.evidence_first import Fragment, build_pack, encode
 
 PROFILES = ("baseline", "v1", "v2", "v3", "v4")
 NON_REQUESTS = {"candidate_items", "automatic", "gate_probe"}
@@ -60,9 +63,31 @@ def compare(directory, suffix=""):
     }
 
 
+def dense_retrieval():
+    raw = Path("docs/evaluation/fixtures/evidence-f02-retrieval.json").read_bytes()
+    fixture = json.loads(raw)
+    fragments = [Fragment("p", "a", "ANALYST_TURN", r["id"], "1", 1, "message", r["text"])
+                 for r in fixture["sources"]]
+    pack = build_pack("p", "a", 3, "AS_IS_DRAFT", fixture["query"], fragments, [])
+    selected = sorted({e["source_id"] for e in pack["excerpts"]})
+    assert set(fixture["expected"]["selected"]) <= set(selected)
+    assert pack["coverage"]["omitted_units"] >= fixture["expected"]["omitted_min"]
+    assert pack == build_pack("p", "a", 3, "AS_IS_DRAFT", fixture["query"], fragments[::-1], [])
+    return {
+        "fixture_sha256": hashlib.sha256(raw).hexdigest(),
+        "coverage": pack["coverage"], "selected_source_ids": selected,
+        "source_characters": sum(len(r["text"]) for r in fixture["sources"]),
+        "selected_characters": sum(len(e["text"]) for e in pack["excerpts"]),
+        "context_characters": len(encode(pack["context"])),
+        "omitted_ranges": len(pack["omitted"]),
+        "deterministic": True,
+    }
+
+
 def main(directory):
     result = compare(directory)
     result["investigative"] = compare(directory, "-f2")
+    result["dense_retrieval"] = dense_retrieval()
     text = json.dumps(result, indent=2, ensure_ascii=False)
     (directory / "comparison.json").write_text(text+"\n", encoding="utf-8")
     print("KF_COMPARISON "+json.dumps(result, ensure_ascii=False))
