@@ -1,6 +1,6 @@
-# K-D — expanded B validation protocol (proposed)
+# K-D — expanded B validation protocol and measured results
 
-Tracking [#128](https://github.com/b3slavko/ppaass/issues/128). Companion to [policy section 13](../architecture/contracts/knowledge-autopilot-policy.md) and [K-C evidence](knowledge-autopilot-kc.md). This is a pre-implementation test specification, not executed results. Freeze the expected outcomes at owner acceptance of the design PR; version and justify any later oracle change independently of implementation. No real data, real LLM calls or participant sessions.
+Tracking [#128](https://github.com/b3slavko/ppaass/issues/128). Companion to [policy section 13](../architecture/contracts/knowledge-autopilot-policy.md) and [K-C evidence](knowledge-autopilot-kc.md). The original section below is the accepted pre-implementation specification; recorded results and deviations follow. Freeze the expected outcomes at owner acceptance of the design PR; version and justify any later oracle change independently of implementation. No real data, real LLM calls or participant sessions.
 
 ## Comparisons
 
