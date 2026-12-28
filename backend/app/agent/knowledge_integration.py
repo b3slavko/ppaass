@@ -175,7 +175,7 @@ def apply_admission(snapshot: dict, card: dict, ctx: Context, evidence: Evidence
 
 def admit_turn(snapshot, turn, ctx, evidence_for, stamp):
     """Use one common path for conversations and resolved uploaded sources."""
-    if settings.knowledge_policy_version == "v2":
+    if settings.knowledge_policy_version in ("v2", "v3"):
         from app.agent.knowledge_v2_integration import apply_v2
 
         apply = apply_v2
