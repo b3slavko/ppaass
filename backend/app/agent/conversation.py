@@ -8,6 +8,7 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.knowledge_capture_intake import conversation_capture
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
 from app.agent.knowledge_review import (
@@ -62,7 +63,7 @@ def mock_reply(message, history, activities=()):
                 prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
                 proposals=(proposal,),
             )
-    if settings.knowledge_policy_version == "v2" and (typed_spans := source_spans(message)):
+    if settings.knowledge_policy_version in ("v2", "v3") and (typed_spans := source_spans(message)):
         return CandidateSuggestions(
             ("Przechodzimy do kolejnego elementu procesu.",), model="trial-script-v1",
             prompt_version="mock-trial-v2", schema_version="trial-reply-v3",
@@ -295,8 +296,11 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
         reply = None if failure else (
             rejection_notice(turns, events, result.references) + result.suggestions[0]
         )
+        capture_v3 = settings.knowledge_policy_version == "v3"
+        suppressed = [] if capture_v3 else None
         turn = {
-            "proposals": prepare(snapshot.get("memory_events", []), result.proposals),
+            "proposals": prepare(snapshot.get("memory_events", []), result.proposals,
+                                 suppressed=suppressed),
             "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
             "started_at": started, "finished_at": now(), "duration_ms": elapsed,
             "mode": mode, "message": message, "reply": reply,
@@ -311,8 +315,10 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "context": [asdict(segment) for segment in task.segments],
             **({"knowledge_context": coverage} if coverage else {}),
         }
+        if suppressed:
+            turn["capture_only_candidates"] = suppressed
         turns.append(turn)
-        typed_v2 = settings.knowledge_policy_version == "v2"
+        typed_v2 = settings.knowledge_policy_version in ("v2", "v3")
         partial_limit_only = (typed_v2 and set(result.warnings) == {"PROPOSAL_LIMIT_EXCEEDED"})
         if (not failure and (not result.warnings or partial_limit_only)
                 and not finding_requested and not local):
@@ -362,6 +368,10 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                     f"\n\n**Automatyczne operacje wiedzy: {count}.** "
                     "Informacje robocze, niepotwierdzone."
                 )
+        if capture_v3 and not local:
+            conversation_capture(domain, turn, record, context.analyst_id, {
+                "state_version": version+1, "operation_id": operation_id, "at": now(),
+            })
     record.snapshot = snapshot
     record.step = "CONVERSATION"
     saved = repo.save(record, version, operation_id, payload, {"next_version": version + 1})

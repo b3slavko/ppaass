@@ -174,7 +174,7 @@ def latest(events, topic, area):
     return register(events).get((area, topic.casefold()))
 
 
-def prepare(events, proposals):
+def prepare(events, proposals, *, suppressed=None):
     cards = []
     by_id = {e["entry_id"]: e for e in register(events).values()}
     for item in proposals:
@@ -184,6 +184,10 @@ def prepare(events, proposals):
         if (active and prior["text"] == item.text and prior["status"] == item.status
                 and prior.get("category") == item.category
                 and not prior.get("knowledge_policy")):
+            if suppressed is not None:
+                suppressed.append({**item.model_dump(), "id": str(uuid4()),
+                                   "capture_only": True, "existing_entry_id": prior["entry_id"],
+                                   "existing_entry_version": prior["state_version"]})
             continue
         cards.append({
             **item.model_dump(), "id": str(uuid4()),
@@ -225,7 +229,7 @@ def save_entry(events, data, stamp):
         event["category"] = prior["category"]
     from app.config import settings
 
-    extended = (settings.knowledge_policy_version == "v2"
+    extended = (settings.knowledge_policy_version in ("v2", "v3")
                 or any(e.get("knowledge_policy", {}).get("schema_version") == 2 for e in events)
                 or len(decision_context(events)) > 4000)
     if extended:

@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     document_max_bytes: int = 20_000_000
     document_max_pages: int = 250
     knowledge_autonomy_profile: Literal["risk_based"] = "risk_based"
-    # V2 is a controlled MOCK-only opt-in. The default remains v1.
+    # V2 is a controlled MOCK-only opt-in. V3 is in-process test-only;
+    # the Literal deliberately rejects external v3 configuration.
     knowledge_policy_version: Literal["v1", "v2"] = "v1"
     ai_live_authorized: bool = False
     ai_coach_model: str | None = None
@@ -48,7 +49,7 @@ class Settings(BaseSettings):
     @property
     def knowledge_mode_compatible(self) -> bool:
         return self.knowledge_policy_version == "v1" or (
-            self.knowledge_policy_version == "v2"
+            self.knowledge_policy_version in ("v2", "v3")
             and self.ai_mode == "mock" and self.ai_live_authorized is False
         )
 
