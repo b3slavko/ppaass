@@ -261,8 +261,8 @@ def _coverage_id(project_id, analysis_id, operation_id, index=0):
 def read_capture(snapshot, project_id, analysis_id):
     """Validate persisted v1 capture-only data; legacy snapshots have no observations.
 
-    Future relation and promotion event types deliberately fail closed until the
-    corresponding reader is implemented. No authority is inferred from old cards.
+    Relations are advisory and revision-pinned. Unknown promotion events still
+    fail closed. No authority is inferred from old cards.
     """
     if not _string(project_id, 128) or not _string(analysis_id, 128):
         raise _fail()
@@ -376,7 +376,10 @@ def read_capture(snapshot, project_id, analysis_id):
             right = history[relation["right_id"], relation["right_revision"]]
             stamp = {k: relation[k] for k in ("at", "operation_id", "state_version")}
             op = operations[stamp["operation_id"]]
-            valid = (relation == relation_record(left, right, stamp)
+            valid = (type(relation["left_revision"]) is int
+                     and type(relation["right_revision"]) is int
+                     and type(relation["state_version"]) is int
+                     and relation == relation_record(left, right, stamp)
                      and op["kind"] == "CAPTURE"
                      and op["state_version"] == stamp["state_version"]
                      and max(left["state_version"], right["state_version"])
