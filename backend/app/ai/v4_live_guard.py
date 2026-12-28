@@ -7,11 +7,11 @@ import hashlib
 import json
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
-from typing import Callable
 
 from app.ai.gateway import AIError, ProviderCapabilityRegistry, TaskModel
 
@@ -42,7 +42,7 @@ def identifier(value):
 
 
 def hex_digest(value, length):
-    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{%d}" % length, value)
+    return isinstance(value, str) and re.fullmatch(rf"[a-f0-9]{{{length}}}", value)
 
 
 def exact(value, keys):
