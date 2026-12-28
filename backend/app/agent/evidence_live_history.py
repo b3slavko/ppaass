@@ -19,13 +19,17 @@ def validate_stage(event):
     if not isinstance(live, dict) or set(live) != {
         "version", "experiment_id", "consent_sha256", "bundle_sha256", "case", "repeat",
         "provider", "config_version", "allowed_models", "prompt_digest", "schema_digest",
-        "context_digest",
+        "context_digest", "temperature", "reasoning_effort",
     }:
         raise fail()
     if (integer(live["version"], 1) != 1 or not identifier(live["experiment_id"])
             or not identifier(live["case"]) or integer(live["repeat"], 1) > 2
             or live["provider"] != "openai" or live["config_version"] != CONFIG
-            or not identifier(event["operation_id"]) or not model_allowed(event["model"])):
+            or not identifier(event["operation_id"]) or not model_allowed(event["model"])
+            or live["reasoning_effort"] is not None):
+        raise fail()
+    temp = live["temperature"]
+    if temp is not None and (type(temp) not in (int, float) or not 0 <= temp <= 2):
         raise fail()
     checksum(live["consent_sha256"])
     checksum(live["bundle_sha256"])
