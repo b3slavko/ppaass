@@ -14,6 +14,7 @@ from app.agent.knowledge_v2 import (
     admit_metadata,
     compare_identity,
     evaluate_v2,
+    identity_for_review,
     parse_assertion,
 )
 from app.agent.trial_memory import area_of, register
@@ -23,7 +24,7 @@ from app.agent.trial_proposals import save_entry
 def _identity(item):
     if area_of(item) != "PROCESS":
         return None
-    typed = parse_assertion(item["text"])
+    typed = identity_for_review(item["text"])
     if typed is None or item.get("category") not in (None, typed.category):
         return None
     return typed
@@ -103,8 +104,8 @@ def _association(ctx, op, prior, card, stamp, examined):
 
 def apply_v2(snapshot, card, ctx, evidence, stamp):
     """Persist only a new typed declaration/uncertainty or non-destructive association."""
-    typed = _identity(card)
-    if (typed is None or card.get("resolution") is not None
+    typed = parse_assertion(card["text"])
+    if (typed is None or card["area"] != "PROCESS" or card["category"] != typed.category or card.get("resolution") is not None
             or card.get("model_conflict") or card.get("activity_id") or card.get("activity")
             or stamp["state_version"] != ctx.state_version + 1):
         return False
@@ -123,6 +124,9 @@ def apply_v2(snapshot, card, ctx, evidence, stamp):
                 or card.get("target_id", 0) not in (0, prior["entry_id"])
                 or card.get("model_target_id", 0) not in (0, prior["entry_id"])
                 or card.get("base_version", 0) not in (0, prior["state_version"])):
+            return False
+        if not prior.get("knowledge_policy") or not prior.get("category"):
+            card["knowledge_review_reason"] = "EVIDENCE_ASSOCIATION_REVIEW"
             return False
         previous_typed = _identity(prior)
         target = Admission(_claim(prior, previous_typed), prior["entry_id"],
