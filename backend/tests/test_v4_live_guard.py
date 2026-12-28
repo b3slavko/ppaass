@@ -186,7 +186,9 @@ def test_preflight_has_no_side_effects_and_rejects_runtime_modes(tmp_path, monke
         run(config)
 
 
-@pytest.mark.parametrize("outcome", ["success", "timeout", "http_error", "wrong_model", "refusal", "truncated"])
+@pytest.mark.parametrize(
+    "outcome", ["success", "timeout", "http_error", "wrong_model", "refusal", "truncated"],
+)
 def test_adapter_reserves_before_transport_and_never_retries(tmp_path, monkeypatch, outcome):
     from urllib.error import HTTPError
 
