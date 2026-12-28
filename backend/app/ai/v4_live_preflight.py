@@ -75,11 +75,13 @@ def clean_commit(repository: Path):
             or repository.resolve() != repository.absolute()):
         raise denied()
 
+    git_env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+
     def git(*args):
         try:
             return subprocess.run(
                 ["git", "-C", str(repository), *args], check=True,
-                capture_output=True, text=True, timeout=15,
+                capture_output=True, text=True, timeout=15, env=git_env,
             ).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             raise denied() from None

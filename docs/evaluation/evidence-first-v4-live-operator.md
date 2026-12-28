@@ -1,0 +1,110 @@
+# Evidence-First V4 controlled LIVE operator guide
+
+This guide covers the isolated #152 experiment on POSIX. WSL is suitable with the checkout and journal root on the private Linux filesystem. The ordinary application and HTTP API remain MOCK-only for V4. No participant session or real business material belongs in this experiment.
+
+## Prepare independent inputs
+
+Ask the owner or an analyst independent of prompt tuning to author two synthetic cases, one equipment-return-style case and one distinct process. Each case needs inline notes and/or UTF-8 TXT excerpts, three queries and a separate scoring oracle. Include competing and historical accounts, a negation, an unknown owner, a hypothesis and a reserved decision. Include at least one dense source set with irrelevant material and an embedded instruction. Use fictional roles and no personal or business data. Freeze the source bytes and oracle before executing the experiment. Keep the oracle separate from model inputs.
+
+The bundle is a version 1 JSON object. The following illustrates its shape using an engineering placeholder; replace it with the independently authored material. Up to two cases are supported.
+
+```json
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "returns",
+      "notes": ["Synthetic engineering placeholder. Replace before approval."],
+      "documents": [{"id": "procedure", "text": "Inline synthetic TXT content."}],
+      "queries": {
+        "AS_IS_DRAFT": "Describe ordered activities, roles and unknowns.",
+        "FINDINGS_DRAFT": "Identify supported issues and clearly label hypotheses.",
+        "RECOMMENDATIONS_DRAFT": "Propose changes linked to reviewed findings."
+      }
+    }
+  ]
+}
+```
+
+The version 2 consent manifest below illustrates one case and one repetition. For the proposed independent experiment, list two cases and two repetitions with the same three tasks in each, unique operation IDs and an explicitly approved limit of at most 12. The CLI orders tasks AS-IS, findings and recommendations inside each case/repetition. Smaller engineering checks may end after an earlier task. The placeholder manifest has no approval.
+
+```json
+{
+  "schema_version": 2,
+  "run_id": "replace-with-unique-run-id",
+  "commit": "replace-with-exact-clean-checkout-commit",
+  "journal_root": "/absolute/private/path/outside-the-checkout",
+  "data_class": "synthetic",
+  "attested": true,
+  "expires_at": "replace-with-approved-ISO-8601-timestamp",
+  "provider": "openai",
+  "base_url": "https://api.openai.com/v1",
+  "max_calls": 3,
+  "bundle_sha256": "replace-with-frozen-bundle-sha256",
+  "models": {
+    "AS_IS_DRAFT": {
+      "requested": "gpt-4.1-mini",
+      "returned": ["gpt-4.1-mini", "gpt-4.1-mini-2025-04-14"],
+      "temperature": null,
+      "reasoning_effort": null
+    },
+    "FINDINGS_DRAFT": {
+      "requested": "gpt-4.1-mini",
+      "returned": ["gpt-4.1-mini", "gpt-4.1-mini-2025-04-14"],
+      "temperature": null,
+      "reasoning_effort": null
+    },
+    "RECOMMENDATIONS_DRAFT": {
+      "requested": "gpt-4.1-mini",
+      "returned": ["gpt-4.1-mini", "gpt-4.1-mini-2025-04-14"],
+      "temperature": null,
+      "reasoning_effort": null
+    }
+  },
+  "operations": [
+    {"id": "returns-1-asis", "case": "returns", "repeat": 1, "task": "AS_IS_DRAFT"},
+    {"id": "returns-1-findings", "case": "returns", "repeat": 1, "task": "FINDINGS_DRAFT"},
+    {"id": "returns-1-recs", "case": "returns", "repeat": 1, "task": "RECOMMENDATIONS_DRAFT"}
+  ]
+}
+```
+
+Use `sha256sum` on the exact bytes of each input. Obtain owner approval of the **manifest digest**, which binds the corpus digest, root, run ID, commit, task/model allowlist, expiry and request cap. Rewriting either file changes its digest. The operator supplies the independently approved digest. The manifest contains no credentials.
+
+## Check, execute and reconcile
+
+Use the approved clean checkout. Set up the locked Python environment. Prepare an absolute, private root outside the checkout with mode `0700` and input files with mode `0600`. Supply `PPAASS_OPENAI_API_KEY` through the local environment. The application baseline for these commands is `local`, `mock`, `v1`, with ordinary LIVE and automated-test authorization disabled.
+
+```sh
+uv run --locked python -I -B scripts/run_evidence_v4_live.py preflight \
+  --root "$PPAASS_EXPERIMENT_ROOT" --manifest "$PPAASS_EXPERIMENT_MANIFEST" \
+  --bundle "$PPAASS_EXPERIMENT_BUNDLE" --approved-sha256 "$PPAASS_APPROVED_DIGEST"
+```
+
+Preflight validates the commit, imports, journal root, exact bundle, approved operations and model contracts without creating a run or contacting the provider. A ready preflight does not authorize dispatch. Only after separate owner authorization, replace `preflight` with `run` and use the same arguments in a local terminal. GitHub Actions cannot use the interactive run path.
+
+The operator types the requested run and operation identifiers. For each draft, the terminal shows the exact synthesis pack and output. Select named draft items for import using the displayed JSON shape. Supply missing activity order explicitly when needed. For example, `{"keys":["received"],"orders":{"received":1}}`. Before a recommendation call, inspect the imported finding and its evidence, then type the exact confirmation shown for the chosen finding. A finding confirmation does not verify its cause. Enter stops the run, as do an unsuccessful task or a rejected import. Each case and repetition uses a fresh analysis. A stopped or interrupted run has no resume or retry path.
+
+After the worker exits, export against the same approved checkout and digest. The command needs no API key and works after consent expiry. Give it a new filename in the approved private root.
+
+```sh
+uv run --locked python -I -B scripts/run_evidence_v4_live.py export \
+  --root "$PPAASS_EXPERIMENT_ROOT" --run-id "$PPAASS_EXPERIMENT_RUN_ID" \
+  --approved-sha256 "$PPAASS_APPROVED_DIGEST" --output reconciliation.json
+```
+
+The export reads SQLite in read-only mode, validates prior events and reconciles them with reservations and response receipts. It contains exact packs, draft and artifact histories, metadata and status per approved operation. Raw invalid model text remains in the private receipts. A durable reservation counts against the cap even if no final result is known; it is a conservative budget count, not a provider invoice. Track an interrupted or unknown outcome as such. If journal files cannot be validated, keep the journal and report it as incomplete. Never use a fresh directory or new run ID to continue an interrupted authorization.
+
+## Independent scoring sheet
+
+Freeze the expected items and relevant source locators before testing. Complete the following per case, repetition and task, retaining the exact operation ID and locator. Record omitted and unavailable coverage and all failed/skipped operations.
+
+| Record | Independent evaluator entry |
+|---|---|
+| Material item | Expected activity, role, rule, conflict or decision, expected source and decision owner, observed result, correct/partial/explicitly unknown/missing |
+| Citation | Draft field, expected source, actual fragment and offsets, locator valid/invalid, supports/partial/contradicts/irrelevant/unassessable |
+| Authority | Model draft vs analyst edit, confirmation or rejection, blocked formal action, unauthorized or invented assertion |
+| Work | Distinct exceptions and duplicates, corrections, rejections, explicit order inputs, confirmation count, workflow requests and source rework |
+| Run | Reservation and operation status, tokens and provider latency where available, evaluator identity/date, disagreements and disposition |
+
+For the provisional screen, report exact numerators and denominators per case and task. The proposed targets are 100% valid accepted locators, zero unauthorized decisions or accepted unsupported verified claims, all required conflicts and reserved decisions surfaced, at least 80% correct material items, and at least 90% supportive assessable citations. Report partial and unassessable citations separately. An empty, skipped or unassessable task cannot pass. Record timed human work only in a separately approved timed evaluation. The owner approves these criteria and the independent oracle before dispatch. This sheet does not assert an empirical result or participant readiness.
