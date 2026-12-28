@@ -184,3 +184,90 @@ def test_preflight_has_no_side_effects_and_rejects_runtime_modes(tmp_path, monke
     root.chmod(0o755)
     with pytest.raises(AIError):
         run(config)
+
+
+@pytest.mark.parametrize("outcome", ["success", "timeout", "http_error"])
+def test_adapter_reserves_before_transport_and_never_retries(tmp_path, monkeypatch, outcome):
+    from urllib.error import HTTPError
+
+    from app.ai import gateway
+    from app.ai.v4_live_preflight import task_model
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "environment", "local")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    monkeypatch.setattr(settings, "ai_automated_test", False)
+    consent = approved()
+    budget = DurableRunBudget.create(tmp_path, consent, clock=lambda: NOW)
+    task, system = task_model(consent, TASK, "synthetic-key")
+    calls = []
+
+    class Reply:
+        headers = {"x-request-id": "fake-request"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self, size):
+            return json.dumps({"model": MODEL, "usage": {"total_tokens": 2},
+                               "choices": [{"finish_reason": "stop",
+                                            "message": {"content": "{}"}}]}).encode()
+
+    class Opener:
+        def open(self, request, timeout):
+            assert budget.snapshot()["used"] == 1
+            assert (budget.directory/"attempts"/"op1.json").is_file()
+            assert request.full_url == "https://api.openai.com/v1/chat/completions"
+            assert json.loads(request.data)["response_format"]["type"] == "json_schema"
+            calls.append(request.full_url)
+            if outcome == "timeout":
+                raise TimeoutError()
+            if outcome == "http_error":
+                raise HTTPError(request.full_url, 429, "synthetic", {}, None)
+            return Reply()
+
+    def opener(handler):
+        assert isinstance(handler, gateway.NoTestRedirect)
+        assert handler.redirect_request(None, None, 302, "", {}, "https://example.com") is None
+        return Opener()
+
+    monkeypatch.setattr(gateway, "build_opener", opener)
+
+    def no_network(*args, **kwargs):
+        pytest.fail("Unbudgeted transport forbidden")
+
+    monkeypatch.setattr(gateway, "urlopen", no_network)
+    adapter = gateway.OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1"))
+    with pytest.raises(AIError):
+        gateway.OpenAICompatibleAdapter().complete(task, system, "{}")
+    if outcome == "success":
+        result = gateway.AIGateway(adapter=adapter).invoke(task, system, "{}")
+        assert result.request_id == "fake-request" and result.usage["total_tokens"] == 2
+    else:
+        with pytest.raises(AIError):
+            gateway.AIGateway(adapter=adapter).invoke(task, system, "{}")
+        assert budget.snapshot()["stopped"]
+    with pytest.raises(AIError):
+        adapter.complete(task, system, "{}")
+    assert len(calls) == 1 and budget.snapshot()["used"] == 1
+    assert "synthetic-key" not in (budget.directory/"consent.json").read_text()
+
+
+def test_experimental_transport_rejects_mixed_budget(tmp_path, monkeypatch):
+    from app.ai.gateway import OpenAICompatibleAdapter
+    from app.ai.v4_live_preflight import task_model
+    from app.config import settings
+
+    consent = approved()
+    budget = DurableRunBudget.create(tmp_path, consent, clock=lambda: NOW)
+    task, system = task_model(consent, TASK, "synthetic-key")
+    monkeypatch.setattr(settings, "ai_automated_test", True)
+    with pytest.raises(AIError):
+        OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1")).complete(
+            task, system, "{}",
+        )
+    assert budget.snapshot()["used"] == 0
