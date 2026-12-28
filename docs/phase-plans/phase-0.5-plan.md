@@ -532,3 +532,7 @@ Total indicative 52–94 engineering hours, excluding human review, participant 
 
 
 **K-F.4.2b (isolated synthesis PR pending CI):** closed hash-bound inline note/TXT corpus, private fresh SQLite and document storage, per-case/repetition isolated workflow and catalogue/snapshot integrity, shared staged V4 synthesis with non-public experimental executor, exact pack/HTTP context binding and durable receipt, additive LIVE event validation, explicit imported finding review before recommendation, no automatic authority or retries. Existing V4 MOCK public path and ordinary settings unchanged. Core no-network tests; K-F.4.2c remains CLI clean-checkout/import/root binding, preflight, export/reconciliation/rubric and end-to-end CLI tests. No actual provider calls, independent corpus or readiness.
+
+**K-F.4.2b merged (#155 at `607664c`):** isolated staged workflow and versioned LIVE evidence core on main. No provider dispatch.
+
+**K-F.4.2c implementation for review (#152):** isolated local CLI, root-bound manifest, explicit operator gates, read-only reconciliation and [operator guide/rubric](../evaluation/evidence-first-v4-live-operator.md). K-F.4.3 requires merged implementation, independent frozen corpus/oracle, approved exact manifest and successful zero-network preflight. No participant readiness or default V4 activation.

@@ -63,22 +63,40 @@ class Consent:
 
 
 def check_consent(raw, expected_digest, bundle, commit, *, now):
+    consent = read_consent(raw, expected_digest, bundle, commit)
+    if now.tzinfo is None or consent.expires <= now:
+        raise denied()
+    return consent
+
+
+def read_consent(raw, expected_digest, bundle, commit):
+    """Validate frozen approval data. Only check_consent can authorize dispatch."""
     if (not isinstance(raw, bytes) or len(raw) > 32_000
             or not isinstance(bundle, bytes) or len(bundle) > 2_000_000
             or not hex_digest(expected_digest, 64) or sha256(raw) != expected_digest
-            or not hex_digest(commit, 40) or now.tzinfo is None):
+            or not hex_digest(commit, 40)):
         raise denied()
     try:
         body = json.loads(raw, object_pairs_hook=unique_pairs)
-        if not exact(body, "schema_version run_id commit data_class attested expires_at "
-                     "provider base_url max_calls bundle_sha256 models operations"):
+        version = body.get("schema_version") if isinstance(body, dict) else None
+        keys = ("schema_version run_id commit data_class attested expires_at "
+                "provider base_url max_calls bundle_sha256 models operations")
+        if type(version) is not int or version not in (1, 2):
+            raise denied()
+        if version == 2:
+            keys += " journal_root"
+        if not exact(body, keys):
+            raise denied()
+        if version == 2 and (
+            not isinstance(body["journal_root"], str)
+            or not Path(body["journal_root"]).is_absolute()
+        ):
             raise denied()
         expires = datetime.fromisoformat(body["expires_at"])
-        if (type(body["schema_version"]) is not int or body["schema_version"] != 1
-                or not identifier(body["run_id"]) or body["commit"] != commit
+        if (not identifier(body["run_id"]) or body["commit"] != commit
                 or body["data_class"] != "synthetic" or body["attested"] is not True
                 or body["provider"] != "openai" or body["base_url"] != ENDPOINT
-                or expires.tzinfo is None or expires <= now
+                or expires.tzinfo is None
                 or type(body["max_calls"]) is not int
                 or not 1 <= body["max_calls"] <= MAX_CALLS
                 or body["bundle_sha256"] != sha256(bundle)):

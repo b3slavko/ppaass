@@ -1,0 +1,156 @@
+"""Read-only reconciliation of a stopped or interrupted experimental run."""
+import json
+import os
+import sqlite3
+from contextlib import closing
+
+from app.agent.evidence_first import digest, read_manifest
+from app.agent.evidence_synthesis import validate_runs
+from app.ai.gateway import AIError
+from app.ai.v4_live_bundle import read_bundle
+from app.ai.v4_live_guard import denied, exact, identifier, read_consent, unique_pairs
+from app.ai.v4_live_preflight import isolated_root
+
+
+def private_path(path, *, directory=False):
+    if (path.resolve() != path or (not path.is_dir() if directory else not path.is_file())):
+        raise denied()
+    stats = path.stat()
+    if stats.st_uid != os.getuid() or stats.st_mode & 0o077:
+        raise denied()
+    return path
+
+
+def private_bytes(path, limit):
+    with private_path(path).open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise denied()
+    return raw
+
+
+def json_file(path):
+    return json.loads(private_bytes(path, 500_000), object_pairs_hook=unique_pairs)
+
+
+def recorded_files(directory, operations):
+    if not directory.exists() and not directory.is_symlink():
+        return {}
+    result = {}
+    for path in private_path(directory, directory=True).iterdir():
+        if path.suffix != ".json" or path.stem not in operations:
+            raise denied()
+        result[path.stem] = json_file(path)
+    return result
+
+
+def workflow_history(database, operations, consent):
+    if not database.exists() and not database.is_symlink():
+        return [], {}
+    uri = private_path(database).as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+        records = db.execute(
+            "SELECT id, project_id, analysis_id, state_version, snapshot FROM agent_workflows"
+        ).fetchall()
+
+    approved = consent.public()
+    history, snapshots = {}, []
+    for workflow_id, project, analysis, revision, raw in records:
+        snapshot = json.loads(raw, object_pairs_hook=unique_pairs)
+        manifest = read_manifest(snapshot, project, analysis)
+        events = manifest.get("run_events", [])
+        record_slot = None
+        for stage, final in validate_runs(events, project, analysis).values():
+            operation_id = stage["operation_id"]
+            op = operations.get(operation_id)
+            live = stage.get("live")
+            if (not op or not live or operation_id in history
+                    or live["experiment_id"] != consent.run_id
+                    or live["consent_sha256"] != consent.digest
+                    or live["bundle_sha256"] != approved["bundle_sha256"]
+                    or (live["case"], live["repeat"], stage["pack"]["task"])
+                    != (op["case"], op["repeat"], op["task"])):
+                raise denied()
+            model = approved["models"][op["task"]]
+            if (stage["model"] != model["requested"]
+                    or live["allowed_models"] != model["returned"]
+                    or live["temperature"] != model["temperature"]
+                    or live["reasoning_effort"] != model["reasoning_effort"]):
+                raise denied()
+            slot = (op["case"], op["repeat"])
+            if record_slot is not None and record_slot != slot:
+                raise denied()
+            record_slot = slot
+            history[operation_id] = (stage, final)
+        snapshots.append({"workflow_id": workflow_id, "state_version": revision,
+                          "slot": record_slot, "snapshot": snapshot})
+    slots = [item["slot"] for item in snapshots if item["slot"] is not None]
+    if len(slots) != len(set(slots)):
+        raise denied()
+    return snapshots, history
+
+
+def reconcile(root, repository, commit, run_id, approved_digest):
+    isolated_root(root, repository)
+    if not identifier(run_id):
+        raise denied()
+    directory = private_path(root / run_id, directory=True)
+    raw = private_bytes(directory / "consent.raw", 32_000)
+    bundle = private_bytes(directory / "bundle.json", 2_000_000)
+    consent = read_consent(raw, approved_digest, bundle, commit)
+    approved = consent.public()
+    if consent.run_id != run_id or approved.get("journal_root") != str(root):
+        raise denied()
+    read_bundle(bundle, consent)
+    operations = {op["id"]: op for op in approved["operations"]}
+    reservations = recorded_files(directory / "attempts", operations)
+    receipts = recorded_files(directory / "responses", operations)
+    snapshots, history = workflow_history(directory / "workflow.sqlite3", operations, consent)
+    results, ordinals = [], []
+    for op_id, op in operations.items():
+        stage, final = history.get(op_id, (None, None))
+        reservation, receipt = reservations.get(op_id), receipts.get(op_id)
+        if op_id in reservations:
+            if (not exact(reservation, "operation_id ordinal reserved_at context_sha256")
+                    or reservation["operation_id"] != op_id
+                    or type(reservation["ordinal"]) is not int):
+                raise denied()
+            ordinals.append(reservation["ordinal"])
+            if stage and reservation["context_sha256"] != stage["live"]["context_digest"]:
+                raise denied()
+        if op_id in receipts:
+            if not exact(receipt, "metadata response") or not isinstance(receipt["metadata"], dict):
+                raise denied()
+            if (receipt["metadata"].get("attempt_ordinal")
+                    != (reservation or {}).get("ordinal")):
+                raise denied()
+            if receipt["response"] is not None and (
+                not isinstance(receipt["response"], str)
+                or digest(receipt["response"]) != receipt["metadata"].get("response_digest")
+            ):
+                raise denied()
+        if final:
+            if (receipt is None or receipt["metadata"] != final["live"]
+                    or final["live"]["attempt_ordinal"] != (reservation or {}).get("ordinal")):
+                raise denied()
+            state = ("UNKNOWN_OUTCOME" if final["live"]["error_code"] == "AI_UNKNOWN_OUTCOME"
+                     else final["status"])
+        elif reservation:
+            state = "UNKNOWN_OUTCOME"
+        else:
+            state = "PENDING_WITHOUT_RESERVATION" if stage else "NOT_STARTED"
+        results.append({**op, "status": state, "reservation": reservation,
+                        "receipt_metadata": receipt["metadata"] if receipt else None})
+    used = len(reservations)
+    if sorted(ordinals) != list(range(1, used + 1)) or used > consent.max_calls:
+        raise denied()
+    stop_path = directory / "stopped.json"
+    stop = json_file(stop_path) if stop_path.exists() or stop_path.is_symlink() else None
+    if stop is not None and not exact(stop, "at"):
+        raise AIError("V4_JOURNAL_INCOMPLETE", "Experimental journal is incomplete.")
+    return {
+        "format": "ppaass-v4-live-evidence-v1", "run_id": run_id, "commit": commit,
+        "manifest_sha256": consent.digest, "bundle_sha256": approved["bundle_sha256"],
+        "reserved_attempts": used, "max_calls": consent.max_calls,
+        "stop_recorded": stop is not None, "operations": results, "workflows": snapshots,
+    }

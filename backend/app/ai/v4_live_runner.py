@@ -63,6 +63,8 @@ class IsolatedEvidenceRun:
                 or settings.ai_base_url != "https://api.openai.com/v1"
                 or not isinstance(api_key, str)
                 or not api_key.strip() or api_key.encode() in bundle
+                or (consent.public().get("schema_version") == 2
+                    and consent.public()["journal_root"] != str(root))
                 or not root.is_dir() or root.is_symlink() or root.stat().st_mode & 0o077):
             raise denied()
         budget = DurableRunBudget.create(root, consent, clock=clock)
@@ -257,6 +259,15 @@ class IsolatedEvidenceRun:
             )
             self._remember(state, saved)
             return deepcopy(saved.snapshot)
+
+    def operation_pack(self, operation_id):
+        """Return the exact persisted pack for the local evaluator."""
+        with self._lock:
+            _, state = self._state(operation_id)
+            record = self._record(state)
+            events = record.snapshot["evidence_first"].get("run_events", [])
+            pack = next(e["pack"] for e in events if e.get("operation_id") == operation_id)
+            return deepcopy(pack)
 
     def _finding(self, operation_id, artifact_id, revision):
         op, state = self._state(operation_id)
