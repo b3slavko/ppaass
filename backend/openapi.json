@@ -1395,6 +1395,18 @@
             "title": "Format",
             "type": "string"
           },
+          "knowledge_capture": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Capture"
+          },
           "memory_events": {
             "items": {
               "additionalProperties": true,
@@ -1402,6 +1414,18 @@
             },
             "title": "Memory Events",
             "type": "array"
+          },
+          "observation_view": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation View"
           },
           "quality": {
             "anyOf": [

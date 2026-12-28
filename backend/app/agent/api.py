@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.agent.artifacts import Activity, Finding, OpenQuestion, Recommendation, ToBe
 from app.agent.conversation import apply_turn
+from app.agent.knowledge_reasoning import observation_view
 from app.agent.next_best_action import NextBestActionSelector
 from app.agent.service import AgentWorkflowService
 from app.agent.source_review import review_source
@@ -95,6 +96,10 @@ def get_context(
 
 def serialize(record):
     snapshot = record.snapshot
+    if "knowledge_capture" in snapshot:
+        snapshot = {**snapshot, "observation_view": observation_view(
+            snapshot, record.project_id, record.analysis_id,
+        )}
     if "turns" in snapshot:
         summary = register_summary(snapshot.get("memory_events", []), snapshot.get("scope"))
         snapshot = {**snapshot, "register_summary": summary}
@@ -572,6 +577,8 @@ class TrialExport(BaseModel):
     quality: dict[str, object] | None = None
     scope: dict[str, object] = Field(default_factory=dict)
     scope_history: list[dict[str, object]] = Field(default_factory=list)
+    knowledge_capture: dict[str, object] | None = None
+    observation_view: dict[str, object] | None = None
 
 
 @router.get("/{workflow_id}/conversation")
@@ -591,6 +598,10 @@ def export_trial(
                        memory_events=snapshot.get("memory_events", []),
                        turns=snapshot.get("turns", []), quality=quality or None,
                        scope=snapshot.get("scope", {}),
+                       knowledge_capture=snapshot.get("knowledge_capture"),
+                       observation_view=observation_view(
+                           snapshot, record.project_id, record.analysis_id,
+                       ) if "knowledge_capture" in snapshot else None,
                        scope_history=[item for item in snapshot.get("artifact_history", [])
                                       if item["kind"] == "SCOPE"])
 

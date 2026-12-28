@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
 from app.agent.knowledge_policy import Context
+from app.agent.knowledge_relations import relation_record
 
 MAX_OBSERVATIONS = 1000
 MAX_EVENTS = 5000
@@ -260,8 +261,8 @@ def _coverage_id(project_id, analysis_id, operation_id, index=0):
 def read_capture(snapshot, project_id, analysis_id):
     """Validate persisted v1 capture-only data; legacy snapshots have no observations.
 
-    Future relation and promotion event types deliberately fail closed until the
-    corresponding reader is implemented. No authority is inferred from old cards.
+    Relations are advisory and revision-pinned. Unknown promotion events still
+    fail closed. No authority is inferred from old cards.
     """
     if not _string(project_id, 128) or not _string(analysis_id, 128):
         raise _fail()
@@ -274,8 +275,7 @@ def read_capture(snapshot, project_id, analysis_id):
         data = _Capture.model_validate(raw).model_dump()
     except ValidationError as exc:
         raise _fail() from exc
-    if ((data["project_id"], data["analysis_id"]) != (project_id, analysis_id)
-            or data["relations"]):
+    if (data["project_id"], data["analysis_id"]) != (project_id, analysis_id):
         raise _fail()
     operations = data["operations"]
     if any(not _string(key, 128) or not _hex(op["fingerprint"])
@@ -302,7 +302,7 @@ def read_capture(snapshot, project_id, analysis_id):
                     item["candidate_count"] or item["processed_units"]))):
             raise _fail()
         coverage[item["coverage_id"]] = item
-    latest = {}
+    latest, history = {}, {}
     for event in data["events"]:
         ident = event["observation_id"]
         old = latest.get(ident)
@@ -368,6 +368,28 @@ def read_capture(snapshot, project_id, analysis_id):
                     or any(event[key] != old[key] for key in event.keys() - changed)):
                 raise _fail()
         latest[ident] = event
+        history[ident, event["revision"]] = event
+    relation_ids = set()
+    for relation in data["relations"]:
+        try:
+            left = history[relation["left_id"], relation["left_revision"]]
+            right = history[relation["right_id"], relation["right_revision"]]
+            stamp = {k: relation[k] for k in ("at", "operation_id", "state_version")}
+            op = operations[stamp["operation_id"]]
+            valid = (type(relation["left_revision"]) is int
+                     and type(relation["right_revision"]) is int
+                     and type(relation["state_version"]) is int
+                     and relation == relation_record(left, right, stamp)
+                     and op["kind"] == "CAPTURE"
+                     and op["state_version"] == stamp["state_version"]
+                     and max(left["state_version"], right["state_version"])
+                     == stamp["state_version"]
+                     and relation["relation_id"] not in relation_ids)
+        except (KeyError, TypeError, ValueError):
+            valid = False
+        if not valid:
+            raise _fail()
+        relation_ids.add(relation["relation_id"])
     links = data["proposal_links"]
     if (any(not _string(key, 128) or value not in latest for key, value in links.items())
             or any(links.get(event["proposal_id"]) != ident for ident, event in latest.items())):
@@ -526,6 +548,7 @@ def capture_units(snapshot, ctx: Context, units, stamp, *, document_latest=None)
                 retired = _invalidated(old, stamp)
                 data["events"].append(retired)
                 latest[ident] = retired
+    fresh_ids = set()
     for index, unit in enumerate(normalized):
         source = unit.source
         ref = _source_ref(source)
@@ -551,6 +574,7 @@ def capture_units(snapshot, ctx: Context, units, stamp, *, document_latest=None)
             if ident not in latest:
                 data["events"].append(event)
                 latest[ident] = event
+                fresh_ids.add(ident)
             exact += event["evidence_state"] == "EXACT_SPAN"
         data["coverage"].append({
             "coverage_id": coverage_id, "unit_index": index, "source": ref,
@@ -563,6 +587,17 @@ def capture_units(snapshot, ctx: Context, units, stamp, *, document_latest=None)
                 unit.warnings or unit.processed_units != unit.expected_units
                 or not source.resolved) else "REVIEWED"),
         })
+    # Advisory links are generated only for newly captured occurrences; no
+    # transitive inference, no status change, no extra model invocation.
+    for ident in sorted(fresh_ids):
+        for other in sorted(latest):
+            if ident == other or (other in fresh_ids and other < ident):
+                continue
+            relation = relation_record(latest[ident], latest[other], stamp)
+            if relation:
+                data["relations"].append(relation)
+                if len(data["relations"]) > MAX_RELATIONS:
+                    raise WorkflowPolicyError("Knowledge relation capacity exceeded.")
     return _finish(snapshot, data, ctx, stamp, fingerprint, "CAPTURE")
 
 

@@ -2713,3 +2713,60 @@ def test_v3_capture_rollback_preserves_observations_without_new_intake(document_
     assert result.is_success
     assert result.json()["snapshot"]["knowledge_capture"] == capture
     assert result.json()["snapshot"]["turns"][-1]["knowledge_policy_version"] == "v2"
+
+
+def test_v3_reasoning_context_and_export_preserve_review_authority(document_api, monkeypatch):
+    from app.agent import conversation
+    from app.agent.ports import CandidateSuggestions
+    from app.agent.trial_proposals import validate_cards
+
+    _enable_capture(monkeypatch)
+    url, record = start_workflow()
+    text = "Pracownik przyjmuje zwracany sprzęt."
+    raw = {"area": "PROCESS", "category": "FACT", "status": "DECLARED",
+           "topic": "Zwrot", "text": text, "target_id": 0, "recommendation": "",
+           "conflict": False, "impact": "Test"}
+    monkeypatch.setattr(conversation, "mock_reply", lambda msg, *args:
+                        CandidateSuggestions(("Test.",), proposals=(
+                            validate_cards([raw], msg)[0] if msg == text else ()
+                        )))
+
+    def send(message, ident):
+        nonlocal record
+        response = client.post(url+"/conversation", headers=HEADERS, json={
+            "operation_id": ident, "expected_version": record["state_version"],
+            "message": message,
+        })
+        assert response.is_success, response.text
+        record = response.json()
+
+    send(text, "observation")
+    row, = record["snapshot"]["observation_view"]["observations"]
+    assert row["investigative_eligible"] and row["review_required"]
+    assert not record["snapshot"].get("memory_events")
+    send("Jak wygląda zwrot?", "investigate")
+    turn = record["snapshot"]["turns"][-1]
+    assert turn["observation_context"]["selected"] == 1
+    segment, = [s for s in turn["context"] if s["source_id"] == "trial-observations-v1"]
+    assert len(segment["content"]) <= 1500 and "INVESTIGATIVE_ONLY" in segment["content"]
+    assert '"verified_fact":false' in segment["content"]
+    assert not record["snapshot"].get("memory_events")
+    result = client.post(url+"/complete", headers=HEADERS, json={
+        "operation_id": "not-a-gate", "expected_version": record["state_version"],
+    })
+    assert result.status_code == 422
+    card = record["snapshot"]["turns"][0]["proposals"][0]
+    approved = client.post(url+"/conversation/proposals/"+card["id"], headers=HEADERS, json={
+        "operation_id": "review-observation", "expected_version": record["state_version"],
+        "action": "APPROVE",
+    })
+    assert approved.is_success, approved.text
+    record = approved.json()
+    row, = record["snapshot"]["observation_view"]["observations"]
+    assert row["review_state"] == "LINKED"
+    assert row["register_ref"]["revision"] == record["state_version"]
+    assert not row["investigative_eligible"]
+    trace = client.get(url+"/conversation", headers=HEADERS).json()
+    assert trace["knowledge_capture"] == record["snapshot"]["knowledge_capture"]
+    assert trace["observation_view"] == record["snapshot"]["observation_view"]
+    assert client.get(url, headers=HEADERS).json() == record

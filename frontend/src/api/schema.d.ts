@@ -999,10 +999,18 @@ export interface components {
              * @constant
              */
             format: "ppaass-trial-v1";
+            /** Knowledge Capture */
+            knowledge_capture?: {
+                [key: string]: unknown;
+            } | null;
             /** Memory Events */
             memory_events?: {
                 [key: string]: unknown;
             }[];
+            /** Observation View */
+            observation_view?: {
+                [key: string]: unknown;
+            } | null;
             /** Quality */
             quality?: {
                 [key: string]: unknown;

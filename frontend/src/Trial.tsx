@@ -261,6 +261,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
           {view==="knowledge" && <KnowledgeInbox
             key={record.workflow_id+"/"+record.state_version}
             turns={turns} events={record.snapshot.memory_events ?? []} locked={locked}
+            observations={record.snapshot.observation_view}
             formalBlocked={record.snapshot.quality_gate?.allowed===false}
             openQuality={()=>setView("quality")} openCard={openKnowledgeCard}
             openRegister={()=>setView("context")} error={error} blocked={blocked}
@@ -324,6 +325,9 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                   {t.message.slice(span.offset,span.offset+span.length)}
                 </li>)}</ul>
               </details>}
+              {t.observation_context && t.observation_context.total>0 && <p>
+                Obserwacje w kontekście badawczym: {t.observation_context.selected}/{t.observation_context.total}. Nie są zatwierdzonymi ustaleniami.
+              </p>}
               {t.knowledge_context && t.knowledge_context.omitted>0 && <p>
                 Kontekst wiedzy: {t.knowledge_context.selected}/{t.knowledge_context.total}. Pełny rejestr pozostaje dostępny.
               </p>}
