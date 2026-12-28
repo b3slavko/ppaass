@@ -80,7 +80,9 @@ def read_manifest(snapshot, project, analysis):
         "attachments": [],
     })
     if (not isinstance(raw, dict)
-            or set(raw) != {"schema_version", "project_id", "analysis_id", "attachments"}
+            or set(raw) not in ({"schema_version", "project_id", "analysis_id", "attachments"},
+                                {"schema_version", "project_id", "analysis_id", "attachments",
+                                 "run_events"})
             or type(raw["schema_version"]) is not int or raw["schema_version"] != 1
             or (raw["project_id"], raw["analysis_id"]) != (project, analysis)
             or not isinstance(raw["attachments"], list)):
@@ -108,6 +110,10 @@ def read_manifest(snapshot, project, analysis):
             raise fail()
         previous[key] = event
         last_version = version
+    if "run_events" in raw:
+        from app.agent.evidence_synthesis import validate_runs
+
+        validate_runs(raw["run_events"], project, analysis)
     return deepcopy(raw)
 
 

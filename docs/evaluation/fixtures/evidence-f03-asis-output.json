@@ -1,0 +1,56 @@
+{
+  "id": "F03-ASIS-v1",
+  "authorship": "Assistant-authored negative output oracle; frozen before code",
+  "cases": [
+    {
+      "id": "extra_authority",
+      "change": "authority",
+      "expected": "REJECT"
+    },
+    {
+      "id": "foreign_citation",
+      "change": "foreign_citation",
+      "expected": "REJECT"
+    },
+    {
+      "id": "out_of_range",
+      "change": "out_of_range",
+      "expected": "REJECT"
+    },
+    {
+      "id": "missing_target",
+      "change": "missing_target",
+      "expected": "REJECT"
+    },
+    {
+      "id": "duplicate_key",
+      "change": "duplicate_key",
+      "expected": "REJECT"
+    },
+    {
+      "id": "unmarked_field",
+      "change": "unmarked_field",
+      "expected": "REJECT"
+    },
+    {
+      "id": "wrong_task",
+      "change": "wrong_task",
+      "expected": "REJECT"
+    },
+    {
+      "id": "invalid_unicode",
+      "change": "invalid_unicode",
+      "expected": "REJECT"
+    },
+    {
+      "id": "unknown_field",
+      "change": "unknown_field",
+      "expected": "REJECT"
+    },
+    {
+      "id": "duplicate_json_key",
+      "change": "duplicate_json_key",
+      "expected": "REJECT"
+    }
+  ]
+}

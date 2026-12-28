@@ -1,0 +1,127 @@
+"""Explicit V4 MOCK synthesis command, with staged input and CAS finalization."""
+from app.agent.artifacts import now
+from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.evidence_first import check_size, digest, encode, read_manifest, string
+from app.agent.evidence_first_service import _guard, _write_guard, retrieve
+from app.agent.evidence_synthesis import (
+    MAX_RUN_EVENTS,
+    MAX_RUNS,
+    MODEL,
+    PROMPT_VERSION,
+    SCHEMA_VERSION,
+    SYSTEM,
+    FakeEvidenceAdapter,
+    Output,
+    run_identity,
+    validate_output,
+    validate_runs,
+)
+from app.ai.gateway import AIError, AIGateway, TaskModel
+
+
+def synthesize_asis(service, context, workflow_id, version, operation_id, query):
+    """No client-selected adapter/model; no automatic retry or live dispatch.
+
+    Pending attempts are durable. A retry of an interrupted attempt returns
+    its saved pending state, never another invocation.
+    """
+    _guard()
+    string(operation_id, 128)
+    string(query, 1000, empty=True)
+    if operation_id.startswith("v4-finish-"):
+        raise WorkflowPolicyError("Reserved synthesis operation ID.")
+    repo = service.repository
+    record = service.get(workflow_id, context)
+    payload = {"command": "v4_asis_synthesis", "expected_version": version, "query": query}
+    ident = run_identity(record.project_id, record.analysis_id, operation_id)
+    finish_id = "v4-finish-" + digest(ident)
+    finish_payload = {"command": "v4_synthesis_finish", "run_id": ident}
+    replay = repo.replay_record(record, operation_id, payload)
+    if replay is not None:
+        return repo.replay_record(record, finish_id, finish_payload) or replay
+    _write_guard(record, version)
+    if "evidence_first" not in record.snapshot:
+        raise WorkflowPolicyError("No V4 source catalogue.")
+    manifest = read_manifest(record.snapshot, record.project_id, record.analysis_id)
+    events = manifest.setdefault("run_events", [])
+    runs = validate_runs(events, record.project_id, record.analysis_id)
+    if (len(runs) >= MAX_RUNS or len(events) + 2 > MAX_RUN_EVENTS
+            or repo.find_operation(workflow_id, finish_id) is not None):
+        raise WorkflowPolicyError("Synthesis capacity or operation conflict.")
+    pack = retrieve(service, context, workflow_id, version, "AS_IS_DRAFT", query)
+    stage = {
+        "run_id": ident, "operation_id": operation_id, "state_version": version+1,
+        "status": "PENDING", "at": now(), "actor": context.analyst_id, "pack": pack,
+        "model": MODEL, "prompt_version": PROMPT_VERSION, "schema_version": SCHEMA_VERSION,
+    }
+    events.append(stage)
+    snapshot = {**record.snapshot, "evidence_first": manifest}
+    check_size(snapshot)
+    record.snapshot = snapshot
+    repo.save(record, version, operation_id, payload, {})
+    repo.session.rollback()
+
+    reason, output, draft = None, None, None
+    try:
+        # Schema is part of the fake task prompt; local strict validator is
+        # authoritative. Never extend the LIVE task allowlist here.
+        task = TaskModel("EVIDENCE_SYNTHESIS", "fake", MODEL, "", None,
+                         versions=(PROMPT_VERSION, SCHEMA_VERSION))
+        result = AIGateway(adapter=FakeEvidenceAdapter()).invoke(
+            task, SYSTEM + "\nSchema: " + encode(Output.model_json_schema()),
+            encode(pack["context"]),
+        )
+        if (result.provider, result.model, result.prompt_version, result.schema_version) != (
+            "fake", MODEL, PROMPT_VERSION, SCHEMA_VERSION,
+        ):
+            raise WorkflowPolicyError("Unexpected synthesis adapter metadata.")
+        draft = validate_output(pack, result.content)
+        output = result.content
+    except AIError:
+        reason = "ADAPTER_FAILED"
+    except WorkflowPolicyError:
+        reason = "INVALID_OUTPUT"
+
+    current = service.get(workflow_id, context)
+    if current.status == "COMPLETED":
+        raise WorkflowConflict("Synthesis attempt interrupted by workflow completion.")
+    manifest = read_manifest(current.snapshot, current.project_id, current.analysis_id)
+    events = manifest.setdefault("run_events", [])
+    runs = validate_runs(events, current.project_id, current.analysis_id)
+    if ident not in runs or runs[ident][0] != stage or runs[ident][1] is not None:
+        raise WorkflowConflict("Synthesis attempt state changed.")
+    status = "FAILED" if reason else "DRAFT"
+    if current.state_version != version+1:
+        status, reason = "STALE", "WORKFLOW_CHANGED"
+    else:
+        try:
+            fresh = retrieve(service, context, workflow_id, current.state_version,
+                             "AS_IS_DRAFT", query)
+            if (fresh["catalogue_digest"] != pack["catalogue_digest"]
+                    or fresh["context"] != pack["context"]):
+                status, reason = "STALE", "SOURCE_CHANGED"
+        except WorkflowPolicyError:
+            status, reason = "STALE", "SOURCE_CHANGED"
+    if status != "DRAFT":
+        output, draft = None, None
+    else:
+        draft = {**draft, "draft_id": "draft-" + digest(ident), "revision": 1,
+                 "pack_id": pack["pack_id"]}
+    finish = {
+        "run_id": ident, "state_version": current.state_version+1, "at": now(),
+        "status": status, "reason": reason, "output": output,
+        "output_digest": digest(output) if output is not None else None, "draft": draft,
+    }
+    events.append(finish)
+    snapshot = {**current.snapshot, "evidence_first": manifest}
+    try:
+        check_size(snapshot)
+    except WorkflowPolicyError:
+        # Preserve stage and record a bounded failure if full output cannot fit.
+        finish.update(status="FAILED", reason="INVALID_OUTPUT", output=None,
+                      output_digest=None, draft=None)
+        check_size(snapshot)
+    if len(events) > MAX_RUN_EVENTS:
+        raise WorkflowConflict("Synthesis history capacity changed.")
+    current.snapshot = snapshot
+    return repo.save(current, current.state_version, finish_id, finish_payload, {})
