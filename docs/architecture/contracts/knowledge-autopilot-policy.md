@@ -215,9 +215,9 @@ Batch confirmation and deferral use the existing server-validated local commands
 Verification uses mock-only browser tests for compact receipts, explicit batch preview/cancel/confirm, conflict deferral and later review, search, source inspector, correction/history and mobile navigation. No general semantic merging, exact artifact dependency graph, broader auto-admission or measured time savings are implied by this UI.
 
 
-## 13. K-D.1 — expanded B policy (proposed, owner review)
+## 13. K-D.1 — expanded B policy (design accepted; test-gated implementation)
 
-Tracking [#128](https://github.com/b3slavko/ppaass/issues/128), related #121 and #82. The [K-C measurement](../../evaluation/knowledge-autopilot-kc.md) is accepted as evidence, not a productivity pass: 19 → 13 manual approvals (31.58% vs proposed 80%), routine 100%, mixed 25%, conservative 0%. The owner authorized design of expanded B on 2026-12-28. The detailed rules below require review before implementation. Existing v1 remains the running policy. C remains unavailable; no new architecture service, vector store, provider calls, business approval or phase-gate authority is authorized.
+Tracking [#128](https://github.com/b3slavko/ppaass/issues/128), related #121 and #82. The [K-C measurement](../../evaluation/knowledge-autopilot-kc.md) is accepted as evidence, not a productivity pass: 19 → 13 manual approvals (31.58% vs proposed 80%), routine 100%, mixed 25%, conservative 0%. The owner authorized design of expanded B on 2026-12-28. The detailed design was accepted in #129. #130/#131 implement a bounded, test-gated subset; #132 measures it. Existing v1 remains the running policy. C remains unavailable; no new architecture service, vector store, provider calls, business approval or phase-gate authority is authorized.
 
 ### 13.1 Design choice
 
@@ -268,3 +268,8 @@ Use existing exception view, compact receipts and source/history drill-down. Add
 - K-D.3 (6–12h): rerun the pinned K-C comparison and frozen [expanded scenario protocol](../../evaluation/knowledge-autopilot-kd-validation.md), report both original and holdout results with raw numerators, missed conflicts, coverage and unresolved work. Explicit owner decision before changing default v1 to v2 and 82.4.3; if necessary test v2 via test-only scoped configuration while still defaulting v1. Estimates are not commitments.
 
 Success for design: owner-approved matrix, migration/rollback, bounded context and independent test oracle. Success for implementation: all existing tests + KD tests pass, zero unauthorized reserved decisions, silent overwrite, unsupported verified claim, cross-scope or stale-source admission in tested cases; 100% traceability for sampled automatic events; no loss of authoritative records on context omission/overflow; complete audit and replay; explicit unresolved/coverage accounting. Productivity target remains ≥80% fewer manual knowledge-save actions with equal task outcomes, separate review and human-reserved decisions; ≥30% human active time remains unmeasured until authorized sessions. Never optimize by hiding required decisions or moving unresolved work outside the denominator. Missed target → report and owner decision, not a safety relaxation. No participant or LIVE approval inferred.
+
+
+### 13.7 Implementation disposition
+
+See [measured K-D report](../../evaluation/knowledge-autopilot-kd-validation.md) for verified scope, deviations, counts and residual limitations. V2 is test-gated, not generally configurable yet; no external dispatch. Typed grammar, source coverage, independent identity, bounded retrieval and uncertainty handling are implemented within the tested controlled vocabulary. Unchecked prior document/restore associations conservatively defer, freshness is projected UNKNOWN, and precise dependency revalidation is not complete. Original target met, expanded target missed, independent holdout/human time and v2 browser session unmeasured. Owner review remains required for activation and readiness; preserve all proposed safety/metric requirements.
