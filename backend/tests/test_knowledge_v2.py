@@ -138,7 +138,37 @@ def test_variants_and_overlapping_slots():
     )) == Relation.UNKNOWN
 
 
-def test_v2_is_not_activatable_yet(monkeypatch):
+def test_v2_mock_opt_in_and_fail_closed(monkeypatch, tmp_path):
     monkeypatch.setenv("PPAASS_KNOWLEDGE_POLICY_VERSION", "v2")
-    with pytest.raises(ValidationError):
-        Settings(_env_file=None)
+    monkeypatch.setenv("PPAASS_AI_MODE", "mock")
+    monkeypatch.setenv("PPAASS_AI_LIVE_AUTHORIZED", "false")
+    config = Settings(_env_file=None)
+    assert config.knowledge_policy_version == "v2"
+    assert config.knowledge_mode_compatible
+    for changes in ({"ai_mode": "live"}, {"ai_mode": "unknown"},
+                    {"ai_live_authorized": True}):
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, **changes)
+    monkeypatch.delenv("PPAASS_KNOWLEDGE_POLICY_VERSION")
+    env = tmp_path / ".env"
+    env.write_text("PPAASS_KNOWLEDGE_POLICY_VERSION=v2\n", encoding="utf-8")
+    assert Settings(_env_file=env).knowledge_policy_version == "v2"
+    monkeypatch.setenv("PPAASS_KNOWLEDGE_POLICY_VERSION", "v1")
+    assert Settings(_env_file=env).knowledge_policy_version == "v1"
+
+
+def test_v2_live_dispatch_guard_even_after_in_process_mutation():
+    from app.ai.configuration import live_task
+    from app.ai.gateway import AIError
+
+    config = Settings(_env_file=None, knowledge_policy_version="v2",
+                      ai_mode="mock", ai_live_authorized=False)
+    # Defense in depth: no provider task even if test/operator code mutates settings.
+    config.ai_mode = "live"
+    config.ai_live_authorized = True
+    config.ai_data_class = "synthetic"
+    config.openai_api_key = "offline-test-only"
+    for task in ("COACH", "EXTRACTOR", "QUALITY_REVIEW"):
+        with pytest.raises(AIError) as error:
+            live_task(config, task)
+        assert error.value.code == "AI_NOT_CONFIGURED"

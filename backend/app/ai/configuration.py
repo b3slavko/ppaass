@@ -7,7 +7,8 @@ from app.quality.contract import PROMPT, QUALITY_SCHEMA, SCHEMA_VERSION
 
 def live_task(config: Settings, task_type: str) -> TaskModel:
     if (
-        config.ai_mode != "live"
+        config.knowledge_policy_version != "v1"
+        or config.ai_mode != "live"
         or not config.ai_live_authorized
         or config.ai_data_class not in {"synthetic", "test"}
         or config.ai_base_url.rstrip("/") != "https://api.openai.com/v1"

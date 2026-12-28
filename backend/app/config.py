@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,8 +16,8 @@ class Settings(BaseSettings):
     document_max_bytes: int = 20_000_000
     document_max_pages: int = 250
     knowledge_autonomy_profile: Literal["risk_based"] = "risk_based"
-    # Activation is deliberately unavailable until the integration and owner gate.
-    knowledge_policy_version: Literal["v1"] = "v1"
+    # V2 is a controlled MOCK-only opt-in. The default remains v1.
+    knowledge_policy_version: Literal["v1", "v2"] = "v1"
     ai_live_authorized: bool = False
     ai_coach_model: str | None = None
     ai_extractor_model: str | None = None
@@ -43,6 +44,19 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8-sig", env_ignore_empty=False, extra="ignore",
         hide_input_in_errors=True,
     )
+
+    @property
+    def knowledge_mode_compatible(self) -> bool:
+        return self.knowledge_policy_version == "v1" or (
+            self.knowledge_policy_version == "v2"
+            and self.ai_mode == "mock" and self.ai_live_authorized is False
+        )
+
+    @model_validator(mode="after")
+    def validate_knowledge_mode(self):
+        if not self.knowledge_mode_compatible:
+            raise ValueError("Knowledge policy v2 requires MOCK and disabled LIVE authorization.")
+        return self
 
     @classmethod
     def settings_customise_sources(

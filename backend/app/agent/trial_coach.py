@@ -114,6 +114,8 @@ def structured_task(task: TaskModel) -> TaskModel:
 
 
 def readiness() -> str:
+    if not settings.knowledge_mode_compatible:
+        return "AI_NOT_CONFIGURED"
     if settings.ai_mode == "mock":
         return "ready"
     if settings.ai_mode == "live" and not (settings.openai_api_key or "").strip():

@@ -117,6 +117,8 @@ def mock_reply(message, history, activities=()):
 
 
 def apply_turn(service, context, workflow_id, version, operation_id, data, turn_id=None):
+    if not settings.knowledge_mode_compatible:
+        raise WorkflowPolicyError("Incompatible knowledge policy and AI mode.")
     repo = service.repository
     record = service.get(workflow_id, context)
     memory_edit = any(
@@ -205,6 +207,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
                 "id": confirmation_id, "operation_id": operation_id,
                 "state_version": version + 1, "started_at": stamp["at"], "finished_at": now(),
                 "duration_ms": 0, "mode": settings.ai_mode, "message": message,
+                "knowledge_policy_version": settings.knowledge_policy_version,
                 "reply": reply,
                 "error_code": None, "outcome": "success", "warnings": [], "provider": "register",
                 "model": "local", "prompt_version": "knowledge-confirm-v1",
@@ -297,6 +300,7 @@ def apply_turn(service, context, workflow_id, version, operation_id, data, turn_
             "id": str(uuid4()), "operation_id": operation_id, "state_version": version + 1,
             "started_at": started, "finished_at": now(), "duration_ms": elapsed,
             "mode": mode, "message": message, "reply": reply,
+            "knowledge_policy_version": settings.knowledge_policy_version,
             "finding_requested": finding_requested,
             "error_code": failure, "diagnostic": diagnostic, "warnings": list(result.warnings),
             "outcome": "failed" if failure else ("partial" if result.warnings else "success"),

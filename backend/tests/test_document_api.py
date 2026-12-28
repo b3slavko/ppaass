@@ -2399,3 +2399,44 @@ def test_v2_unclassified_omitted_clause_prevents_partial_admission(document_api,
     })
     assert result.is_success
     assert not result.json()["snapshot"].get("memory_events")
+
+
+def test_v2_mock_configuration_audit_and_rollback(document_api, monkeypatch):
+    from app.config import Settings
+
+    config = Settings(_env_file=None, knowledge_policy_version="v2",
+                      ai_mode="mock", ai_live_authorized=False)
+    monkeypatch.setattr(settings, "knowledge_policy_version", config.knowledge_policy_version)
+    monkeypatch.setattr(settings, "ai_mode", config.ai_mode)
+    monkeypatch.setattr(settings, "ai_live_authorized", config.ai_live_authorized)
+    url, record = start_workflow()
+    payload = {"operation_id": "v2-config", "expected_version": record["state_version"],
+               "message": "Nie ustalono identyfikatora zgłoszenia."}
+    response = client.post(url+"/conversation", headers=HEADERS, json=payload)
+    assert response.is_success, response.text
+    record = response.json()
+    snap = record["snapshot"]
+    assert snap["turns"][-1]["knowledge_policy_version"] == "v2"
+    assert snap["turns"][-1]["invocation"] is None
+    original = snap["memory_events"]
+    assert original[0]["status"] == "OPEN"
+    assert original[0]["knowledge_policy"]["schema_version"] == 2
+
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    denied = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "incompatible", "expected_version": record["state_version"],
+        "message": "Kanał zgłoszenia to telefon.",
+    })
+    assert denied.status_code == 422
+    assert client.get(url, headers=HEADERS).json() == record
+
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v1")
+    response = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "rollback-v1", "expected_version": record["state_version"],
+        "message": "Pytanie o proces",
+    })
+    assert response.is_success, response.text
+    snap = response.json()["snapshot"]
+    assert snap["turns"][-1]["knowledge_policy_version"] == "v1"
+    assert snap["memory_events"] == original
