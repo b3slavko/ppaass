@@ -7,6 +7,7 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.knowledge_capture_intake import document_capture
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
 from app.agent.knowledge_v2 import Relation, compare_identity, identity_for_review
@@ -286,14 +287,18 @@ def _finish_review(service, context, workflow_id, turn, candidates):
         turns = domain.snapshot["turns"]
         index = next(i for i, item in enumerate(turns) if item["id"] == turn["id"])
         events = domain.snapshot.get("memory_events", [])
-        cards = []
+        cards, suppressed = [], []
+        capture_v3 = (settings.knowledge_policy_version == "v3"
+                      and turn.get("knowledge_policy_version") == "v3")
         active_ids = {event["entry_id"] for event in register(events).values()
                       if event["status"] != "WITHDRAWN"}
         for proposal, passage in candidates:
             # The register can change while the provider runs. Drop obsolete targeting.
             if proposal.target_id and proposal.target_id not in active_ids:
                 proposal.target_id = 0
-            for card in prepare(events, [proposal]):
+            aliases = [] if capture_v3 else None
+            prepared = prepare(events, [proposal], suppressed=aliases)
+            for card in [*prepared, *(aliases or [])]:
                 card["source"] = {key: turn["source_review"][key] for key in
                                   ("document_id", "version_id", "version_number",
                                    "checksum_sha256", "filename")}
@@ -301,13 +306,15 @@ def _finish_review(service, context, workflow_id, turn, candidates):
                     number=passage["number"], location=passage["location"],
                     offset=passage["offset"] + passage["text"].index(proposal.quote),
                 )
-                cards.append(card)
+                (suppressed if card.get("capture_only") else cards).append(card)
         # Rebuild a fresh turn on every optimistic retry, never reuse a previous
         # attempt's resolution. Auto-admission is forbidden after intervening writes.
         finished = {**turn, "proposals": cards}
+        if suppressed:
+            finished["capture_only_candidates"] = suppressed
         turns[index] = finished
         finish_id = str(uuid4())
-        v2 = settings.knowledge_policy_version == "v2"
+        v2 = settings.knowledge_policy_version in ("v2", "v3")
         typed_partition = turn["source_review"].get("partition_version") == "lines-v2"
         if (finished["outcome"] == "success" and current.state_version == turn["state_version"]
                 and cards and (v2 and typed_partition or not typed_partition
@@ -327,6 +334,10 @@ def _finish_review(service, context, workflow_id, turn, candidates):
                         f"Automatyczne operacje wiedzy: {count}. "
                         "Informacje robocze, niepotwierdzone."
                     )
+        if capture_v3:
+            document_capture(repo, domain, finished, current, context.analyst_id, {
+                "state_version": current.state_version+1, "operation_id": finish_id, "at": now(),
+            }, source_parts_v2 if typed_partition else source_parts)
         current.snapshot = domain.snapshot
         try:
             return repo.save(current, current.state_version, finish_id,
@@ -380,7 +391,7 @@ def review_source(service, context, workflow_id, version, operation_id, data):
         context.project_id, data["document_id"], data["version_id"],
     )
     partition_version = (matches[0]["source_review"].get("partition_version", "v1")
-                         if matches else ("lines-v2" if settings.knowledge_policy_version == "v2"
+                         if matches else ("lines-v2" if settings.knowledge_policy_version in ("v2", "v3")
                                           else "v1"))
     parts = source_parts_v2 if partition_version == "lines-v2" else source_parts
     passages, part_count = None, 0
