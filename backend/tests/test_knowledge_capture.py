@@ -209,3 +209,23 @@ def test_v3_external_config_remains_rejected(monkeypatch):
     monkeypatch.setenv("PPAASS_KNOWLEDGE_POLICY_VERSION", "v3")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_source_content_and_coverage_tampering():
+    first = capture()
+    ctx = replace(CTX, state_version=5, expected_version=5)
+    stamp = {**STAMP, "state_version": 6, "operation_id": "changed"}
+    with pytest.raises(WorkflowConflict):
+        capture(first, source=replace(SOURCE, text=TEXT+" Dodatkowy tekst."),
+                cards=(replace(CARD, proposal_id="another"),), ctx=ctx, stamp=stamp)
+    bad = deepcopy(first)
+    bad["knowledge_capture"]["coverage"][0]["source"]["context_digest"] = "0"*64
+    with pytest.raises(WorkflowPolicyError):
+        read_capture(bad, "p", "a")
+
+
+def test_unknown_warning_payload_is_not_persisted():
+    result = capture(warnings=("untrusted model payload",))
+    coverage, = result["knowledge_capture"]["coverage"]
+    assert coverage["warnings"] == ["OTHER_WARNING"]
+    assert coverage["status"] == "PARTIAL"
