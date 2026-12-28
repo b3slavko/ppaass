@@ -191,7 +191,7 @@ class DurableRunBudget:
             raise denied()
         return OperationBudget(self, operation_id)
 
-    def _reserve(self, operation_id):
+    def _reserve(self, operation_id, context_digest=None):
         with self._lock:
             if operation_id not in self._consent.operation_ids:
                 raise denied()
@@ -205,7 +205,8 @@ class DurableRunBudget:
             try:
                 _exclusive_json(path, {"operation_id": operation_id,
                                        "ordinal": self._used+1,
-                                       "reserved_at": self._clock().isoformat()})
+                                       "reserved_at": self._clock().isoformat(),
+                                       "context_sha256": context_digest})
             except OSError:
                 self._stopped = True
                 raise AIError("V4_JOURNAL_IO", "Reservation journal write failed.") from None
@@ -259,7 +260,7 @@ class OperationBudget:
             raise denied()
 
     def reserve(self):
-        self._run._reserve(self.operation_id)
+        self._run._reserve(self.operation_id, self.context_digest)
 
     def stop(self):
         self._run.stop()
