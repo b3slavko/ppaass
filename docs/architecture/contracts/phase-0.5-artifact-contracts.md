@@ -4,6 +4,8 @@ Status: proposed implementation contract refinement; owner review required. Rela
 
 > **K-A follow-up (accepted in PR #122, #121):** [Knowledge Autopilot policy](knowledge-autopilot-policy.md) specifies the proposed operational-admission and exception-first extension under revised ADR-0003. Existing explicit artifact confirmations, formal gates and current implementation contracts remain unchanged until the owner accepts the detailed design and K-B delivers the reviewed changes. Operational admission is not CONFIRMED.
 
+> **K-E proposal (#138):** [Capture contract](knowledge-capture-contract.md) extends Project Memory with non-authoritative observations and advisory relations, subject to owner approval. These are not authoritative artifact references or formal gate inputs; the existing artifact contract remains unchanged.
+
 ## 1. Ownership and data contract
 
 AGT-01 orchestrates commands; AGT-03 owns transactional snapshot persistence; AGT-11 owns analyst decisions; AGT-12 mediates knowledge access. QLT owns assessment, DOC owns immutable source resolution, AI owns provider calls. No new container or project-wide memory.
