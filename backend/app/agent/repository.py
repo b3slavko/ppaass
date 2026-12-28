@@ -75,6 +75,12 @@ class WorkflowRepository:
 
             read_capture(record.snapshot, record.project_id, record.analysis_id)
             check_snapshot_size(record.snapshot)
+        if "evidence_first" in record.snapshot:
+            from app.agent.evidence_first import check_size, read_manifest
+
+            read_manifest(record.snapshot, record.project_id, record.analysis_id)
+            if settings.knowledge_policy_version == "v4":
+                check_size(record.snapshot)
         values = {
             "snapshot": record.snapshot,
             "status": record.status,

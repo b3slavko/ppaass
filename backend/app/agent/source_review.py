@@ -361,6 +361,8 @@ def _finish_review(service, context, workflow_id, turn, candidates):
 
 
 def review_source(service, context, workflow_id, version, operation_id, data):
+    if settings.knowledge_policy_version == "v4":
+        raise WorkflowPolicyError("Use V4 source attachment and explicit synthesis.")
     if not settings.knowledge_mode_compatible:
         raise WorkflowPolicyError("Incompatible knowledge policy and AI mode.")
     repo = service.repository

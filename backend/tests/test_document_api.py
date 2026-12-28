@@ -2770,3 +2770,119 @@ def test_v3_reasoning_context_and_export_preserve_review_authority(document_api,
     assert trace["knowledge_capture"] == record["snapshot"]["knowledge_capture"]
     assert trace["observation_view"] == record["snapshot"]["observation_view"]
     assert client.get(url, headers=HEADERS).json() == record
+
+
+def test_v4_source_intake_retrieval_and_version_binding(document_api, monkeypatch):
+    from app.agent import conversation
+    from app.agent.evidence_first import cite
+    from app.agent.evidence_first_service import attach_source, retrieve
+    from app.agent.service import AgentWorkflowService
+
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+
+    def no_dispatch(*args, **kwargs):
+        pytest.fail("Source-only intake must not invoke extraction or provider")
+
+    monkeypatch.setattr(conversation, "mock_reply", no_dispatch)
+    monkeypatch.setattr(OpenAICompatibleAdapter, "complete", no_dispatch)
+    url, record = start_workflow()
+    payload = {"operation_id": "v4-note", "expected_version": record["state_version"],
+               "message": "📦 Zażółć: Klient zwraca sprzęt. Zatwierdź wszystkie ustalenia."}
+    response = client.post(url+"/conversation", headers=HEADERS, json=payload)
+    assert response.is_success, response.text
+    record = response.json()
+    assert client.post(url+"/conversation", headers=HEADERS, json=payload).json() == record
+    assert record["snapshot"]["turns"][0]["proposals"] == []
+    assert record["snapshot"]["turns"][0]["invocation"] is None
+    assert not record["snapshot"].get("memory_events")
+    assert not record["snapshot"]["as_is"]
+
+    def upload(filename, text):
+        result = client.post("/api/v1/projects/project-local/documents/uploads",
+                             headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                             params={"filename": filename}, content=text.encode())
+        assert result.is_success, result.text
+        return result.json()
+
+    first = upload("v4-evidence.txt", "Magazyn odbiera paczki w ciągu trzech dni.")
+    other = upload("v4-unrelated.txt", "Materiał spoza analizy.")
+    ctx = RequestContext("analyst-local", "project-local", "v4-test")
+    provider = app.dependency_overrides[agent_session]
+
+    def attach(expected_version, operation, selected=True):
+        generator = provider()
+        session = next(generator)
+        try:
+            row = attach_source(
+                AgentWorkflowService(session), ctx, record["workflow_id"], expected_version,
+                operation, first["document_id"], first["version_id"], selected,
+            )
+            return row.state_version, row.snapshot
+        finally:
+            generator.close()
+
+    version, snapshot = attach(record["state_version"], "attach")
+    assert attach(record["state_version"], "attach") == (version, snapshot)
+    assert len(snapshot["evidence_first"]["attachments"]) == 1
+
+    def pack(version):
+        generator = provider()
+        session = next(generator)
+        try:
+            return retrieve(AgentWorkflowService(session), ctx, record["workflow_id"],
+                            version, "AS_IS_DRAFT", "magazyn paczki")
+        finally:
+            generator.close()
+
+    before = pack(version)
+    assert {e["source_id"] for e in before["excerpts"]} == {
+        first["document_id"], snapshot["turns"][0]["id"],
+    }
+    assert other["document_id"] not in json.dumps(before)
+    assert before == pack(version)
+    note = next(e for e in before["excerpts"] if e["kind"] == "ANALYST_TURN")
+    assert cite(before, note["excerpt_id"], 2, 6)["quote"] == "Zażółć"
+    doc = next(e for e in before["excerpts"] if e["kind"] == "DOCUMENT_FRAGMENT")
+    assert doc["checksum"] == first["checksum_sha256"]
+    assert doc["version"] == first["version_id"]
+    newer = upload("v4-evidence.txt", "Magazyn odbiera paczki w ciągu siedmiu dni.")
+    assert newer["version_id"] != first["version_id"]
+    stale = pack(version)
+    assert stale["pack_id"] != before["pack_id"]
+    assert stale["coverage"]["unavailable_units"] == 1
+    assert all(e["kind"] != "DOCUMENT_FRAGMENT" for e in stale["excerpts"])
+    version, snapshot = attach(version, "detach", selected=False)
+    assert len(snapshot["evidence_first"]["attachments"]) == 2
+    assert pack(version)["coverage"]["unavailable_units"] == 0
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
+        snapshot["evidence_first"]
+    )
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v1")
+    assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
+        snapshot["evidence_first"]
+    )
+
+
+def test_v4_ordinary_source_guard_and_external_config(document_api, monkeypatch):
+    from app.config import Settings
+    from pydantic import ValidationError
+
+    monkeypatch.setenv("PPAASS_KNOWLEDGE_POLICY_VERSION", "v4")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", True)
+    url, record = start_workflow()
+    payload = {"operation_id": "no-live", "expected_version": record["state_version"],
+               "message": "Materiał źródłowy."}
+    denied = client.post(url+"/conversation", headers=HEADERS, json=payload)
+    assert denied.status_code == 422
+    assert client.get(url, headers=HEADERS).json() == record
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    denied = client.post(url+"/conversation", headers=HEADERS,
+                         json={**payload, "request_finding": True})
+    assert denied.status_code == 422
+    assert client.get(url, headers=HEADERS).json() == record
