@@ -11,7 +11,7 @@ export type ObservationView = {
     review_state:string; review_required:boolean; investigative_eligible:boolean;
     source:{kind:string; source_id:string; version:string; offset:number|null; length:number|null};
     register_ref:{entry_id:number; revision:number}|null; pending_proposal_ids:string[];
-    proposal_ids:string[]}>;
+    proposal_ids:string[]; source_context:string|null; source_verified_at_read:boolean}>;
   relations:Array<{relation_id:string; left_id:string; right_id:string; kind:string; status:string}>;
   coverage:Array<{coverage_id:string; status:string; expected_units:number; processed_units:number}>;
 };
