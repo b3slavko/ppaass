@@ -86,7 +86,7 @@ export function KnowledgeInbox({turns,events,observations,locked,formalBlocked,o
       <Button variant="secondary" onClick={openQuality}>Sprawdź formalne wymagania</Button>
     </div>}
     {!pending.length && !unresolved.length && <p>Brak otwartych propozycji. Możesz kontynuować analizę.</p>}
-    {observations && <details className="knowledge-group">
+    {observations && <details className="knowledge-group" open={observations.relations.some(r=>r.kind==="POSSIBLE_CONFLICT" && r.status==="ACTIVE") || undefined}>
       <summary>Zarejestrowane obserwacje ({observations.observations.length}) — nie są zatwierdzonymi faktami</summary>
       <p>Rejestracja nie zastępuje rozstrzygnięcia. Cytat i interpretacja mogą się różnić.</p>
       <p>{observations.observations.filter(o=>o.review_required).length} obserwacji z otwartym przeglądem lub relacją ·
@@ -99,6 +99,8 @@ export function KnowledgeInbox({turns,events,observations,locked,formalBlocked,o
             {" · "}{o.review_state==="REJECTED" ? "Odrzucone" : o.review_state==="HISTORICAL_LINK" ? "Historyczne powiązanie" :
               o.review_state==="LINKED" ? "Powiązane z rejestrem" : "Sprawdź stan przeglądu"}
             {o.freshness!=="CURRENT_SOURCE" && " · Źródło nieaktualne lub nieustalone"}</small>
+          {o.source_context!==null && <details><summary>Treść źródłowa</summary><p>{o.source_context}</p></details>}
+          {!o.source_verified_at_read && <small>Źródło niezweryfikowane podczas odczytu.</small>}
           <small>Źródło: {o.source.kind==="DOCUMENT_VERSION" ? "dokument" : "rozmowa"} · wersja {o.source.version}</small>
           {o.proposal_ids[0] && turns.some(t=>t.proposals?.some(p=>p.id===o.proposal_ids[0])) &&
             <Button variant="secondary" onClick={()=>openCard(o.proposal_ids[0])}>Źródło obserwacji · {o.topic}</Button>}
