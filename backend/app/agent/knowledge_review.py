@@ -37,12 +37,21 @@ def _has_pending_conflict(snapshot, entry):
     slot = routine_slot(entry["text"])
     v2 = entry.get("knowledge_policy", {}).get("schema_version") == 2
     typed = identity_for_review(entry["text"]) if v2 else None
+    if v2:
+        for other in register(snapshot.get("memory_events", [])).values():
+            if (other["entry_id"] == entry["entry_id"] or other["status"] == "WITHDRAWN"
+                    or other["area"] == "ANALYSIS"):
+                continue
+            relation = compare_identity(typed, identity_for_review(other["text"]))
+            if relation != Relation.INDEPENDENT:
+                return True
     for turn in snapshot.get("turns", []):
         for card in turn.get("proposals", []):
             if card.get("resolution") or area_of(card) == "ANALYSIS":
                 continue
             if v2:
-                if compare_identity(typed, identity_for_review(card["text"])) != Relation.INDEPENDENT:
+                relation = compare_identity(typed, identity_for_review(card["text"]))
+                if relation != Relation.INDEPENDENT:
                     return True
             else:
                 other_slot = routine_slot(card["text"])
