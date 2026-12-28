@@ -186,3 +186,70 @@ def import_draft(service, context, workflow_id, version, operation_id,
     check_size(domain.snapshot)
     record.snapshot = domain.snapshot
     return repo.save(record, version, operation_id, payload, {})
+
+
+def check_import_freshness(service, record, *, target=None):
+    """Fail closed for live imported dependencies, even after compatible rollback.
+
+    No mutation or new authority. Original source catalogue and prior constraints
+    must remain current; later confirmed artifacts do not invalidate earlier work
+    merely by being added. Stale imported items need explicit replacement.
+    """
+    if "evidence_first" not in record.snapshot:
+        return
+    from app.agent.evidence_first_service import _mandatory, _prerequisites, resolve_pack
+
+    manifest = read_manifest(record.snapshot, record.project_id, record.analysis_id)
+    imports = manifest.get("import_events", [])
+    if not imports:
+        return
+    domain = ArtifactSnapshot(record.snapshot, record.analyst_id)
+    drafts = draft_runs(manifest, record.project_id, record.analysis_id)
+    by_artifact = {(r["kind"], r["id"]): event for event in imports for r in event["artifacts"]}
+    queue = [target] if target else list(by_artifact)
+    seen, checked = set(), set()
+    source_digest = None
+    mandatory = _mandatory(record.snapshot)
+    while queue:
+        key = queue.pop()
+        if key in seen:
+            continue
+        seen.add(key)
+        artifact = domain.get(*key)
+        if artifact["status"] in ("REJECTED", "SUPERSEDED"):
+            if target == key:
+                raise WorkflowPolicyError("Inactive imported artifact.")
+            continue
+        for kind, field in (("AS_IS", "activity_ids"), ("BUSINESS_FINDING", "finding_ids"),
+                            ("AS_IS", "as_is_ids"), ("RECOMMENDATION", "recommendation_ids")):
+            queue.extend((kind, ref) for ref in artifact.get(field, []))
+        event = by_artifact.get(key)
+        if not event or event["draft_id"] in checked:
+            continue
+        checked.add(event["draft_id"])
+        pack = drafts[event["draft_id"]][0]["pack"]
+        if source_digest is None:
+            current = resolve_pack(service, record, "AS_IS_DRAFT", "", sources_only=True)
+            if current["coverage"]["unavailable_units"]:
+                raise WorkflowPolicyError("Imported evidence source unavailable.")
+            source_digest = current["catalogue_digest"]
+        if source_digest != pack["catalogue_digest"]:
+            raise WorkflowPolicyError("Imported evidence is stale; replace the draft.")
+        original = pack["context"]["mandatory"]
+        constraints = ("SCOPE", "REGISTER")
+        if ([r for r in original if r["kind"] in constraints]
+                != [r for r in mandatory if r["kind"] in constraints]):
+            raise WorkflowPolicyError("Imported draft constraints changed.")
+        if any(r not in mandatory for r in original
+               if r["kind"] not in (*constraints, "SYNTHESIS_PREREQUISITE")):
+            raise WorkflowPolicyError("Imported draft authoritative dependency changed.")
+        prerequisites = _prerequisites(record.snapshot, pack["task"])
+        for old in original:
+            if old["kind"] != "SYNTHESIS_PREREQUISITE":
+                continue
+            if not any(all(old[k] == ref[k] for k in old if k != "status")
+                       and (old["status"] == ref["status"]
+                            or old["status"] == "DRAFT" and ref["status"] == "CONFIRMED")
+                       for ref in prerequisites):
+                raise WorkflowPolicyError("Imported draft prerequisite changed.")
+            queue.append((old["artifact_kind"], old["artifact_id"]))
