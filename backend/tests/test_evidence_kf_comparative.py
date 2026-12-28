@@ -176,7 +176,8 @@ def test_f01_paired_task(monkeypatch):
     for ident in ("D1", "D2"):
         upload = client.post("/api/v1/projects/project-local/documents/uploads",
                              headers={**HEADERS, "Content-Type": "application/octet-stream"},
-                             params={"filename": f"kf-{ident}.txt"}, content=sources[ident].encode())
+                             params={"filename": f"kf-{ident}.txt"},
+                             content=sources[ident].encode())
         counts["source_upload"] += 1
         assert upload.is_success, upload.text
         source = upload.json()
@@ -303,7 +304,8 @@ def test_f01_paired_task(monkeypatch):
     report = {
         "case": case["id"], "profile": profile, "fixture_sha256": hashlib.sha256(raw).hexdigest(),
         "counts": dict(counts), "calls": dict(calls), "warnings": dict(warnings),
-        "source_bytes": sum(len(t.encode()) for t in sources.values()), "source_units": len(sources),
+        "source_bytes": sum(len(t.encode()) for t in sources.values()),
+        "source_units": len(sources),
         "first_importable_draft_requests": first_draft_requests,
         "active_register": len(active), "pending_cards": sum(not c["resolution"] for c in cards),
         "draft_items": sum(len(d["items"]) for d in drafts) if drafts else None,
