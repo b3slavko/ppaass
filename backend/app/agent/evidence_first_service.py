@@ -159,10 +159,13 @@ def _prerequisites(snapshot, task):
         "BUSINESS_FINDING", "business_findings",
     )
     allowed = ("DRAFT", "CONFIRMED") if findings else ("CONFIRMED",)
+    fields = ("label", "role", "order", "transitions", "unknowns") if findings else (
+        "problem", "cause_hypothesis", "impact", "activity_ids", "support_status",
+    )
     refs = [
         {"kind": "SYNTHESIS_PREREQUISITE", "artifact_kind": kind,
          "artifact_id": item["id"], "revision": item["revision"],
-         "status": item["status"], "data": item["data"]}
+         "status": item["status"], "data": {key: item[key] for key in fields}}
         for item in snapshot.get(collection, []) if item["status"] in allowed
     ]
     if not refs:
