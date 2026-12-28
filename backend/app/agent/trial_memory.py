@@ -137,6 +137,12 @@ def _encode_entries(entries) -> str:
                     if ("human_confirmation" in event
                             or event.get("knowledge_policy", {}).get("schema_version") == 2):
                         entry["epistemic_state"] = dimensions["epistemic_state"]
+                    if event.get("knowledge_policy", {}).get("schema_version") == 2:
+                        metadata = event["knowledge_policy"]
+                        entry["freshness"] = ("UNKNOWN" if event.get("restored_from")
+                                              or metadata["source_ref"]["origin"] == "DOCUMENT"
+                                              else dimensions["freshness"])
+                        entry["allowed_uses"] = metadata["allowed_uses"]
                 except ValueError as exc:
                     raise WorkflowPolicyError("Invalid knowledge policy record.") from exc
             active.setdefault(event["area"], {})[event["topic"]] = entry
