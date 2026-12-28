@@ -1,6 +1,6 @@
 # ADR-0008: Evidence-First Knowledge Management (V4)
 
-- **Status:** Proposed detailed architecture; direction explicitly selected by owner on 2026-12-28.
+- **Status:** Accepted (owner approved PR #145; merged d9b33cd, 2026-12-28).
 - **Decision owner:** Project owner
 - **Tracking:** #144, parent #82; prior experiments #121/#133/#138.
 - **Related:** [ADR-0003](ADR-0003-structured-project-memory.md), [ADR-0007](ADR-0007-knowledge-capture-and-governance.md), [ADR-0002](ADR-0002-deterministic-quality-engine.md), [ADR-0005](ADR-0005-central-ai-gateway.md), [ADR-0006](ADR-0006-trial-extraction.md).
@@ -9,7 +9,7 @@
 
 [K-E](../../evaluation/knowledge-ke-validation.md) captured 95/95 valid candidates and retained traceability for 84/84 sampled active register claims, but yielded no additional manual-save reduction over v2; E2 quarantined all 16 observations. This is evidence from fixed-card MOCK tests, not actual analyst productivity or semantic LLM performance. Owner closed #138 as an experiment with unmet targets, discontinued further observation-centric development and selected Evidence-First as the sole V4 direction. No parallel V4-A or further v3 optimization.
 
-## Proposed detailed decision
+## Decision
 
 Keep source occurrences and explicit authorized decisions as durable records; derive task-specific working knowledge and versioned draft artifacts from retrieved source material, rather than requiring every interpretation to first enter an approved register. Source attribution establishes what was recorded, not its factual truth or organizational approval. Existing authoritative decisions, confirmed artifacts and deterministic gates retain their meaning.
 
@@ -42,9 +42,9 @@ A. Further extend v3 observation-centric admission: rejected for this increment 
 
 Potential benefit is less per-item review and more useful drafts, not proven savings. Risks include hallucinated synthesis, retrieval omissions, missed conflicts, stale artifacts, larger context/cost and overbroad artifact approvals. Mitigate with exact provenance, explicit uncertainty, versioned evidence packs, independent validation, visible exceptions and unchanged formal gates. Test equivalent task outcomes and mandatory decisions; distinguish storage, review, actual resolution, rework and human time. K-F.1 must review detailed source identity, retrieval, authority matrix, AI task/prompt/schema, compatibility and test oracle before implementation. This ADR does not authorize implementation of unreviewed details, activation or real data/provider dispatch.
 
-ADR-0003/0007 remain accepted historical and compatible boundaries; the observation-centric workflow is frozen for V1–V3. Upon detailed V4 approval, explicitly record which lifecycle clauses are superseded for V4 only, without rewriting legacy semantics.
+ADR-0003/0007 remain accepted historical and compatible boundaries; the observation-centric workflow is frozen for V1–V3. The V4-only lifecycle replacement below is accepted; legacy semantics remain unchanged.
 
 
 ## Detailed proposal for acceptance (K-F.1)
 
-See [V4 contract](../contracts/evidence-first-v4-contract.md) and [validation protocol](../../evaluation/evidence-first-v4-validation.md). Recommend lexical/metadata retrieval, explicitly attached immutable source versions and analyst turns, zero-call source-only ordinary intake, one explicitly requested independently versioned synthesis task using the existing gateway and fake adapter, AS-IS first. Import selected draft items atomically as DRAFT only; preserve existing formal artifact and business decision commands. For V4 only, replace the pre-use observation-admission workflow of ADR-0003/0007 and the automatic extraction routing of ADR-0006 with source intake and explicit task synthesis; do not alter V1–V3 behavior, existing approved entries, human authority or gates. This lifecycle/routing change, provisional budgets, and detailed contract await owner acceptance. No extra LIVE authorization.
+See [V4 contract](../contracts/evidence-first-v4-contract.md) and [validation protocol](../../evaluation/evidence-first-v4-validation.md). Recommend lexical/metadata retrieval, explicitly attached immutable source versions and analyst turns, zero-call source-only ordinary intake, one explicitly requested independently versioned synthesis task using the existing gateway and fake adapter, AS-IS first. Import selected draft items atomically as DRAFT only; preserve existing formal artifact and business decision commands. For V4 only, replace the pre-use observation-admission workflow of ADR-0003/0007 and the automatic extraction routing of ADR-0006 with source intake and explicit task synthesis; do not alter V1–V3 behavior, existing approved entries, human authority or gates. This lifecycle/routing change, provisional budgets and detailed contract were accepted in #145; implementation is phased. No extra LIVE authorization.
