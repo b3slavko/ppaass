@@ -35,6 +35,7 @@ def observation_view(snapshot, project_id, analysis_id):
         handles = sorted(aliases.get(identity, []))
         pending, actions, references = [], [], []
         source_verified = False
+        source_context = None
         for handle in handles:
             pair = cards.get(handle)
             if pair is None:
@@ -48,9 +49,10 @@ def observation_view(snapshot, project_id, analysis_id):
                     and ref["version"] == str(turn["state_version"])
                     and ref["context_digest"] == _digest(turn["message"])):
                 source_verified = True
+                source_context = turn["message"]
             if card.get("capture_only"):
                 old_id, old_version = card["existing_entry_id"], card["existing_entry_version"]
-                historical = [e for e in events if e["entry_id"] == old_id
+                historical = [e for e in events if e.get("entry_id", e["state_version"]) == old_id
                               and e["state_version"] == old_version and e["text"] == card["text"]]
                 if len(historical) == 1:
                     references.append((old_id, old_version))
@@ -99,6 +101,7 @@ def observation_view(snapshot, project_id, analysis_id):
             **event, "review_state": state, "review_required": review_required,
             "register_ref": register_ref, "pending_proposal_ids": pending,
             "proposal_ids": handles, "source_verified_at_read": source_verified,
+            "source_context": source_context,
             "investigative_eligible": eligible,
         })
     return {"observations": observations, "relations": relations,
