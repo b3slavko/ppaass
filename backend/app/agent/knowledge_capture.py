@@ -396,6 +396,11 @@ def _prepare(snapshot, ctx, stamp, fingerprint):
     return deepcopy(data), latest, False
 
 
+def check_snapshot_size(snapshot):
+    if len(_encoded(snapshot)) > MAX_SNAPSHOT_BYTES:
+        raise WorkflowPolicyError("Knowledge snapshot capacity exceeded.")
+
+
 def _finish(snapshot, data, ctx, stamp, fingerprint, kind):
     data["operations"][stamp["operation_id"]] = {
         "fingerprint": fingerprint, "state_version": stamp["state_version"], "kind": kind,
@@ -404,11 +409,11 @@ def _finish(snapshot, data, ctx, stamp, fingerprint, kind):
     latest = read_capture(result, ctx.project_id, ctx.analysis_id)
     if (len(latest) > MAX_OBSERVATIONS or len(data["events"]) > MAX_EVENTS
             or len(data["relations"]) > MAX_RELATIONS or len(data["coverage"]) > MAX_EVENTS
-            or len(data["operations"]) > MAX_EVENTS or len(data["proposal_links"]) > MAX_EVENTS
-            or len(_encoded(result)) > MAX_SNAPSHOT_BYTES):
+            or len(data["operations"]) > MAX_EVENTS or len(data["proposal_links"]) > MAX_EVENTS):
         raise WorkflowPolicyError(
             "Knowledge capture capacity exceeded; preserve source and review."
         )
+    check_snapshot_size(result)
     return result
 
 
