@@ -11,7 +11,7 @@
             "type": "string"
           },
           "order": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Order",
             "type": "integer"
           },
@@ -55,7 +55,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -97,7 +97,7 @@
             "title": "Data"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -141,12 +141,12 @@
             "type": "string"
           },
           "expected_revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Revision",
             "type": "integer"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -210,12 +210,12 @@
             "title": "Data"
           },
           "expected_revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Revision",
             "type": "integer"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -251,7 +251,7 @@
             "type": "string"
           },
           "revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Revision",
             "type": "integer"
           }
@@ -386,7 +386,7 @@
             "type": "array"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -417,7 +417,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -439,7 +439,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -479,7 +479,7 @@
             "type": "string"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -520,12 +520,12 @@
             "type": "string"
           },
           "expected_revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Revision",
             "type": "integer"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -546,8 +546,8 @@
           },
           "orders": {
             "additionalProperties": {
-              "maximum": 10000,
-              "minimum": 1,
+              "maximum": 10000.0,
+              "minimum": 1.0,
               "type": "integer"
             },
             "maxProperties": 12,
@@ -575,7 +575,7 @@
             "type": "string"
           },
           "page_number": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Page Number",
             "type": "integer"
           },
@@ -598,7 +598,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -746,7 +746,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -809,7 +809,7 @@
             "type": "string"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -931,7 +931,7 @@
             "title": "Category"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -972,7 +972,7 @@
           "target_id": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -984,7 +984,7 @@
           "target_version": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1035,7 +1035,7 @@
           "entry_id": {
             "anyOf": [
               {
-                "minimum": 1,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -1045,7 +1045,7 @@
             "title": "Entry Id"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1056,7 +1056,7 @@
             "type": "string"
           },
           "restore_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Restore Version",
             "type": "integer"
           }
@@ -1082,7 +1082,7 @@
             "type": "string"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1116,7 +1116,7 @@
             "type": "boolean"
           },
           "expected_revision": {
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Expected Revision",
             "type": "integer"
           },
@@ -1150,12 +1150,12 @@
         "additionalProperties": false,
         "properties": {
           "expected_revision": {
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Expected Revision",
             "type": "integer"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1203,12 +1203,12 @@
             "type": "string"
           },
           "expected_revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Revision",
             "type": "integer"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1219,7 +1219,7 @@
             "type": "string"
           },
           "page_number": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Page Number",
             "type": "integer"
           },
@@ -1256,7 +1256,7 @@
             "type": "string"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1275,7 +1275,7 @@
             "type": "string"
           },
           "part": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Part",
             "type": "integer"
           },
@@ -1301,12 +1301,12 @@
         "additionalProperties": false,
         "properties": {
           "expected_revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Revision",
             "type": "integer"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1372,7 +1372,7 @@
             "type": "string"
           },
           "order": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Order",
             "type": "integer"
           },
@@ -1433,7 +1433,7 @@
             "type": "string"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1496,7 +1496,7 @@
         "additionalProperties": false,
         "properties": {
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1633,12 +1633,12 @@
             "type": "string"
           },
           "activity_revision": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Activity Revision",
             "type": "integer"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1683,7 +1683,7 @@
             "type": "string"
           },
           "expected_version": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
           },
@@ -1745,7 +1745,7 @@
             "type": "string"
           },
           "page_number": {
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Page Number",
             "type": "integer"
           },
