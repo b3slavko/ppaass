@@ -256,14 +256,16 @@ export function trialClient(context: LocalAnalystContext) {
     catalogue: () => request<CatalogueDocument[]>(documents, context),
     reviewSource: (w:WorkflowRecord, data: Omit<components["schemas"]["SourceReviewRequest"],
       "expected_version" | "operation_id">) => send(w, "/source-reviews", data),
-    uploadedSources: () => request<components["schemas"]["UploadedSource"][]>(documents + "/uploads", context),
-    uploadSource: (file: File) => request<components["schemas"]["UploadResult"]>(
-      documents + "/uploads?" + new URLSearchParams({filename:file.name}), context, {
+    uploadedSources: (workflowId: string) => request<components["schemas"]["UploadedSource"][]>(
+      documents + "/uploads?" + new URLSearchParams({workflow_id:workflowId}), context),
+    uploadSource: (workflowId: string, file: File) => request<components["schemas"]["UploadResult"]>(
+      documents + "/uploads?" + new URLSearchParams({filename:file.name, workflow_id:workflowId}), context, {
         method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:file,
       }),
-    uploadedFragment: (documentId: string, versionId: string, number: number) =>
+    uploadedFragment: (workflowId: string, documentId: string, versionId: string, number: number) =>
       request<components["schemas"]["UploadedFragment"]>(
-        `${documents}/uploads/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/fragments/${number}`,
+        `${documents}/uploads/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/fragments/${number}?` +
+          new URLSearchParams({workflow_id:workflowId}),
         context),
     page: (source:TrialSource) => request<{text:string}>(
       `${documents}/${encodeURIComponent(source.document_id)}/versions/${encodeURIComponent(source.version_id)}/pages/${source.page_number}`,

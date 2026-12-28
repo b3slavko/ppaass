@@ -173,7 +173,7 @@ def _whole_source_evidence(repo, current, turn):
     documents = UploadedDocuments.from_config(repo.session)
     try:
         document, version, extracted = documents.read_version(
-            current.project_id, src["document_id"], src["version_id"],
+            current.project_id, src["document_id"], src["version_id"], workflow_id=current.id,
         )
     except DocumentPipelineError:
         return {}
@@ -220,7 +220,7 @@ def _typed_source_evidence(repo, current, turn):
     documents = UploadedDocuments.from_config(repo.session)
     try:
         document, version, extracted = documents.read_version(
-            current.project_id, src["document_id"], src["version_id"],
+            current.project_id, src["document_id"], src["version_id"], workflow_id=current.id,
         )
     except DocumentPipelineError:
         return {}
@@ -405,7 +405,7 @@ def review_source(service, context, workflow_id, version, operation_id, data):
         raise WorkflowConflict("A previous source part is missing or unresolved.")
 
     document, source_version, extracted = UploadedDocuments.from_config(repo.session).read_version(
-        context.project_id, data["document_id"], data["version_id"],
+        context.project_id, data["document_id"], data["version_id"], workflow_id=record.id,
     )
     partition_version = (matches[0]["source_review"].get("partition_version", "v1")
                          if matches else ("lines-v2" if settings.knowledge_policy_version in (

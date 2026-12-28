@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -6,6 +7,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
+from app.agent.errors import WorkflowNotFound
+from app.agent.models import WorkflowRecord
+from app.agent.repository import WorkflowRepository
 from app.auth.context import (
     LocalProjectMembershipResolver,
     RequestContext,
@@ -22,7 +26,7 @@ from app.documents.errors import (
 from app.documents.models import DocumentVersionRecord
 from app.documents.repository import SqlAlchemyDocumentRepository
 from app.documents.service import PdfDocumentService
-from app.documents.uploads import SourceFormat, UploadedDocuments, is_upload, source_format
+from app.documents.uploads import SourceFormat, UploadedDocuments, source_format, upload_key
 
 router = APIRouter(
     prefix="/api/v1/projects/{project_id}/documents",
@@ -56,6 +60,19 @@ def get_context(
     )
     _scope.ensure_project_scope(context, project_id)
     return context
+
+
+def get_upload_workflow(
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+    workflow_id: UUID | None = None,
+) -> WorkflowRecord | None:
+    if workflow_id is None:
+        return None
+    record = WorkflowRepository(session).get(str(workflow_id), context.project_id)
+    if record.analyst_id != context.analyst_id:
+        raise WorkflowNotFound()
+    return record
 
 
 def _raise_document_error(exc: DocumentPipelineError) -> None:
@@ -219,6 +236,7 @@ async def upload_source(
     filename: Annotated[str, Query(min_length=1, max_length=255)],
     context: Annotated[RequestContext, Depends(get_context)],
     session: Annotated[Session, Depends(get_session)],
+    workflow: Annotated[WorkflowRecord | None, Depends(get_upload_workflow)],
 ):
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != (
         "application/octet-stream"
@@ -238,7 +256,10 @@ async def upload_source(
 
         def persist():
             service = UploadedDocuments.from_config(session)
-            version, idempotent = service.upload(context.project_id, filename, bytes(content))
+            version, idempotent = service.upload(
+                context.project_id, filename, bytes(content),
+                workflow_id=workflow.id if workflow else None,
+            )
             return UploadResult(
                 **_upload_version(version).model_dump(), document_id=version.document_id,
                 filename=filename, format=format, idempotent=idempotent,
@@ -256,15 +277,37 @@ def list_uploads(
     response: Response,
     context: Annotated[RequestContext, Depends(get_context)],
     session: Annotated[Session, Depends(get_session)],
+    workflow: Annotated[WorkflowRecord | None, Depends(get_upload_workflow)],
 ):
     response.headers["Cache-Control"] = "no-store"
     repository = SqlAlchemyDocumentRepository(session)
-    return [UploadedSource(
-        document_id=document.id, filename=document.filename,
-        format=source_format(document.filename),
-        versions=[_upload_version(version) for version in
-                  sorted(document.versions, key=lambda version: version.version_number)],
-    ) for document in repository.list_documents(context.project_id) if is_upload(document)]
+    workflow_id = workflow.id if workflow else None
+    legacy_versions = set()
+    if workflow:
+        legacy_versions.update(
+            turn["source_review"]["version_id"] for turn in workflow.snapshot.get("turns", [])
+            if turn.get("source_review")
+        )
+        legacy_versions.update(
+            event["version_id"]
+            for event in workflow.snapshot.get("evidence_first", {}).get("attachments", [])
+        )
+    sources = []
+    for document in repository.list_documents(context.project_id):
+        if document.source_key == upload_key(document.filename, workflow_id):
+            versions = document.versions
+        elif document.source_key == upload_key(document.filename, None):
+            versions = [version for version in document.versions if version.id in legacy_versions]
+        else:
+            continue
+        if versions:
+            sources.append(UploadedSource(
+                document_id=document.id, filename=document.filename,
+                format=source_format(document.filename),
+                versions=[_upload_version(version) for version in
+                          sorted(versions, key=lambda version: version.version_number)],
+            ))
+    return sources
 
 
 @router.get(
@@ -278,10 +321,12 @@ def read_uploaded_fragment(
     number: int,
     context: Annotated[RequestContext, Depends(get_context)],
     session: Annotated[Session, Depends(get_session)],
+    workflow: Annotated[WorkflowRecord | None, Depends(get_upload_workflow)],
 ):
     try:
         source, version = UploadedDocuments.from_config(session).resolve_fragment(
             context.project_id, document_id, version_id, number,
+            workflow_id=workflow.id if workflow else None,
         )
     except DocumentPipelineError as exc:
         _raise_document_error(exc)

@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.documents.errors import DocumentNotFound, InvalidDocument, UnsupportedDocument
-from app.documents.models import DocumentRecord
 from app.documents.pdf import PdfTextExtractor
 from app.documents.service import VersionedDocuments
 from app.documents.storage import LocalFileStorageProvider, StoragePort
@@ -44,8 +43,10 @@ def source_format(filename: str) -> SourceFormat:
     return cast(SourceFormat, extension)
 
 
-def is_upload(document: DocumentRecord) -> bool:
-    return document.source_key == _UPLOAD_PREFIX + document.filename
+def upload_key(filename: str, workflow_id: str | None) -> str:
+    if workflow_id is None:
+        return _UPLOAD_PREFIX + filename
+    return f"trial-upload:{workflow_id}:{filename}"
 
 
 def _text_fragments(text: str):
@@ -131,25 +132,38 @@ class UploadedDocuments(VersionedDocuments):
             raise InvalidDocument("File does not contain any readable fragments")
         return UploadedExtraction(tuple(fragments))
 
-    def upload(self, project_id: str, filename: str, content: bytes):
+    def upload(
+        self, project_id: str, filename: str, content: bytes, *, workflow_id: str | None = None,
+    ):
         format = source_format(filename)
         result = self.extract(format, content)
         return self.record_version(
-            project_id, _UPLOAD_PREFIX + filename, filename, content,
+            project_id, upload_key(filename, workflow_id), filename, content,
             len(result.fragments), result.status,
         )
 
-    def read_version(self, project_id: str, document_id: str, version_id: str):
+    def read_version(
+        self, project_id: str, document_id: str, version_id: str, *, workflow_id: str | None = None,
+    ):
         document = self.repository.get_document(document_id)
         version = self.repository.get_version(version_id)
-        if (document is None or document.project_id != project_id or not is_upload(document)
+        # Older evidence links still refer to exact versions of project-level uploads.
+        if (document is None or document.project_id != project_id
+                or document.source_key not in {
+                    upload_key(document.filename, workflow_id), upload_key(document.filename, None),
+                }
                 or version is None or version.document_id != document_id):
             raise DocumentNotFound("Source version does not resolve within this project")
         content = self.storage.get(version.binary_ref, version.checksum_sha256)
         return document, version, self.extract(source_format(document.filename), content)
 
-    def resolve_fragment(self, project_id: str, document_id: str, version_id: str, number: int):
-        _, version, result = self.read_version(project_id, document_id, version_id)
+    def resolve_fragment(
+        self, project_id: str, document_id: str, version_id: str, number: int,
+        *, workflow_id: str | None = None,
+    ):
+        _, version, result = self.read_version(
+            project_id, document_id, version_id, workflow_id=workflow_id,
+        )
         if not 1 <= number <= len(result.fragments):
             raise DocumentNotFound("Source fragment does not resolve within this project")
         return result.fragments[number - 1], version

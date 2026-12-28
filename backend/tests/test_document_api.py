@@ -1711,6 +1711,63 @@ def test_bad_import_does_not_create_source(document_api, monkeypatch, filename, 
     assert client.get(endpoint, headers=HEADERS).json() == []
 
 
+def test_trial_uploads_are_isolated_by_workflow(document_api):
+    uploads = "/api/v1/projects/project-local/documents/uploads"
+    first_url, first = start_workflow()
+    second = client.post(ANALYSES, headers=HEADERS, json={"analysis_id": "other-process"}).json()
+    first_scope = {"workflow_id": first["workflow_id"]}
+    second_scope = {"workflow_id": second["workflow_id"]}
+    headers = {**HEADERS, "Content-Type": "application/octet-stream"}
+
+    def upload(scope, text):
+        response = client.post(
+            uploads, params={**scope, "filename": "notatka.txt"}, content=text, headers=headers,
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    legacy = upload({}, b"Historical project note")
+    original = upload(first_scope, b"First process")
+    assert client.get(uploads, params=second_scope, headers=HEADERS).json() == []
+    assert client.get(uploads, headers=HEADERS).json()[0]["document_id"] == legacy["document_id"]
+    replacement = upload(second_scope, b"Second process")
+    assert original["version_number"] == replacement["version_number"] == 1
+    assert original["document_id"] != replacement["document_id"]
+
+    def fragment(document):
+        return f"{uploads}/{document['document_id']}/versions/{document['version_id']}/fragments/1"
+
+    assert client.get(fragment(original), params=first_scope, headers=HEADERS).json()[
+        "text"
+    ] == "First process"
+    assert client.get(fragment(original), params=second_scope, headers=HEADERS).status_code == 404
+    assert client.get(fragment(original), headers=HEADERS).status_code == 404
+    assert client.get(fragment(legacy), params=first_scope, headers=HEADERS).status_code == 200
+
+    review_url = first_url + "/conversation/source-reviews"
+    review = client.post(review_url, headers=HEADERS, json={
+        "expected_version": first["state_version"], "operation_id": "cross-trial-source",
+        "document_id": replacement["document_id"], "version_id": replacement["version_id"],
+        "part": 1, "mode": "mock", "consent": False,
+    })
+    assert review.status_code == 404
+
+    recent_legacy = upload({}, b"A different historical version")
+    historical_review = client.post(review_url, headers=HEADERS, json={
+        "expected_version": first["state_version"], "operation_id": "historical-source",
+        "document_id": legacy["document_id"], "version_id": legacy["version_id"],
+        "part": 1, "mode": "mock", "consent": False,
+    })
+    assert historical_review.status_code == 200
+    sources = client.get(uploads, params=first_scope, headers=HEADERS).json()
+    versions = next(
+        item["versions"] for item in sources if item["document_id"] == legacy["document_id"]
+    )
+    assert [version["version_id"] for version in versions] == [legacy["version_id"]]
+    assert recent_legacy["version_number"] == 2
+    assert len(client.get(uploads, params=second_scope, headers=HEADERS).json()) == 1
+
+
 def test_uploaded_versions_do_not_override_approved_corpus(document_api):
     documents = "/api/v1/projects/project-local/documents"
 

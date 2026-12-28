@@ -2692,7 +2692,9 @@ export interface operations {
     };
     list_uploads_api_v1_projects__project_id__documents_uploads_get: {
         parameters: {
-            query?: never;
+            query?: {
+                workflow_id?: string | null;
+            };
             header?: {
                 "x-analyst-id"?: string | null;
                 "x-project-id"?: string | null;
@@ -2729,6 +2731,7 @@ export interface operations {
         parameters: {
             query: {
                 filename: string;
+                workflow_id?: string | null;
             };
             header?: {
                 "x-analyst-id"?: string | null;
@@ -2768,7 +2771,9 @@ export interface operations {
     };
     read_uploaded_fragment_api_v1_projects__project_id__documents_uploads__document_id__versions__version_id__fragments__number__get: {
         parameters: {
-            query?: never;
+            query?: {
+                workflow_id?: string | null;
+            };
             header?: {
                 "x-analyst-id"?: string | null;
                 "x-project-id"?: string | null;

@@ -14,8 +14,9 @@ const errors: Record<string, string> = {
   DOCUMENT_CONFLICT: "Źródło zmieniło się podczas zapisu. Ponów dodawanie pliku.",
 };
 
-export function TrialSourceUploads({ api, reviews, canReview, autoReview, review }: {
+export function TrialSourceUploads({ api, workflowId, reviews, canReview, autoReview, review }: {
   api: ReturnType<typeof trialClient>;
+  workflowId: string;
   reviews: TrialTurn[];
   canReview: boolean;
   autoReview: boolean;
@@ -34,7 +35,7 @@ export function TrialSourceUploads({ api, reviews, canReview, autoReview, review
 
   useEffect(() => {
     let active = true;
-    api.uploadedSources().then(result => {
+    api.uploadedSources(workflowId).then(result => {
       if (active) setSources(result);
     }).catch(() => {
       if (active) {
@@ -43,7 +44,7 @@ export function TrialSourceUploads({ api, reviews, canReview, autoReview, review
       }
     });
     return () => { active = false; };
-  }, [api]);
+  }, [api, workflowId]);
 
   const source = sources?.find(item => item.document_id === documentId);
   const version = source?.versions.find(item => item.version_id === versionId);
@@ -64,7 +65,7 @@ export function TrialSourceUploads({ api, reviews, canReview, autoReview, review
 
   async function refresh() {
     try {
-      setSources(await api.uploadedSources());
+      setSources(await api.uploadedSources(workflowId));
     } catch {
       setError("Nie udało się odczytać listy plików. Użyj przycisku „Odśwież listę”.");
     }
@@ -75,7 +76,7 @@ export function TrialSourceUploads({ api, reviews, canReview, autoReview, review
     setError("");
     setNotice("");
     try {
-      const result = await api.uploadSource(selected);
+      const result = await api.uploadSource(workflowId, selected);
       select(result.document_id, result.version_id);
       setNotice(result.idempotent
         ? `${result.filename} · identyczna wersja ${result.version_number} już istnieje.`
@@ -103,7 +104,7 @@ export function TrialSourceUploads({ api, reviews, canReview, autoReview, review
     setError("");
     setPreview(undefined);
     try {
-      setPreview(await api.uploadedFragment(documentId, versionId, number));
+      setPreview(await api.uploadedFragment(workflowId, documentId, versionId, number));
     } catch {
       setError("Nie udało się odczytać wybranego fragmentu.");
     } finally {
@@ -113,7 +114,7 @@ export function TrialSourceUploads({ api, reviews, canReview, autoReview, review
 
   return <section aria-label="Pliki źródłowe">
     <h2>Pliki źródłowe</h2>
-    <p>Dodaj syntetyczny PDF, TXT lub VTT. Plik zostanie zapisany w tym projekcie.</p>
+    <p>Dodaj syntetyczny PDF, TXT lub VTT. Plik zostanie zapisany w tej próbie.</p>
     <Form onSubmit={event => {
       event.preventDefault();
       if (file && !disabled) void upload(file);

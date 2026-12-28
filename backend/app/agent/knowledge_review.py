@@ -107,7 +107,7 @@ def confirm_entries(snapshot, refs, stamp, turn_id, *, project_id, analysis_id, 
     return len(selected)
 
 
-def confirmation_source_current(repo, snapshot, project_id, entry):
+def confirmation_source_current(repo, snapshot, project_id, entry, *, workflow_id):
     """Recheck the original pinned source without dispatching or changing evidence."""
     ref = entry["knowledge_policy"]["source_ref"]
     text = entry["text"]
@@ -139,7 +139,7 @@ def confirmation_source_current(repo, snapshot, project_id, entry):
     documents = UploadedDocuments.from_config(repo.session)
     try:
         document, version, extracted = documents.read_version(
-            project_id, ref["source_id"], ref["version"],
+            project_id, ref["source_id"], ref["version"], workflow_id=workflow_id,
         )
     except DocumentPipelineError:
         return False

@@ -670,6 +670,7 @@ test('dry-run #111 preserves scope contributions and requires analyst confirmati
 
 test('analyst uploads and reviews versioned sources', async ({page}, testInfo) => {
   await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button', {name:'Rozpocznij próbę', exact:true}).click();
   await page.getByRole('button', {name:'Ustalenia i źródła', exact:true}).click();
   const panel = page.getByRole('region', {name:'Pliki źródłowe'});
   const file = panel.getByLabel('Plik źródłowy', {exact:true});
@@ -753,6 +754,21 @@ test('analyst uploads and reviews versioned sources', async ({page}, testInfo) =
     .toEqual(['Wiersze 1–2','Wiersz 1','00:01.000 – 00:04.000','Strona 1']);
   const {writeFile} = await import('node:fs/promises');
   await writeFile(testInfo.outputPath('dr-114-source-review-mock.json'), json, {mode:0o600});
+
+  await dialog.getByRole('button', {name:'Zamknij', exact:true}).click();
+  page.once('dialog', d=>d.accept());
+  await page.getByRole('button', {name:'Nowa próba', exact:true}).click();
+  await page.getByRole('button', {name:'Ustalenia i źródła', exact:true}).click();
+  await expect(panel.getByText('Brak dodanych plików.')).toBeVisible();
+  await expect(panel.getByRole('combobox', {name:'Dodany plik', exact:true})).toHaveCount(0);
+  await upload(title, 'Notatka z nowego procesu');
+  await expect(panel.getByRole('status')).toContainText('zapisano wersję 1');
+  await page.reload();
+  await page.getByRole('button', {name:'Ustalenia i źródła', exact:true}).click();
+  await panel.getByRole('combobox', {name:'Dodany plik', exact:true}).selectOption({label:title});
+  await panel.getByRole('button', {name:'Pokaż treść'}).click();
+  await expect(panel.getByText('Notatka z nowego procesu')).toBeVisible();
+  await expect(panel.getByText('Wnioski z rozmowy Drugi wiersz')).toHaveCount(0);
 });
 
 
@@ -853,6 +869,7 @@ test('exception inbox groups and defers pending proposals with a reversible dril
 
 test('knowledge source drill-down opens the pinned uploaded version and correction remains available', async ({page}) => {
   await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
   await page.getByRole('button',{name:'Ustalenia i źródła',exact:true}).click();
   const panel = page.getByRole('region',{name:'Pliki źródłowe'});
   const name = 'knowledge-source-'+Date.now()+'.txt';
