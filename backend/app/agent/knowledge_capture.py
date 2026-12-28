@@ -127,7 +127,8 @@ def _validate_candidate(card):
             or any(ord(char) < 32 or ord(char) == 127 for char in card.topic)
             or not _string(card.text, 500)
             or card.area not in ("ANALYSIS", "PROCESS")
-            or card.category not in CATEGORIES or card.status not in STATUSES):
+            or not isinstance(card.category, str) or card.category not in CATEGORIES
+            or not isinstance(card.status, str) or card.status not in STATUSES):
         raise _fail()
 
 
@@ -303,6 +304,8 @@ def read_capture(snapshot, project_id, analysis_id):
                 or not _string(event["at"], 64) or not op
                 or op["state_version"] != event["state_version"]
                 or event["coverage_ref"] not in coverage
+                or any(source[k] != coverage[event["coverage_ref"]]["source"][k]
+                       for k in source.keys() - {"offset", "length"})
                 or event["allowed_uses"] not in (
                     ["AUDIT_ONLY"], ["AUDIT_ONLY", "INVESTIGATIVE_CONTEXT"])
                 or event["reason_codes"] not in (
@@ -454,7 +457,7 @@ def capture_batch(snapshot, ctx, source, cards, stamp, *, warnings=(),
     # Detect inconsistent immutable source content before deriving another observation.
     for coverage in data["coverage"]:
         old = coverage["source"]
-        key = ("kind", "source_id", "version", "fragment", "context_offset", "context_length")
+        key = ("kind", "source_id", "version", "fragment", "context_offset")
         if (all(old[k] == ref[k] for k in key) and old["context_digest"] is not None
                 and ref["context_digest"] is not None
                 and (old["context_digest"], old["checksum"]) != (
@@ -469,6 +472,9 @@ def capture_batch(snapshot, ctx, source, cards, stamp, *, warnings=(),
         if data["proposal_links"].get(card.proposal_id, ident) != ident:
             raise WorkflowConflict("Capture proposal identity changed.")
         data["proposal_links"][card.proposal_id] = ident
+        if (ident in latest and latest[ident]["freshness"] == "CURRENT_SOURCE"
+                and event["freshness"] != "CURRENT_SOURCE"):
+            raise WorkflowConflict("Invalidate the prior observation before stale capture.")
         if ident not in latest:
             data["events"].append(event)
             latest[ident] = event
