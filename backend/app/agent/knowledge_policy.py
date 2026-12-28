@@ -319,6 +319,10 @@ def read_dimensions(event: dict) -> dict:
             "freshness": "UNKNOWN", "legacy_status": event["status"],
         }
     metadata = event["knowledge_policy"]
+    if isinstance(metadata, dict) and metadata.get("schema_version") == 2:
+        from app.agent.knowledge_v2 import read_v2_dimensions
+
+        return read_v2_dimensions(event)
     if (not isinstance(metadata, dict) or type(metadata.get("schema_version")) is not int
             or metadata["schema_version"] != 1
             or metadata.get("policy_version") != POLICY_VERSION
