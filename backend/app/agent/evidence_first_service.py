@@ -213,6 +213,6 @@ def retrieve(service, context, workflow_id, version, task, query):
                 ))
         except DocumentPipelineError:
             unavailable.append({**ref, "reason": "SOURCE_UNAVAILABLE"})
+    mandatory = _mandatory(record.snapshot) + _prerequisites(record.snapshot, task)
     return build_pack(record.project_id, record.analysis_id, version, task, query,
-                      fragments, _mandatory(record.snapshot) + _prerequisites(record.snapshot, task),
-                      unavailable=unavailable)
+                      fragments, mandatory, unavailable=unavailable)
