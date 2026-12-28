@@ -167,7 +167,7 @@ jobs:
             fi
             (cd "$target" && "$python_exe" -m pytest -s backend/tests/test_evidence_kf_comparative.py)
           done
-          "$python_exe" scripts/compare_evidence_kf.py "$RUNNER_TEMP/kf-results"
+          PYTHONPATH=backend "$python_exe" scripts/compare_evidence_kf.py "$RUNNER_TEMP/kf-results"
       - name: Preserve K-F evidence
         if: always()
         uses: actions/upload-artifact@v4
