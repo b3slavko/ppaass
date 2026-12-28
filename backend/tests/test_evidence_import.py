@@ -47,3 +47,28 @@ def test_missing_order_requires_explicit_human_value():
     assert domain.snapshot["as_is"][0]["order"] == 3
     assert domain.snapshot["as_is"][0]["status"] == "DRAFT"
     assert domain.snapshot["as_is"][0]["unknowns"]
+
+
+def test_twelve_item_import_is_atomic_and_does_not_replace_authority():
+    from copy import deepcopy
+
+    domain = ArtifactSnapshot({}, "analyst")
+    old = domain.create("AS_IS", {"label": "Istniejąca czynność", "order": 1})
+    domain.decide("AS_IS", old["id"], 1, "CONFIRM")
+    before = deepcopy(domain.snapshot)
+    source = draft()
+    template = source["items"][1]
+    source["items"] = [
+        {**deepcopy(template), "key": f"step{i}", "label": f"Czynność {i}", "order": i+1}
+        for i in range(1, 13)
+    ]
+    keys = [i["key"] for i in source["items"]]
+    invalid = deepcopy(source)
+    invalid["items"][-1]["label"] = None
+    with pytest.raises(WorkflowPolicyError):
+        materialize(domain, invalid, keys, {})
+    assert domain.snapshot == before
+    refs = materialize(domain, source, keys, {})
+    assert len(refs) == 12 and len({r["id"] for r in refs}) == 12
+    assert domain.snapshot["as_is"][0] == before["as_is"][0]
+    assert all(i["status"] == "DRAFT" for i in domain.snapshot["as_is"][1:])

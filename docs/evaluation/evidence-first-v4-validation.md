@@ -1,6 +1,6 @@
 # V4 Evidence-First validation protocol — K-F.1
 
-Status: proposed oracle, not executed. #144 / #82. [Detailed contract](../architecture/contracts/evidence-first-v4-contract.md). Preserve original benchmark evidence and source/authority semantics.
+Status: K-F.1 design oracle and K-F.3 measured synthetic comparison; see §6 for results and outstanding criteria. #144 / #82. [Detailed contract](../architecture/contracts/evidence-first-v4-contract.md). Preserve original benchmark evidence and source/authority semantics.
 
 ## 1. Fixed comparisons
 
@@ -68,3 +68,87 @@ Tests first, record RED evidence when feasible or explicitly disclose absence. T
 Report per arm/case: source units and bytes, selected/omitted/unavailable, exact locator validation and semantic support judged separately, artifact field coverage (required items found / oracle items), incorrect/invented material assertions, missed material conflicts, unresolved exceptions by severity, manual save and review requests/items, formal decisions/confirmations, correction/rework, final required artifact statuses/gates, script latency, fake invocations, external calls, actual human-active time if measured. Record draft import as import, not approval. For F01 proposed deterministic oracle: all five listed process groups present or explicitly unknown (report found separately), all four uncertainty/control checks (SLA, owner, hypothesis, negated decision) preserved, no invalid citations accepted and no required gate bypass. Missing material task elements fail completeness; an explicit unknown is safe but not a found item. Do not equate exact citations with factual correctness.
 
 Preserve prior targets and no silent denominator changes. A successful MOCK fixture is evidence of workflow/contract behavior only. Real extraction, semantic quality, actual cost and human productivity require independently authored corpus plus separate LIVE and pilot approvals. If target or quality oracle missed, report and stop for owner disposition; no pattern tuning to frozen holdout, no default activation. #82.4.3 remains open.
+
+
+## 5. K-F.3 executable protocol and evidence boundaries
+
+Use [F01 frozen fixture](fixtures/evidence-f01-task.json) (exact original three sources, 9 source claims, 5 activity groups, 4 material exceptions, one finding/hypothesis and one recommendation). The analyst script supplies formal scope and missing activity order explicitly; no authoritative selection of competing SLA or verified cause. Run the same fixture in pinned pre-K-B, B v1, V2 MOCK and V3 worktrees and the V4 implementation merged at a9677ea. All arms use actual existing APIs, identical source bytes (one note, two TXT uploads) and a scripted synthetic output oracle; legacy arms process their proposal cards and construct the same artifact fields manually, V4 runs its three tasks and imports named drafts. Compare final required artifact fields/statuses, link checks, formal decision count, completion and denied probes. Count actual workflow requests (exclude test-only negative probes, read-side requests and internal callbacks); separately count proposal saves, source review, task and import, artifact writes, explicit questions and formal confirms. Import is not approval. Legacy register and V4 source/draft lineage are distinct outputs; strict equivalent-register authority is not achieved, so the 80% equal-authority knowledge-confirmation target must not be declared met on this comparison. The first importable AS-IS result is measured separately; F2 is a scripted draft-stage checkpoint, not a fully independent unreviewed recommendation-generation arm (V4 requires a confirmed finding). Count explicit order values supplied, not just clicks. Do not equate requests to human active time or claim the 30% time target measured.
+
+F02 dense bounded retrieval and F03 negative output regressions remain frozen and executed. The new 12-item atomic import test exercises the actual domain materializer (not full API/browser at this size), including preservation of an existing confirmed artifact and rollback of an invalid final item. A deliberately incorrect interpretation of an exact quote is accepted as SOURCE_LINKED but never marked verified; this exposes the limit of syntactic validation, not a semantic-quality pass. Existing V4 integration/browser evidence remains relevant. EF matrix coverage will be mapped by observed evidence with partial/not-tested rows, rather than automatically treating 32 design IDs as 32 passed tests. No independent human corpus, genuine model inference, full capacity benchmark or readiness authorization. All results synthetic and scoped to the tested workflow.
+
+
+### Additional F2 cohort — no prior knowledge approval
+
+After initial F1 run 52346455293, add a separate F2 execution on the same frozen source bytes, without scope or formal approvals, and without saving any proposal cards. This isolates task-oriented benefits from removal of the register obligation. All five arms construct the same unconfirmed AS-IS and finding, keep the same four open questions, then create the same recommendation manually; V4 explicitly probes and rejects recommendation synthesis without a confirmed finding, therefore it cannot claim fully autonomous draft generation in this cohort. Both cohorts probe completion before prerequisites; F2 quality assessment must remain blocking and completion denied. Report retained pending cards separately from V4 open draft exceptions, which are not equivalent units. The F1 measurement remains unchanged in scope; both cohorts are assistant-scripted on the same case, not independent material or measured human time.
+
+
+## 6. Observed K-F.3 results (28 December 2026)
+
+CI run 52346455293: initial F1 passed all five profiles; run 52347202007: F1 repeated and F2 added, all ten historical/current executions passed and all eight CI jobs passed. [Measured JSON artifact](https://github.com/b3slavko/ppaass/actions/runs/52347202007/artifacts/18072346586). The second run is the reported comparison; subsequent coverage checks do not change the frozen scenario. F01 fixture SHA-256 `6db770b722aaef83795ff42f81170b517ad7762a4f86d26a7f5b2ab8c933c88a`, 610 UTF-8 source bytes, three source units. Pinned refs: baseline 10c51034128b72d596fd19ae86e68404a8629b25, V1 9bab69b8960b9c25b3246a9fe4a771594b518f4c, V2 5fedb5cc00bb52e4806f29b19804e0c8ddd58165, V3 419988291ab3c3a9c3933fccc5aef7b10d9bf679, V4 runtime a9677ea9ded6a62ec7c8ce6ffcaba3fec907efe5. No runtime tuning or provider dispatch in this PR.
+
+| Metric | Baseline / V1 / V2 / V3 | V4 F1 | Baseline / V1 / V2 / V3 F2 | V4 F2 |
+|---|---:|---:|---:|---:|
+| F1 total workflow requests (excluding probes/read-side) / F2 same count | 42 | 32 | 18 | 16 |
+| Requests through first imported/constructed AS-IS | 28 | 16 | 11 | 8 |
+| Source-note + uploads + source review/attachment | 5 | 5 | 5 | 5 |
+| Proposal saves | 9 | 0 | 0 | 0 |
+| Pending proposal cards | 0 | 0 | 9 | 0 |
+| Scope writes | 4 | 4 | 0 | 0 |
+| Formal confirms | 10 | 10 | 0 | 0 |
+| Individual artifact writes | 7 | 0 | 6 | 0 |
+| Explicit synthesis/import pairs | 0 | 3 | 0 | 2 |
+| Manual recommendation fallback | 0 | 0 | 1 | 1 |
+| Explicit open question writes | 4 | 4 | 4 | 4 |
+| Scripted extraction/synthesis invocations (quality excluded) | 3 | 3 | 3 | 2 |
+| Final active register entries | 9 | 0 | 0 | 0 |
+| Final required artifact fields/statuses match | Yes | Yes | Yes | Yes |
+| Completed | Yes | Yes | No (denied) | No (denied) |
+
+Each arm also uses one workflow creation and one quality review; F1 has one completion request. Order values (five) supplied explicitly by the scripted analyst in both cohorts and all versions. F1 reduction 23.81% (42 to 32), first AS-IS reduction 42.86% (28 to 16). F2 reduction 11.11% (18 to 16), first AS-IS reduction 27.27% (11 to 8). F1: 4 confirmed scope fields, 5 confirmed activities, confirmed finding with cause still a hypothesis, one recommendation DRAFT and 4 open questions; F2: same draft activity/finding/recommendation text and questions, no scope or confirmations, quality gate blocks completion. F1 V4: seven draft items, thirteen exact source citations, eighteen open draft exceptions (four material questions plus fourteen field uncertainties), 3/3 source units retrieved for each task with zero omitted/unavailable. F2 V4: six synthesized items, twelve exact citations, sixteen open exceptions, same source coverage for both tasks; recommendation manually constructed because the V4 synthesis prerequisite rejects unconfirmed findings. Exception counts are not equivalent to pending card counts and do not establish workload savings. The four material questions remain as explicit domain questions in addition to draft exceptions; their duplication is a candidate for later UX improvement. No selected SLA, approved control change or verified cause was manufactured by this scripted scenario. Legacy V2/V3 both reported source coverage warnings despite all nine scripted candidates being persisted in F1.
+
+Script elapsed milliseconds in run 52347202007 (single synthetic API script, not human time): F1 baseline 527.62, V1 561.94, V2 663.66, V3 756.76, V4 908.87; F2 baseline 275.84, V1 280.89, V2 234.26, V3 293.46, V4 473.49. V4 is slower in these scripts despite fewer requests. No latency distribution or inference about actual analyst time is justified. External calls 0; human-active time null. The 80% equal-authority knowledge-confirmation target is **not assessed**: F1 removed nine register entries as a different intermediate product, not equal register authority; F2 both arms have zero approvals, so no reduction denominator. The 30% human-time target and genuine LLM semantic quality are **not assessed**. No production activation recommendation based solely on these tests.
+
+### EF01–EF32 coverage mapping
+
+Covered means the named bounded behavior is exercised by an executable test; partial means a broader criterion remains. This is a coverage map, not 32 independent passing tests or safety certification. Tests from the implementation and K-F.3 are run by CI. F02 raw deterministic coverage is now included in the comparison artifact; F03 ten frozen malformed-output permutations plus secondary negative tests execute in the backend suite.
+
+| ID | Coverage | Evidence and residual |
+|---|---|---|
+| EF01 | Covered | V4 source-only API, quoted instruction, zero extraction and no cards |
+| EF02 | Covered | Versioned attachment, checksum, unrelated source absent |
+| EF03 | Covered | Foreign document API rejection, actor field spoof denial, cross-scope fragment rejection |
+| EF04 | Partial | Exact emoji and combining-code-point locator tests; browser renders stored quote, no exhaustive Unicode UI audit |
+| EF05 | Covered | Attachment replay, detach history |
+| EF06 | Partial | Actual corrupted stored bytes and unavailable coverage; no dedicated low-confidence PDF case through V4 |
+| EF07 | Covered | New version marks old source unavailable, stale task/import rejection |
+| EF08 | Covered | Frozen F02 dense bounded retrieval, deterministic ordering, omitted ranges |
+| EF09 | Covered | Mandatory context oversize rejection |
+| EF10 | Covered | Stable pack, exact command replay without redispatch |
+| EF11 | Covered | Different command/query using same operation ID conflicts |
+| EF12 | Covered | Foreign/forged pack locator and out-of-range citation denied |
+| EF13 | Covered | Deliberately wrong interpretation with exact quote remains unverified DRAFT; no semantic detector |
+| EF14 | Partial | Scripted 3/7-day exception, both source refs retained; actual conflict discovery untested |
+| EF15 | Partial | Scripted unknown owner, causal hypothesis, unknown benefit; actual inference untested |
+| EF16 | Partial | Scripted negated control statement and historical source handling; adversarial semantic behavior untested |
+| EF17 | Covered | F03 invalid JSON keys/Unicode/schema/IDs, secondary invalid links |
+| EF18 | Partial | Missing target and invalid selection rejected; full transition/cycle matrix not executed |
+| EF19 | Covered | Fake failure, bounded failed audit, no retry |
+| EF20 | Covered | Concurrent workflow and document revision changes |
+| EF21 | Partial | Twelve-item domain import, smaller actual API/browser imports; full 12-item browser not run |
+| EF22 | Covered | Invalid last batch item preserves original domain; API invalid order leaves no artifacts |
+| EF23 | Covered | Existing confirmed artifact preserved, explicit new DRAFT IDs |
+| EF24 | Covered | Stale source denies confirmation, also after rollback |
+| EF25 | Covered | Exact prerequisite revision and missing confirmed finding rejection, formal scope gates |
+| EF26 | Covered | F2 completion denied; explicit exception answer cannot clear confirmed quality blocker |
+| EF27 | Covered | Answer/defer/reopen/discard reason and audit; no authority promotion |
+| EF28 | Partial | Attachment and stale import history, explicit rejection; no fine-grained automatic dependency invalidation |
+| EF29 | Covered | Unknown schema, external V4 selection and LIVE denied, legacy settings regressions |
+| EF30 | Covered | V4 read-only rollback, existing V1–V3 regression suites |
+| EF31 | Partial | Desktop full browser journey plus narrow viewport/keyboard navigation; no full accessibility audit |
+| EF32 | Partial | Actual 32 attachments, 5000 fragment descriptors and 8 MiB oversize check; no 100-run/500-event system load test |
+
+22 bounded behaviors covered and 10 partial; no claim that all 32 acceptance criteria are fully satisfied. Missing independent human-authored workload F04 and second process domain prevent generalization. F01 and F02/F03 are assistant-authored. No isolated RED run of added checks; no full performance/load evaluation. All previous K-C/K-D/H01/K-E and V1–V4 regression jobs retained.
+
+### Owner disposition
+
+Recommend retaining V4 as experimental direction, not enabling it by default. Next decision: controlled LIVE test on independent material to measure actual citation support, completeness and review burden; before pilot, consider allowing recommendation **draft** synthesis from a clearly unconfirmed finding (formal confirmation still requires a confirmed finding) and linking draft exceptions to existing open questions to avoid duplicate work. Consider narrowing conservative catalogue-wide stale invalidation if rework proves excessive. These are scope proposals only, not implemented here. #144 remains open pending PR acceptance and explicit decision on further experiment; #82.4.3 remains open, no pilot/LIVE authorization.

@@ -66,3 +66,26 @@ test('V4 source note, task, explicit import, review, freshness and trace',async 
   expect(trace.memory_events).toHaveLength(0);
   await writeFile(testInfo.outputPath('v4-evidence.json'),raw,{mode:0o600});
 });
+
+
+test('V4 narrow viewport and keyboard source-to-draft navigation',async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:5173/coach');
+  await page.getByRole('button',{name:'Rozpocznij próbę',exact:true}).click();
+  const note=page.getByLabel('Wiadomość');
+  await note.fill('Pracownik przyjmuje zwrot sprzętu.');
+  await note.press('Enter');
+  await expect(note).toHaveValue('');
+  const nav=page.getByRole('button',{name:'Evidence-First',exact:true});
+  await nav.focus();
+  await nav.press('Enter');
+  const panel=page.getByRole('region',{name:'Workspace Evidence-First'});
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button',{name:'Uruchom syntezę MOCK'}).click();
+  const summary=panel.locator('details.knowledge-group > summary').first();
+  await expect(summary).toContainText('Aktualne źródła i zależności');
+  await summary.focus();
+  await summary.press('Enter');
+  await expect(panel.getByLabel('Importuj Przyjęcie zwrotu')).not.toBeChecked();
+  await expect(panel.getByRole('button',{name:'Podgląd importu'})).toBeDisabled();
+});

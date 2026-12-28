@@ -136,6 +136,45 @@ jobs:
           name: knowledge-ke-results
           path: ${{ runner.temp }}/ke-results/
           if-no-files-found: warn
+      - name: K-F frozen F01 five-profile task and authority comparison (MOCK)
+        env:
+          PPAASS_AI_MODE: mock
+          PPAASS_AI_LIVE_AUTHORIZED: "false"
+          PPAASS_KNOWLEDGE_POLICY_VERSION: v1
+        run: |
+          mkdir -p "$RUNNER_TEMP/kf-results"
+          export KF_FIXTURE="$PWD/docs/evaluation/fixtures/evidence-f01-task.json"
+          python_exe="$PWD/.venv/bin/python"
+          for entry in v2:5fedb5cc00bb52e4806f29b19804e0c8ddd58165 v3:419988291ab3c3a9c3933fccc5aef7b10d9bf679; do
+            profile="${entry%%:*}"
+            sha="${entry#*:}"
+            git fetch --no-tags --depth=1 origin "$sha"
+            git worktree add --detach "$RUNNER_TEMP/kf-$profile" "$sha"
+            cmp uv.lock "$RUNNER_TEMP/kf-$profile/uv.lock"
+            cmp pyproject.toml "$RUNNER_TEMP/kf-$profile/pyproject.toml"
+          done
+          for profile in baseline v1 v2 v3 v4; do
+            export KF_PROFILE="$profile"
+            export KF_RESULTS="$RUNNER_TEMP/kf-results/$profile.json"
+            case "$profile" in
+              baseline) target="$RUNNER_TEMP/kc-baseline" ;;
+              v1) target="$RUNNER_TEMP/kd-v1" ;;
+              v2|v3) target="$RUNNER_TEMP/kf-$profile" ;;
+              v4) target="$PWD" ;;
+            esac
+            if [ "$profile" != v4 ]; then
+              cp backend/tests/test_evidence_kf_comparative.py "$target/backend/tests/"
+            fi
+            (cd "$target" && "$python_exe" -m pytest -s backend/tests/test_evidence_kf_comparative.py)
+          done
+          PYTHONPATH=backend "$python_exe" scripts/compare_evidence_kf.py "$RUNNER_TEMP/kf-results"
+      - name: Preserve K-F evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-kf-results
+          path: ${{ runner.temp }}/kf-results/
+          if-no-files-found: warn
       - name: Export and verify OpenAPI document
         run: |
           PYTHONPATH=backend uv run --locked python scripts/export_openapi.py
