@@ -50,6 +50,40 @@ jobs:
           name: knowledge-comparative-results
           path: ${{ runner.temp }}/kc-results/
           if-no-files-found: ignore
+      - name: K-D three-arm original and expanded comparison (MOCK)
+        env:
+          PPAASS_AI_MODE: mock
+          PPAASS_AI_LIVE_AUTHORIZED: "false"
+        run: |
+          v1=9bab69b8960b9c25b3246a9fe4a771594b518f4c
+          git fetch --no-tags --depth=1 origin "$v1"
+          git worktree add --detach "$RUNNER_TEMP/kd-v1" "$v1"
+          cmp uv.lock "$RUNNER_TEMP/kd-v1/uv.lock"
+          cmp pyproject.toml "$RUNNER_TEMP/kd-v1/pyproject.toml"
+          mkdir -p "$RUNNER_TEMP/kd-results"
+          python_exe="$PWD/.venv/bin/python"
+          for profile in baseline v1 v2; do
+            export KD_PROFILE="$profile"
+            export KD_RESULTS="$RUNNER_TEMP/kd-results/$profile.jsonl"
+            export KD_EXPANDED_RESULTS="$KD_RESULTS"
+            case "$profile" in
+              baseline) target="$RUNNER_TEMP/kc-baseline" ;;
+              v1) target="$RUNNER_TEMP/kd-v1" ;;
+              v2) target="$PWD" ;;
+            esac
+            if [ "$profile" != v2 ]; then
+              cp backend/tests/test_knowledge_kd_comparative.py backend/tests/test_knowledge_kd_expanded.py "$target/backend/tests/"
+            fi
+            (cd "$target" && "$python_exe" -m pytest -s backend/tests/test_knowledge_kd_comparative.py backend/tests/test_knowledge_kd_expanded.py)
+          done
+          "$python_exe" scripts/compare_knowledge_kd.py "$RUNNER_TEMP/kd-results/baseline.jsonl" "$RUNNER_TEMP/kd-results/v1.jsonl" "$RUNNER_TEMP/kd-results/v2.jsonl" "$RUNNER_TEMP/kd-results/comparison.json"
+      - name: Preserve K-D measurement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-kd-results
+          path: ${{ runner.temp }}/kd-results/
+          if-no-files-found: ignore
       - name: Export and verify OpenAPI document
         run: |
           PYTHONPATH=backend uv run --locked python scripts/export_openapi.py
