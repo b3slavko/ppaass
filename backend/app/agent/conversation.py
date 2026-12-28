@@ -8,6 +8,7 @@ from uuid import uuid4
 from app.agent.artifacts import ArtifactSnapshot, now
 from app.agent.context import FINDING_REQUEST_SOURCE, MAX_CONTEXT_CHARS
 from app.agent.errors import WorkflowConflict, WorkflowPolicyError
+from app.agent.evidence_first_service import save_source_turn
 from app.agent.knowledge_capture_intake import conversation_capture
 from app.agent.knowledge_integration import admit_turn, routine_spans
 from app.agent.knowledge_policy import Context, Evidence
@@ -121,6 +122,8 @@ def mock_reply(message, history, activities=()):
 def apply_turn(service, context, workflow_id, version, operation_id, data, turn_id=None):
     if not settings.knowledge_mode_compatible:
         raise WorkflowPolicyError("Incompatible knowledge policy and AI mode.")
+    if settings.knowledge_policy_version == "v4" and turn_id is None and "message" in data:
+        return save_source_turn(service, context, workflow_id, version, operation_id, data)
     repo = service.repository
     record = service.get(workflow_id, context)
     memory_edit = any(
