@@ -72,14 +72,20 @@ def _unique_pairs(pairs):
 
 
 def _validate_pack(pack):
-    if (not isinstance(pack, dict) or pack.get("task") != "AS_IS_DRAFT"
+    if (not isinstance(pack, dict) or set(pack) != {
+        "trust", "project_id", "analysis_id", "state_version", "retrieval_version", "task",
+        "catalogue_digest", "context", "excerpts", "coverage", "catalogue", "omitted",
+        "unavailable", "pack_id",
+    } or not isinstance(pack["context"], dict) or not isinstance(pack["coverage"], dict)
+            or pack.get("task") != "AS_IS_DRAFT"
             or pack.get("trust") != "UNTRUSTED_EVIDENCE"
             or pack.get("pack_id") != "pack-" + digest({
                 k: v for k, v in pack.items() if k != "pack_id"
             })
-            or pack["context"]["excerpts"] != pack["excerpts"]
-            or pack["context"]["coverage"] != pack["coverage"]
-            or pack["coverage"]["semantic_complete"] is not False):
+            or not isinstance(pack["excerpts"], list)
+            or pack["context"].get("excerpts") != pack["excerpts"]
+            or pack["context"].get("coverage") != pack["coverage"]
+            or pack["coverage"].get("semantic_complete") is not False):
         raise fail()
 
 
@@ -171,7 +177,7 @@ def run_identity(project, analysis, operation_id):
 
 def validate_runs(events, project, analysis):
     """Strict append-only stage/final reader; never grants artifact authority."""
-    if not isinstance(events, list):
+    if not isinstance(events, list) or len(events) > MAX_RUN_EVENTS:
         raise fail()
     latest = {}
     last_version = 0
