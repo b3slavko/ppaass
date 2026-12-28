@@ -1,6 +1,7 @@
 """Frozen source bundle, no file paths or operator-supplied runtime text."""
 import json
 
+from app.agent.errors import WorkflowPolicyError
 from app.agent.evidence_first import string
 from app.ai.v4_live_guard import TASKS, denied, exact, identifier, sha256, unique_pairs
 
@@ -43,5 +44,5 @@ def read_bundle(raw, consent):
             if set(case["queries"]) != {op["task"] for op in operations if op["case"] == case_id}:
                 raise denied()
         return result
-    except (ValueError, KeyError, TypeError, RecursionError):
+    except (ValueError, KeyError, TypeError, RecursionError, WorkflowPolicyError):
         raise denied() from None
