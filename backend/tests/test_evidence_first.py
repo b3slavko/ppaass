@@ -107,3 +107,33 @@ def test_partial_fragment_has_exact_omitted_ranges(monkeypatch):
                                 "offset": 800, "length": 6}]
     assert pack["coverage"]["omitted_units"] == 1
     assert pack["context"]["coverage"]["semantic_complete"] is False
+
+
+def test_full_catalogue_boundary_and_combining_offsets():
+    from app.agent import evidence_first
+
+    snapshot = {}
+    for i in range(evidence_first.MAX_ATTACHMENTS):
+        snapshot = set_attachment(
+            snapshot, P, A, {**DOC, "document_id": f"doc-{i}"}, True,
+            {**STAMP, "state_version": i+2},
+        )
+    assert len(evidence_first.active_attachments(read_manifest(snapshot, P, A))) == 32
+    with pytest.raises(WorkflowPolicyError):
+        set_attachment(snapshot, P, A, {**DOC, "document_id": "extra"}, True,
+                       {**STAMP, "state_version": 34})
+    fragments = [Fragment(P, A, "ANALYST_TURN", f"t{i}", "1", 1, "message", "x")
+                 for i in range(evidence_first.MAX_FRAGMENTS)]
+    pack = build_pack(P, A, 3, "AS_IS_DRAFT", "", fragments, [])
+    assert pack["coverage"]["source_units"] == 5000
+    assert pack["coverage"]["selected_excerpts"] <= 12
+    assert pack["coverage"]["omitted_units"] >= 4988
+    with pytest.raises(WorkflowPolicyError):
+        build_pack(P, A, 3, "AS_IS_DRAFT", "", [*fragments, fragments[0]], [])
+    with pytest.raises(WorkflowPolicyError):
+        evidence_first.check_size({"blob": "x"*evidence_first.MAX_SNAPSHOT_BYTES})
+    text = "📦 e\u0301, źródło"
+    pack = build_pack(P, A, 3, "AS_IS_DRAFT", "", [
+        Fragment(P, A, "ANALYST_TURN", "unicode", "1", 1, "message", text),
+    ], [])
+    assert cite(pack, pack["excerpts"][0]["excerpt_id"], 2, 2)["quote"] == "e\u0301"
