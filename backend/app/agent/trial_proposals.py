@@ -223,7 +223,20 @@ def save_entry(events, data, stamp):
              "entry_id": entry_id}
     if prior and "category" not in event and prior.get("category"):
         event["category"] = prior["category"]
-    if len(decision_context([*events, event])) > 4000:
+    from app.config import settings
+
+    extended = (settings.knowledge_policy_version == "v2"
+                or any(e.get("knowledge_policy", {}).get("schema_version") == 2 for e in events)
+                or len(decision_context(events)) > 4000)
+    if extended:
+        # Keep legacy over-limit records readable; reject growth beyond approved ceilings.
+        candidate = register([*events, event])
+        active = sum(e["status"] != "WITHDRAWN" for e in candidate.values())
+        previous_active = sum(e["status"] != "WITHDRAWN" for e in current.values())
+        if active > max(500, previous_active) or len(events) >= 5000:
+            raise WorkflowPolicyError("Knowledge register capacity exceeded.")
+        decision_context([*events, event])  # Validate every record; no context truncation.
+    elif len(decision_context([*events, event])) > 4000:
         raise WorkflowPolicyError("Trial memory exceeds 4000 characters.")
     events.append(event)
 
