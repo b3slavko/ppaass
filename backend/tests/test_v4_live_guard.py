@@ -128,3 +128,59 @@ def test_mutable_input_not_shared_with_authorization():
     copied = consent.public()
     copied["operations"].clear()
     assert consent.public() == before
+
+
+@pytest.mark.parametrize("kind", ["AS_IS_DRAFT", "FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"])
+def test_provider_schema_preserves_closed_shape(kind):
+    from app.agent.evidence_synthesis import contract
+    from app.ai.v4_live_preflight import provider_schema, task_model
+
+    body = manifest()
+    body["models"][kind] = body["models"].pop(TASK)
+    for op in body["operations"]:
+        op["task"] = kind
+    consent = approved(json.dumps(body).encode())
+    task, system = task_model(consent, kind, "synthetic-key")
+    assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
+    assert task.output_schema["additionalProperties"] is False
+    assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
+    assert "Odpowiadaj po polsku" in system
+    assert task.versions[0].endswith("-live1")
+    assert task.output_schema["properties"]["task"]["enum"] == [kind]
+    assert "synthetic-key" not in system
+    with pytest.raises(AIError):
+        provider_schema({"type": "string", "unknownKeyword": True})
+    with pytest.raises(AIError):
+        provider_schema({"type": "object", "properties": {}, "required": []})
+
+
+def test_preflight_has_no_side_effects_and_rejects_runtime_modes(tmp_path, monkeypatch):
+    from app.ai import v4_live_preflight as pre
+    from app.config import Settings
+
+    checkout, root = tmp_path/"checkout", tmp_path/"runs"
+    checkout.mkdir()
+    root.mkdir(mode=0o700)
+    monkeypatch.setattr(pre, "clean_commit", lambda path: SHA)
+    config = Settings(_env_file=None, environment="local", ai_mode="mock",
+                      ai_live_authorized=False, ai_automated_test=False,
+                      knowledge_policy_version="v1", openai_api_key="synthetic-key",
+                      ai_base_url="https://api.openai.com/v1")
+    raw = json.dumps(manifest()).encode()
+
+    def run(config):
+        return pre.preflight(raw, hashlib.sha256(raw).hexdigest(), SOURCE,
+                             checkout, root, config, now=NOW)
+
+    consent, report = run(config)
+    assert consent.run_id == "kf4-test"
+    assert report["max_calls"] == 2 and "synthetic-key" not in json.dumps(report)
+    assert not list(root.iterdir())
+    for change in ({"environment": "prod"}, {"ai_mode": "live"},
+                   {"ai_live_authorized": True}, {"ai_automated_test": True},
+                   {"openai_api_key": ""}, {"knowledge_policy_version": "v4"}):
+        with pytest.raises(AIError):
+            run(config.model_copy(update=change))
+    root.chmod(0o755)
+    with pytest.raises(AIError):
+        run(config)
