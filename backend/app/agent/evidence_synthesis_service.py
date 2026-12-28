@@ -49,6 +49,9 @@ def synthesize(service, context, workflow_id, version, operation_id, task_kind, 
     if (len(runs) >= MAX_RUNS or len(events) + 2 > MAX_RUN_EVENTS
             or repo.find_operation(workflow_id, finish_id) is not None):
         raise WorkflowPolicyError("Synthesis capacity or operation conflict.")
+    from app.agent.evidence_import import check_import_freshness
+
+    check_import_freshness(service, record)
     pack = retrieve(service, context, workflow_id, version, task_kind, query)
     stage = {
         "run_id": ident, "operation_id": operation_id, "state_version": version+1,
