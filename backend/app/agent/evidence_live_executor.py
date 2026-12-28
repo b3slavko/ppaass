@@ -48,6 +48,8 @@ class LiveEvidenceExecutor:
                 "bundle_sha256": consent.public()["bundle_sha256"],
                 "case": self._op["case"], "repeat": self._op["repeat"],
                 "provider": "openai", "config_version": self._task.config_version,
+                "temperature": self._task.temperature,
+                "reasoning_effort": self._task.reasoning_effort,
                 "allowed_models": model["returned"], "prompt_digest": digest(self._system),
                 "schema_digest": digest(self._task.output_schema),
                 "context_digest": digest(pack["context"]),
