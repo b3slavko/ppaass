@@ -8,7 +8,7 @@ import json
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
@@ -232,7 +232,14 @@ class OperationBudget:
     _run: DurableRunBudget
     operation_id: str
 
-    def authorize(self, task, system):
+    context_digest: str | None = None
+
+    def bind(self, user):
+        if self.context_digest is not None or not isinstance(user, str):
+            raise denied()
+        return replace(self, context_digest=sha256(user.encode("utf-8")))
+
+    def authorize(self, task, system, user):
         from app.ai.v4_live_preflight import task_model
 
         consent = self._run._consent
@@ -241,7 +248,8 @@ class OperationBudget:
         if op is None:
             raise denied()
         expected, expected_system = task_model(consent, op["task"], task.api_key)
-        if task != expected or system != expected_system:
+        if (task != expected or system != expected_system
+                or self.context_digest != sha256(user.encode("utf-8"))):
             raise denied()
 
     def check_returned_model(self, returned):
