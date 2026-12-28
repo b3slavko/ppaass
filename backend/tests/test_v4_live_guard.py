@@ -246,7 +246,9 @@ def test_adapter_reserves_before_transport_and_never_retries(tmp_path, monkeypat
         pytest.fail("Unbudgeted transport forbidden")
 
     monkeypatch.setattr(gateway, "urlopen", no_network)
-    adapter = gateway.OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1").bind("{}"))
+    adapter = gateway.OpenAICompatibleAdapter(
+        experimental_budget=budget.for_operation("op1").bind("{}"),
+    )
     with pytest.raises(AIError):
         gateway.OpenAICompatibleAdapter().complete(task, system, "{}")
     if outcome == "success":
@@ -272,9 +274,9 @@ def test_experimental_transport_rejects_mixed_budget(tmp_path, monkeypatch):
     task, system = task_model(consent, TASK, "synthetic-key")
     monkeypatch.setattr(settings, "ai_automated_test", True)
     with pytest.raises(AIError):
-        OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1").bind("{}")).complete(
-            task, system, "{}",
-        )
+        OpenAICompatibleAdapter(
+            experimental_budget=budget.for_operation("op1").bind("{}"),
+        ).complete(task, system, "{}")
     assert budget.snapshot()["used"] == 0
 
 
@@ -297,7 +299,9 @@ def test_adapter_rejects_tampered_task_before_reservation(tmp_path, monkeypatch)
         pytest.fail("Unauthorized network")
 
     monkeypatch.setattr(gateway, "build_opener", denied_network)
-    adapter = gateway.OpenAICompatibleAdapter(experimental_budget=budget.for_operation("op1").bind("{}"))
+    adapter = gateway.OpenAICompatibleAdapter(
+        experimental_budget=budget.for_operation("op1").bind("{}"),
+    )
     with pytest.raises(AIError):
         adapter.complete(replace(task, model="gpt-4.1"), system, "{}")
     assert budget.snapshot()["used"] == 0
