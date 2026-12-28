@@ -3275,7 +3275,8 @@ def test_v4_review_discard_and_freshness(document_api, monkeypatch):
     fields = {"draft_id": draft_id, "expected_revision": 1, "exception_index": 0}
     post("/evidence/review", "defer", **fields, action="DEFER", reason="Potrzebne spotkanie")
     post("/evidence/review", "reopen", **fields, action="REOPEN", reason="Nowe pytanie")
-    snap = post("/evidence/review", "answer", **fields, action="ANSWER", reason="Notatka odpowiedzi")
+    snap = post("/evidence/review", "answer", **fields, action="ANSWER",
+                reason="Notatka odpowiedzi")
     assert not snap["as_is"] and not snap.get("memory_events")
     assert [r["action"] for r in snap["evidence_first"]["review_events"]] == [
         "DEFER", "REOPEN", "ANSWER",
