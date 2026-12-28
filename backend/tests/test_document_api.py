@@ -3302,3 +3302,98 @@ def test_v4_review_discard_and_freshness(document_api, monkeypatch):
     assert client.get(url, headers=HEADERS).json()["snapshot"]["evidence_first"] == (
         trace["evidence_first"]
     )
+
+
+def test_v4_foreign_source_actor_and_corrupt_bytes(document_api, monkeypatch, tmp_path):
+    from app.documents.uploads import UploadedDocuments
+
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    sessions = app.dependency_overrides[get_session]()
+    with next(sessions) as session:
+        other, _ = UploadedDocuments.from_config(session).upload(
+            "other", "foreign.txt", b"Foreign confidential material",
+        )
+        foreign = {"document_id": other.document_id, "version_id": other.id}
+    uploaded = client.post("/api/v1/projects/project-local/documents/uploads",
+                           params={"filename": "own.txt"},
+                           headers={**HEADERS, "Content-Type": "application/octet-stream"},
+                           content=b"Own process note.")
+    assert uploaded.is_success
+    ref = {k: uploaded.json()[k] for k in ("document_id", "version_id")}
+    url, record = start_workflow()
+    body = {"operation_id": "attach", "expected_version": 1, "selected": True}
+    endpoint = url+"/evidence/sources"
+    denied = client.post(endpoint, headers=HEADERS, json={**body, **foreign})
+    assert denied.status_code == 404 and "Foreign confidential material" not in denied.text
+    assert client.post(endpoint, headers=HEADERS,
+                       json={**body, **ref, "actor": "another"}).status_code == 422
+    assert client.get(url, headers=HEADERS).json() == record
+    attached = client.post(endpoint, headers=HEADERS, json={**body, **ref})
+    assert attached.is_success, attached.text
+    for path in (tmp_path / "storage").rglob("*"):
+        if path.is_file():
+            path.write_bytes(b"corrupt")
+    result = client.post(url+"/evidence/tasks", headers=HEADERS, json={
+        "operation_id": "task", "expected_version": attached.json()["state_version"],
+        "task": "AS_IS_DRAFT", "query": "",
+    })
+    assert result.is_success, result.text
+    events = result.json()["snapshot"]["evidence_first"]["run_events"]
+    assert events[0]["pack"]["excerpts"] == []
+    assert events[0]["pack"]["coverage"]["unavailable_units"] == 1
+    assert events[-1]["draft"]["items"] == []
+    assert "Foreign confidential material" not in result.text
+
+
+def test_v4_exception_answer_cannot_clear_confirmed_quality_blocker(document_api, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v4")
+    monkeypatch.setattr(settings, "ai_mode", "mock")
+    monkeypatch.setattr(settings, "ai_live_authorized", False)
+    url, record = start_workflow()
+    version = record["state_version"]
+    calls = []
+
+    def post(path, *, status=200, method="POST", **body):
+        nonlocal version
+        response = client.request(method, url+path, headers=HEADERS, json={
+            "operation_id": f"{path}-{version}", "expected_version": version, **body,
+        })
+        assert response.status_code == status, response.text
+        if status == 200:
+            version = response.json()["state_version"]
+        return response
+
+    post("/conversation", message="Notatka syntetyczna.")
+    activity = post("/artifacts", kind="AS_IS", data={
+        "label": "Weryfikacja", "order": 1,
+    }).json()["snapshot"]["as_is"][0]
+    for field in ("trigger", "roles", "boundary", "outcome"):
+        post("/scope", method="PUT", field=field, expected_revision=0, text="Syntetyczny zakres")
+        post(f"/artifacts/SCOPE/{field}/decision", expected_revision=1, decision="CONFIRM")
+    draft = post("/evidence/tasks", task="AS_IS_DRAFT", query="").json()["snapshot"][
+        "evidence_first"]["run_events"][-1]["draft"]
+
+    def fake_quality(self, task, *args):
+        calls.append(task.task_type)
+        findings = [{
+            "description": "Brak odpowiedzialności", "rationale": "Syntetyczna luka",
+            "severity": "BLOCKER", "evidence_refs": [
+                {"source_id": activity["id"], "source_version": "1"},
+            ],
+        }] if len(calls) == 1 else []
+        return AIResult(json.dumps({"findings": findings}), "fake", task.model,
+                        *task.versions, "review", 1, {})
+
+    monkeypatch.setattr(FakeQualityGatewayAdapter, "complete", fake_quality)
+    snap = post("/quality/review").json()["snapshot"]
+    blocker, = snap["quality_assessment"]["findings"]
+    post("/quality/findings/"+blocker["finding_id"]+"/decision", decision="CONFIRM",
+         reason="Wymagana decyzja", assessment_id=snap["quality_assessment"]["assessment_id"])
+    post("/evidence/review", draft_id=draft["draft_id"], expected_revision=1,
+         exception_index=0, action="ANSWER", reason="Notatka, nie rozstrzygnięcie")
+    fresh = post("/quality/review").json()["snapshot"]
+    assert fresh["quality_gate"]["blocking_finding_ids"] == [blocker["finding_id"]]
+    result = post("/complete", status=422)
+    assert result.json()["error"]["message"] == "ANALYST_CONFIRMED_BLOCKER"
