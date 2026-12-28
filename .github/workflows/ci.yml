@@ -84,6 +84,35 @@ jobs:
           name: knowledge-kd-results
           path: ${{ runner.temp }}/kd-results/
           if-no-files-found: ignore
+      - name: H01 new process scenario comparison (MOCK)
+        env:
+          PPAASS_AI_MODE: mock
+          PPAASS_AI_LIVE_AUTHORIZED: "false"
+        run: |
+          mkdir -p "$RUNNER_TEMP/h01-results"
+          export H01_FIXTURE="$PWD/docs/evaluation/fixtures/knowledge-h01-equipment-return.json"
+          python_exe="$PWD/.venv/bin/python"
+          for profile in baseline v1 v2; do
+            export H01_PROFILE="$profile"
+            export H01_RESULTS="$RUNNER_TEMP/h01-results/$profile.jsonl"
+            case "$profile" in
+              baseline) target="$RUNNER_TEMP/kc-baseline" ;;
+              v1) target="$RUNNER_TEMP/kd-v1" ;;
+              v2) target="$PWD" ;;
+            esac
+            if [ "$profile" != v2 ]; then
+              cp backend/tests/test_knowledge_h01.py "$target/backend/tests/"
+            fi
+            (cd "$target" && "$python_exe" -m pytest -s backend/tests/test_knowledge_h01.py)
+          done
+          "$python_exe" scripts/compare_knowledge_h01.py "$RUNNER_TEMP/h01-results/baseline.jsonl" "$RUNNER_TEMP/h01-results/v1.jsonl" "$RUNNER_TEMP/h01-results/v2.jsonl" "$RUNNER_TEMP/h01-results/comparison.json"
+      - name: Preserve H01 measurement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-h01-results
+          path: ${{ runner.temp }}/h01-results/
+          if-no-files-found: warn
       - name: Export and verify OpenAPI document
         run: |
           PYTHONPATH=backend uv run --locked python scripts/export_openapi.py
