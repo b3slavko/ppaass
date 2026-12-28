@@ -385,7 +385,9 @@ def _finish(snapshot, data, ctx, stamp, fingerprint, kind):
             or len(data["relations"]) > MAX_RELATIONS or len(data["coverage"]) > MAX_EVENTS
             or len(data["operations"]) > MAX_EVENTS or len(data["proposal_links"]) > MAX_EVENTS
             or len(_encoded(result)) > MAX_SNAPSHOT_BYTES):
-        raise WorkflowPolicyError("Knowledge capture capacity exceeded; preserve source and review.")
+        raise WorkflowPolicyError(
+            "Knowledge capture capacity exceeded; preserve source and review."
+        )
     return result
 
 
