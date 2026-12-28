@@ -152,3 +152,8 @@ Covered means the named bounded behavior is exercised by an executable test; par
 ### Owner disposition
 
 Recommend retaining V4 as experimental direction, not enabling it by default. Next decision: controlled LIVE test on independent material to measure actual citation support, completeness and review burden; before pilot, consider allowing recommendation **draft** synthesis from a clearly unconfirmed finding (formal confirmation still requires a confirmed finding) and linking draft exceptions to existing open questions to avoid duplicate work. Consider narrowing conservative catalogue-wide stale invalidation if rework proves excessive. These are scope proposals only, not implemented here. #144 remains open pending PR acceptance and explicit decision on further experiment; #82.4.3 remains open, no pilot/LIVE authorization.
+
+
+### Follow-up disposition (2026-12-28)
+
+PR #151 was accepted for merge, squash commit f6e23de. This records the MOCK engineering evidence, not attainment of productivity targets or approval of actual inference. The owner directed continuation; #152 and the [proposed K-F.4 plan](evidence-first-v4-live-plan.md) separate guarded implementation from explicit LIVE authorization. No new provider calls or V4 activation.
