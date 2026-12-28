@@ -1,0 +1,130 @@
+"""K-F.4.2a: frozen consent, durable one-shot budget and blocked transport tests."""
+import hashlib
+import json
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from app.ai.gateway import AIError
+from app.ai.v4_live_guard import DurableRunBudget, check_consent
+
+NOW = datetime(2026, 12, 28, 12, tzinfo=UTC)
+SHA = "a"*40
+TASK = "AS_IS_DRAFT"
+MODEL = "gpt-4.1-mini"
+SOURCE = b"synthetic note"
+HASH = hashlib.sha256(SOURCE).hexdigest()
+
+
+def manifest():
+    return {
+        "schema_version": 1, "run_id": "kf4-test", "commit": SHA,
+        "data_class": "synthetic", "attested": True,
+        "expires_at": (NOW+timedelta(hours=1)).isoformat(),
+        "provider": "openai", "base_url": "https://api.openai.com/v1",
+        "max_calls": 2, "bundle_sha256": HASH,
+        "models": {TASK: {"requested": MODEL, "returned": [MODEL],
+                         "temperature": None, "reasoning_effort": None}},
+        "operations": [
+            {"id": "op1", "case": "case1", "repeat": 1, "task": TASK},
+            {"id": "op2", "case": "case1", "repeat": 2, "task": TASK},
+        ],
+    }
+
+
+def approved(raw=None):
+    raw = raw if raw is not None else json.dumps(manifest()).encode()
+    return check_consent(raw, hashlib.sha256(raw).hexdigest(), SOURCE, SHA, now=NOW)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("schema_version", 2), ("run_id", "../escape"), ("data_class", "test"),
+    ("attested", False), ("max_calls", 13), ("max_calls", True),
+    ("max_calls", 1), ("provider", "unknown"), ("base_url", "https://example.com/v1"),
+    ("expires_at", NOW.isoformat()), ("commit", "b"*40), ("bundle_sha256", "0"*64),
+])
+def test_bad_consent_rejected(key, value):
+    body = manifest()
+    body[key] = value
+    with pytest.raises(AIError):
+        approved(json.dumps(body).encode())
+
+
+def test_exact_bytes_and_closed_task_list():
+    raw = json.dumps(manifest()).encode()
+    with pytest.raises(AIError):
+        check_consent(raw+b" ", hashlib.sha256(raw).hexdigest(), SOURCE, SHA, now=NOW)
+    with pytest.raises(AIError):
+        check_consent(raw, hashlib.sha256(raw).hexdigest(), SOURCE+b" ", SHA, now=NOW)
+    body = manifest()
+    body["operations"][1]["id"] = "op1"
+    with pytest.raises(AIError):
+        approved(json.dumps(body).encode())
+    body = manifest()
+    body["models"][TASK]["requested"] = "unknown"
+    with pytest.raises(AIError):
+        approved(json.dumps(body).encode())
+    body = manifest()
+    body["operations"][0]["task"] = "COACH"
+    with pytest.raises(AIError):
+        approved(json.dumps(body).encode())
+    with pytest.raises(AIError):
+        approved(raw.replace(b'"schema_version":', b'"schema_version":1,"schema_version":', 1))
+
+
+def test_durable_reserve_once_and_no_reopen(tmp_path):
+    consent = approved()
+    budget = DurableRunBudget.create(tmp_path, consent, clock=lambda: NOW)
+    one = budget.for_operation("op1")
+    one.reserve()
+    assert budget.snapshot()["used"] == 1
+    assert json.loads((budget.directory/"attempts"/"op1.json").read_text())["ordinal"] == 1
+    with pytest.raises(AIError):
+        one.reserve()
+    with pytest.raises(AIError):
+        DurableRunBudget.create(tmp_path, consent, clock=lambda: NOW)
+    assert budget.snapshot()["used"] == 1
+    one.stop()
+    with pytest.raises(AIError):
+        budget.for_operation("op2").reserve()
+    assert (budget.directory/"stopped.json").is_file()
+    assert budget.snapshot()["stopped"]
+
+
+def test_parallel_reservations_cannot_duplicate(tmp_path):
+    budget = DurableRunBudget.create(tmp_path, approved(), clock=lambda: NOW)
+
+    def attempt(_):
+        try:
+            budget.for_operation("op1").reserve()
+            return True
+        except AIError:
+            return False
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert sum(pool.map(attempt, range(16))) == 1
+    assert budget.snapshot()["used"] == 1
+    budget.for_operation("op2").reserve()
+    assert budget.snapshot()["used"] == 2
+    with pytest.raises(AIError):
+        budget.for_operation("op3")
+
+
+def test_expiry_checked_again_before_reserve(tmp_path):
+    current = [NOW]
+    budget = DurableRunBudget.create(tmp_path, approved(), clock=lambda: current[0])
+    current[0] += timedelta(hours=2)
+    with pytest.raises(AIError):
+        budget.for_operation("op1").reserve()
+    assert budget.snapshot()["used"] == 0
+
+
+def test_mutable_input_not_shared_with_authorization():
+    body = manifest()
+    consent = approved(json.dumps(body).encode())
+    before = deepcopy(consent.public())
+    body["operations"].clear()
+    copied = consent.public()
+    copied["operations"].clear()
+    assert consent.public() == before
