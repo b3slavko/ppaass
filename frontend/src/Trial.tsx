@@ -317,6 +317,13 @@ export function Trial({context}: {context: LocalAnalystContext}) {
                 {t.outcome === "pending" && " · oczekuje na wynik"}
                 {t.source_review.coverage && ` · Pokrycie fragmentów ${t.source_review.coverage.matched}/${t.source_review.coverage.total}` }
               </p>}
+              {t.knowledge_source_coverage?.status==="PARTIAL" && <details>
+                <summary>Pokrycie wiadomości: {t.knowledge_source_coverage.matched}/{t.knowledge_source_coverage.total}</summary>
+                <p>Brakujące fragmenty wymagają dalszego przeglądu.</p>
+                <ul>{t.knowledge_source_coverage.missing.map(span=><li key={span.offset}>
+                  {t.message.slice(span.offset,span.offset+span.length)}
+                </li>)}</ul>
+              </details>}
               {t.knowledge_context && t.knowledge_context.omitted>0 && <p>
                 Kontekst wiedzy: {t.knowledge_context.selected}/{t.knowledge_context.total}. Pełny rejestr pozostaje dostępny.
               </p>}

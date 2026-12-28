@@ -2362,3 +2362,40 @@ def test_v2_bounded_context_and_v1_rollback_keep_large_register(document_api, mo
     memory, = [s for s in turn["context"] if s["source_id"] == "trial-decisions-v3"]
     assert len(memory["content"]) <= 4000
     assert client.get(url, headers=HEADERS).json()["snapshot"]["memory_events"] == original
+
+
+def test_v2_partial_typed_message_preserves_omission_and_admits_only_safe_spans(
+    document_api, monkeypatch,
+):
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v2")
+    url, record = start_workflow()
+    text = "\n".join(f"Pole {i} wymaga uzupełnienia." for i in range(1, 6))
+    result = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "partial-v2", "expected_version": record["state_version"],
+        "message": text,
+    })
+    assert result.is_success, result.text
+    snap = result.json()["snapshot"]
+    turn = snap["turns"][-1]
+    assert turn["outcome"] == "partial"
+    assert "PROPOSAL_LIMIT_EXCEEDED" in turn["warnings"]
+    assert turn["knowledge_source_coverage"]["total"] == 5
+    assert turn["knowledge_source_coverage"]["matched"] == 4
+    missing, = turn["knowledge_source_coverage"]["missing"]
+    assert text[missing["offset"]:missing["offset"]+missing["length"]] == (
+        "Pole 5 wymaga uzupełnienia."
+    )
+    assert len(snap["memory_events"]) == 4
+    assert all(e["status"] == "OPEN" for e in snap["memory_events"])
+
+
+def test_v2_unclassified_omitted_clause_prevents_partial_admission(document_api, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_policy_version", "v2")
+    url, record = start_workflow()
+    text = "\n".join(f"Pole {i} wymaga uzupełnienia." for i in range(1, 5))
+    result = client.post(url+"/conversation", headers=HEADERS, json={
+        "operation_id": "unknown-v2", "expected_version": record["state_version"],
+        "message": text + "\nPowyższe zdania to tylko przykłady.",
+    })
+    assert result.is_success
+    assert not result.json()["snapshot"].get("memory_events")

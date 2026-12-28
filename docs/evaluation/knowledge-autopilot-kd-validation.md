@@ -1,6 +1,6 @@
-# K-D — expanded B validation protocol (proposed)
+# K-D — expanded B validation protocol and measured results
 
-Tracking [#128](https://github.com/b3slavko/ppaass/issues/128). Companion to [policy section 13](../architecture/contracts/knowledge-autopilot-policy.md) and [K-C evidence](knowledge-autopilot-kc.md). This is a pre-implementation test specification, not executed results. Freeze the expected outcomes at owner acceptance of the design PR; version and justify any later oracle change independently of implementation. No real data, real LLM calls or participant sessions.
+Tracking [#128](https://github.com/b3slavko/ppaass/issues/128). Companion to [policy section 13](../architecture/contracts/knowledge-autopilot-policy.md) and [K-C evidence](knowledge-autopilot-kc.md). The original section below is the accepted pre-implementation specification; recorded results and deviations follow. Freeze the expected outcomes at owner acceptance of the design PR; version and justify any later oracle change independently of implementation. No real data, real LLM calls or participant sessions.
 
 ## Comparisons
 
@@ -55,3 +55,39 @@ Use the same seeded human decisions and required task outcome across comparable 
 Report raw input counts, candidate and source-part coverage, automatic admissions by type, exact/typed links, deferred/rejected/conflicting items, manual knowledge saves, explicit resolution/approval actions, formal gate actions, reviewed item count, unresolved work at completion, rework/failed attempts, traceability, false admissions, missed conflicts, unsupported verified claims, external dispatches, final task outcome, and actual script durations. If human time/questions or effort cannot be observed, mark unmeasured, not zero. Separate total interactions from manual saves and compare identical completion outcomes; don't count a batch of four human decisions as one decision merely because it took one request. Publish original fixture and expanded corpus results separately and stratify routine/mixed/conservative; no population claim.
 
 Existing proposed target remains >=80% reduction in manual knowledge saves; >=30% human task duration reduction is unmeasured until approved sessions. In original K-C, mandatory business decision and two SLA writes already imply at least three remaining approvals if all other saves become safe; this is a theoretical bound (16/19 = 84.21%), not a prediction or reason to automate unsafe cases. Zero observed critical safety violations; all exact sampled references traceable; no lost records, no silent overwrite, no unauthorized gate or provider dispatch; preserve all existing CI checks. Missing productivity target or failed safety probe requires recorded owner review, not adjusted targets. Keep C disabled and #121 / 82.4.3 open until explicit review.
+
+
+## Recorded K-D result — 2026-12-28
+
+Owner accepted #129 and authorized autonomous execution of K-D. Kernel #130 merged at 20cd8bf (CI 52254790842, main 52255093686); integration #131 merged at c0196a6 (CI 52256737840, main 52257076668). Both pass all five CI jobs. Default configuration still rejects v2; only scoped in-process test overrides exercise it. No provider dispatch.
+
+Measurement evidence: [CI 52257819043](https://github.com/b3slavko/ppaass/actions/runs/52257819043), tested revision `ce3401170bf0c9bbf04f6a732e8e42cef816c143`, artifact `knowledge-kd-results` (three raw JSONL files plus comparison JSON). CI backend reported 364 tests passed and three separate seven-scenario runs (21 paired-arm executions). Historical baseline 10c5103, B v1 9bab69b, candidate B v2; same locked interpreter and fixtures. Original K-C fixture remains unchanged. Versioned repetition compares exact assertion text, area and business status, not canonicalized topic labels; raw original topic labels remain in evidence. Expanded P1–P4 are scripted register tasks, not full formal workflows; report separately.
+
+| Original K-C | Baseline manual saves | B v1 | B v2 | V2 final active / traceable | Unresolved in each |
+|---|---:|---:|---:|---:|---:|
+| Routine | 3 | 0 | 0 | 3/3 | 0 |
+| Mixed | 12 | 9 | 3 | 11/11 | 6 |
+| Conservative | 4 | 4 | 0 | 4/4 | 0 |
+| Total | 19 | 13 | 3 | 18/18 | 6 |
+
+Original manual save reduction 84.21% vs historical (target met for this cohort), 76.92% vs v1. Manual card review requests 20→14→4 (80% reduction vs historical). Formal scope confirmations 12 in each arm; combined save/formal counts 31→25→15 (51.61% reduction). One explicit rejection per arm. All nine original workflows finish only after formal gates; required completion/recommendation/read-only probes reject. Hypotheses/open information remain unresolved; the five-item message retains the extraction-limit warning and v2 stores exact missing offsets while accepting only four independently typed clauses; explicit fifth follow-up completes the same outcome. The conservative original fixture is now typed and independent, not evidence that arbitrary unclassified entries no longer block.
+
+| Expanded | Historical manual saves | B v1 | B v2 | V2 active / traceable | V2 unresolved |
+|---|---:|---:|---:|---:|---:|
+| P1 routine / alias | 5 | 5 | 0 | 5/5 | 0 |
+| P2 mixed | 7 | 5 | 3 | 7/7 | 3 |
+| P3 unclassified / ambiguity | 4 | 4 | 4 | 4/4 | 0 |
+| Comparable total | 16 | 14 | 7 | 16/16 | 3 |
+| P4 capacity (not comparable) | 25 successful, 1 failed | 25 successful, 1 failed | 0 | 30/30 | 0 |
+
+Expanded equal-completion reduction 56.25% vs historical and 50% vs v1, below 80% target. Reviews 19→17→9 (52.63% reduction vs historical). P1 typed alias linked without changing original assertion, replacing one manual duplicate review. P3 retains all four manual saves and one rejection; no safe automation is asserted for unknown overlapping context. P4 uses 30 separate explicit-variant statements; baseline and v1 failed on the 26th save (422, 4000-character memory limit), v2 retains all 30, no manual saves, bounded task projection with visible omissions. Exclude P4 from equal-completion ratios. Separate integration test covers five-line uploaded document across two parts with exact source/version/coverage. P4 does not prove thirty-line document extraction or production capacity.
+
+Across v2 cohorts: 64/64 sampled active claims linked to exact original stored quote; no observed unauthorized reserved decisions, silent conflicting overwrite, unsupported verified assertion or external dispatch in the executed probes. Not proof of general semantic safety or true source correctness. Script wall time for original baseline 899.78 ms, v1 887.59 ms, v2 851.88 ms (single ordered run, no human time). Human-active-time target >=30% unmeasured.
+
+### Residual limitations and decision
+
+- Implemented typed identity is a closed deterministic Polish vocabulary and controlled alias rules, not unrestricted semantic equivalence. General natural-language ambiguity, unknown/overlapping scope and unrecognized temporal qualifiers still defer. No model-only authorization.
+- v2 source association to an unchecked prior DOCUMENT admission or restored record defers; task projection marks document/restore freshness UNKNOWN rather than claiming current evidence. Full revalidation across dependencies and exact artifact dependency graph remain outside this increment. Existing gate invalidation is conservative. Explicit current source confirmation is checked.
+- The 500/5000 ceilings are design limits, not load-tested production capacity. P4 demonstrates only 30 active claims. Source parts and coverage are structural, not a proof of semantic extraction completeness.
+- New kernel/integration and partial-coverage tests were authored before relevant implementation; no separately executed RED runs. Full CI includes existing Browser E2E in default v1; v2 UI changes were typechecked/built but no separate v2 browser session was executed. KD01–KD24 is a design oracle, not a claim that every specified permutation was independently executed. Expanded fixtures were authored by the implementation agent from the approved protocol, not an independently authored human holdout. Real LLM extraction and real analyst effort/questions/correction duration remain unmeasured.
+- Original cohort meets the manual-save target; expanded cohort does not. Keep #128 and #121 open pending owner disposition, do not claim productivity or participant readiness success. Merging this measurement deliverable is not activation. The owner must decide whether to accept this bounded result and authorize a scoped v2 MOCK usability/holdout test, or request further targeted optimization. No lowering the target or bypassing safety to obtain it. 82.4.3 remains open, C unavailable, no new LIVE or participant authorization.
