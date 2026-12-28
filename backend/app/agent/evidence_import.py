@@ -165,6 +165,11 @@ def import_draft(service, context, workflow_id, version, operation_id,
     drafts = draft_runs(manifest, record.project_id, record.analysis_id)
     if draft_id not in drafts or revision != 1:
         raise WorkflowPolicyError("Unknown draft or revision.")
+    from app.agent.evidence_review import validate_reviews
+
+    _, discarded = validate_reviews(manifest, record.project_id, record.analysis_id)
+    if draft_id in discarded:
+        raise WorkflowPolicyError("Discarded draft cannot be imported.")
     if any(e["draft_id"] == draft_id for e in manifest.get("import_events", [])):
         raise WorkflowConflict("Draft already imported.")
     stage, finish = drafts[draft_id]

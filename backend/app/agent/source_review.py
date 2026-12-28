@@ -367,6 +367,8 @@ def review_source(service, context, workflow_id, version, operation_id, data):
         raise WorkflowPolicyError("Incompatible knowledge policy and AI mode.")
     repo = service.repository
     record = service.get(workflow_id, context)
+    if "evidence_first" in record.snapshot:
+        raise WorkflowPolicyError("V4 sources require the Evidence-First workspace.")
     payload = {"command": "source_review", "expected_version": version, "data": data}
     if repo.replay(workflow_id, operation_id, payload):
         return record

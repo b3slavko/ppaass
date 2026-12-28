@@ -15,6 +15,29 @@ export type ObservationView = {
   relations:Array<{relation_id:string; left_id:string; right_id:string; kind:string; status:string}>;
   coverage:Array<{coverage_id:string; status:string; expected_units:number; processed_units:number}>;
 };
+export type EvidenceTask = "AS_IS_DRAFT" | "FINDINGS_DRAFT" | "RECOMMENDATIONS_DRAFT";
+export type EvidenceAction = "ANSWER" | "DEFER" | "REOPEN" | "DISCARD";
+export type EvidenceCitation = {field:string; quote:string; source_id:string; version:string;
+  number:number; offset:number; length:number; excerpt_id:string};
+export type EvidenceItem = {key:string; label?:string|null; role?:string|null; order?:number|null;
+  next_keys?:string[]; problem?:string|null; cause_hypothesis?:string|null; impact?:string|null;
+  change?:string|null; expected_benefit?:string|null; tradeoff?:string|null;
+  field_status:Record<string,string>; citations:EvidenceCitation[];
+  uncertainties:{field:string; reason:string}[];
+  activity_refs?:{id:string; revision:number}[]; finding_refs?:{id:string; revision:number}[]};
+export type EvidenceDraft = {draft_id:string; revision:number; task:EvidenceTask;
+  items:EvidenceItem[]; exceptions:{kind:string; field:string; question:string; excerpt_ids:string[]}[];
+  disposition:"DRAFT"; semantic_verified:false};
+export type EvidencePack = {task:EvidenceTask; excerpts:{excerpt_id:string; source_id:string;
+  version:string; location:string; text:string; offset:number; kind:string}[];
+  coverage:{selected_excerpts:number; source_units:number; omitted_units:number; unavailable_units:number};
+  omitted:{occurrence_id:string; offset:number; length:number}[]; unavailable:unknown[]};
+export type EvidenceManifest = {attachments:{document_id:string; version_id:string; selected:boolean;
+  checksum:string; revision:number}[]; run_events?:{run_id:string; status:string; pack?:EvidencePack;
+  draft?:EvidenceDraft|null; reason?:string|null}[];
+  import_events?:{draft_id:string; artifacts:{key:string; kind:string; id:string; revision:number}[]}[];
+  review_events?:{draft_id:string; exception_index:number|null; action:EvidenceAction; reason:string}[]};
+export type EvidenceFreshness = {state_version:number; drafts:Record<string,string>; artifacts:Record<string,string>};
 export interface WorkflowRecord {
   workflow_id: string;
   analysis_id: string;
@@ -23,6 +46,7 @@ export interface WorkflowRecord {
   step: string;
   state_version: number;
   snapshot: {
+    evidence_first?: EvidenceManifest;
     register_summary?: string;
     observation_view?: ObservationView;
     as_is?: TrialActivity[];
@@ -205,9 +229,30 @@ export function trialClient(context: LocalAnalystContext) {
       method:"POST",body:JSON.stringify({...data,expected_version:w.state_version,
         operation_id:crypto.randomUUID()}),
     });
+  const evidence = (w:WorkflowRecord, path:string, data:object) =>
+    request<WorkflowRecord>(root+"/"+encodeURIComponent(w.workflow_id)+"/evidence"+path,context,{
+      method:"POST",body:JSON.stringify({...data,expected_version:w.state_version,
+        operation_id:crypto.randomUUID()}),
+    });
   const documents = `/api/v1/projects/${encodeURIComponent(context.projectId)}/documents`;
   return {
-    activities: (w:WorkflowRecord, label:string) => send(w, "/activities", {label}),
+    evidenceAttach: (w:WorkflowRecord, document_id:string, version_id:string, selected:boolean) =>
+      evidence(w,"/sources",{document_id,version_id,selected}),
+    evidenceTask: (w:WorkflowRecord, task:EvidenceTask, query:string) => evidence(w,"/tasks",{task,query}),
+    evidenceImport: (w:WorkflowRecord, draft:EvidenceDraft, keys:string[], orders:Record<string,number>) =>
+      evidence(w,"/drafts/import",{draft_id:draft.draft_id,expected_revision:draft.revision,keys,orders}),
+    evidenceReview: (w:WorkflowRecord,draft:EvidenceDraft,exception_index:number|null,
+      action:EvidenceAction,reason:string) => evidence(w,"/review",{
+        draft_id:draft.draft_id,expected_revision:draft.revision,exception_index,action,reason}),
+    evidenceFreshness: (w:WorkflowRecord) => request<EvidenceFreshness>(
+      root+"/"+encodeURIComponent(w.workflow_id)+"/evidence/freshness",context),
+    evidenceArtifactDecision: (w:WorkflowRecord,kind:string,id:string,revision:number,
+      decision:"CONFIRM"|"REJECT",reason?:string) =>
+      artifact(w,"/"+encodeURIComponent(kind)+"/"+encodeURIComponent(id)+"/decision",
+        {expected_revision:revision,decision,reason}),
+    activities: (w:WorkflowRecord, label:string) => w.snapshot.evidence_first ?
+      artifact(w,"",{kind:"AS_IS",data:{label,order:(w.snapshot.as_is?.length ?? 0)+1}}) :
+      send(w, "/activities", {label}),
     catalogue: () => request<CatalogueDocument[]>(documents, context),
     reviewSource: (w:WorkflowRecord, data: Omit<components["schemas"]["SourceReviewRequest"],
       "expected_version" | "operation_id">) => send(w, "/source-reviews", data),
@@ -258,7 +303,7 @@ export function trialClient(context: LocalAnalystContext) {
     complete: (w:WorkflowRecord) => completeAnalysis(context,w.workflow_id,{
       expected_version:w.state_version,operation_id:crypto.randomUUID(),
     }),
-    mode: () => request<{mode: string; configuration: string}>(root + "/trial/mode", context),
+    mode: () => request<{mode: string; configuration: string; knowledge_policy_version?:string}>(root + "/trial/mode", context),
     resolve: (w: WorkflowRecord, id: string, action: ProposalAction) =>
       send(w, "/proposals/" + encodeURIComponent(id), action),
     restore: (w: WorkflowRecord, restore_version: number, entry_id?:number) =>

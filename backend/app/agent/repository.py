@@ -79,8 +79,11 @@ class WorkflowRepository:
             from app.agent.evidence_first import check_size, read_manifest
 
             read_manifest(record.snapshot, record.project_id, record.analysis_id)
-            if settings.knowledge_policy_version == "v4":
-                check_size(record.snapshot)
+            if settings.knowledge_policy_version != "v4":
+                from app.agent.errors import WorkflowPolicyError
+
+                raise WorkflowPolicyError("V4 analysis is read-only in this configuration.")
+            check_size(record.snapshot)
         values = {
             "snapshot": record.snapshot,
             "status": record.status,

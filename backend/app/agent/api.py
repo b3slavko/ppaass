@@ -291,6 +291,40 @@ def import_evidence_draft(
     ))
 
 
+class EvidenceReviewRequest(ArtifactCommandRequest):
+    draft_id: str = Field(min_length=1, max_length=128)
+    expected_revision: int = Field(ge=1, strict=True)
+    exception_index: int | None = Field(default=None, ge=0, strict=True)
+    action: Literal["ANSWER", "DEFER", "REOPEN", "DISCARD"]
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/{workflow_id}/evidence/review", response_model=WorkflowResponse)
+def review_evidence_draft(
+    workflow_id: str, body: EvidenceReviewRequest,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+):
+    from app.agent.evidence_review import review_draft
+
+    return serialize(review_draft(
+        AgentWorkflowService(session), context, workflow_id, body.expected_version,
+        body.operation_id, body.draft_id, body.expected_revision, body.exception_index,
+        body.action, body.reason,
+    ))
+
+
+@router.get("/{workflow_id}/evidence/freshness")
+def evidence_freshness(
+    workflow_id: str,
+    context: Annotated[RequestContext, Depends(get_context)],
+    session: Annotated[Session, Depends(get_session)],
+) -> dict[str, object]:
+    from app.agent.evidence_review import freshness
+
+    return freshness(AgentWorkflowService(session), context, workflow_id)
+
+
 class QualityDecisionRequest(ArtifactCommandRequest):
     assessment_id: str = Field(min_length=1, max_length=36)
     decision: Literal["CONFIRM", "DISMISS", "RESOLVE"]
@@ -675,7 +709,9 @@ def export_trial(
 
 @router.get("/trial/mode")
 def trial_mode(context: Annotated[RequestContext, Depends(get_context)]) -> dict[str, str]:
-    return {"mode": settings.ai_mode, "configuration": readiness()}
+    return {"mode": settings.ai_mode, "configuration": readiness(),
+            **({"knowledge_policy_version": "v4"}
+               if settings.knowledge_policy_version == "v4" else {})}
 
 
 @router.get("/trial/budget")
