@@ -113,6 +113,29 @@ jobs:
           name: knowledge-h01-results
           path: ${{ runner.temp }}/h01-results/
           if-no-files-found: warn
+      - name: K-E E1 equal-authority and E2 investigative comparison (MOCK)
+        env:
+          PPAASS_AI_MODE: mock
+          PPAASS_AI_LIVE_AUTHORIZED: "false"
+          KD_PROFILE: v2
+          H01_PROFILE: v2
+        run: |
+          mkdir -p "$RUNNER_TEMP/ke-results"
+          python_exe="$PWD/.venv/bin/python"
+          "$python_exe" scripts/prepare_ke_e1.py
+          export KD_RESULTS="$RUNNER_TEMP/ke-results/kd-v3.jsonl"
+          export KD_EXPANDED_RESULTS="$KD_RESULTS"
+          export H01_RESULTS="$RUNNER_TEMP/ke-results/h01-v3.jsonl"
+          export KE_E2_RESULTS="$RUNNER_TEMP/ke-results/e2.jsonl"
+          "$python_exe" -m pytest -s backend/tests/test_ke_e1_*.py backend/tests/test_knowledge_ke_e2.py
+          "$python_exe" scripts/compare_ke.py "$RUNNER_TEMP/kd-results/baseline.jsonl" "$RUNNER_TEMP/kd-results/v2.jsonl" "$KD_RESULTS" "$RUNNER_TEMP/h01-results/baseline.jsonl" "$RUNNER_TEMP/h01-results/v2.jsonl" "$H01_RESULTS" "$KE_E2_RESULTS" "$RUNNER_TEMP/ke-results/comparison.json"
+      - name: Preserve K-E evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-ke-results
+          path: ${{ runner.temp }}/ke-results/
+          if-no-files-found: warn
       - name: Export and verify OpenAPI document
         run: |
           PYTHONPATH=backend uv run --locked python scripts/export_openapi.py
