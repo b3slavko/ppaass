@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     document_max_bytes: int = 20_000_000
     document_max_pages: int = 250
     knowledge_autonomy_profile: Literal["risk_based"] = "risk_based"
+    # Activation is deliberately unavailable until the integration and owner gate.
+    knowledge_policy_version: Literal["v1"] = "v1"
     ai_live_authorized: bool = False
     ai_coach_model: str | None = None
     ai_extractor_model: str | None = None
@@ -51,7 +53,7 @@ class Settings(BaseSettings):
         def nonempty_except_profile(source):
             return lambda: {
                 key: value for key, value in source().items()
-                if value != "" or key == "knowledge_autonomy_profile"
+                if value != "" or key in ("knowledge_autonomy_profile", "knowledge_policy_version")
             }
 
         return (
