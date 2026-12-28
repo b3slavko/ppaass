@@ -92,7 +92,7 @@ def _hex(value):
     return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
 
 
-def _scope(ctx, stamp):
+def _scope(ctx: Context, stamp):
     if (ctx.authorized is not True or ctx.completed is not False
             or not _string(ctx.project_id, 128) or not _string(ctx.analysis_id, 128)
             or not _integer(ctx.state_version, 1)
@@ -427,7 +427,7 @@ def _event(ctx, source, card, stamp, coverage_id):
     return {"observation_id": _identity(event), **event}
 
 
-def capture_batch(snapshot, ctx, source, cards, stamp, *, warnings=(),
+def capture_batch(snapshot, ctx: Context, source, cards, stamp, *, warnings=(),
                   expected_units=1, processed_units=1, failed=False):
     """Capture validated candidates; source resolution is a trusted caller responsibility.
 
@@ -492,7 +492,7 @@ def capture_batch(snapshot, ctx, source, cards, stamp, *, warnings=(),
     return _finish(snapshot, data, ctx, stamp, fingerprint, "CAPTURE")
 
 
-def retire_observation(snapshot, ctx, identity, revision, stamp):
+def retire_observation(snapshot, ctx: Context, identity, revision, stamp):
     """Trusted source invalidation, not a human reject or knowledge resolution."""
     _scope(ctx, stamp)
     if not _string(identity, 128) or not _integer(revision, 1):
