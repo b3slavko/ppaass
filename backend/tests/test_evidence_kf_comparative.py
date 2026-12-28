@@ -22,7 +22,9 @@ from test_document_api import (
 
 
 @pytest.mark.usefixtures("document_api")
-def test_f01_paired_task(monkeypatch):
+@pytest.mark.parametrize("cohort", ["F1", "F2"])
+def test_f01_paired_task(monkeypatch, cohort):
+    equal_artifacts = cohort == "F1"
     profile = os.getenv("KF_PROFILE", "v4")
     assert profile in {"baseline", "v1", "v2", "v3", "v4"}
     assert Path(conversation.__file__).resolve().is_relative_to(Path.cwd() / "backend")
@@ -162,6 +164,8 @@ def test_f01_paired_task(monkeypatch):
             if card["resolution"]:
                 counts["automatic"] += 1
                 continue
+            if not equal_artifacts:
+                continue
             fields = {"action": "APPROVE"}
             if card.get("target_id"):
                 fields.update(target_id=card["target_id"], target_version=card["base_version"])
@@ -194,7 +198,7 @@ def test_f01_paired_task(monkeypatch):
                 part += 1
 
     post("/complete", "gate_probe", expected=422)
-    for field, value in case["scope"].items():
+    for field, value in (case["scope"].items() if equal_artifacts else []):
         post("/scope", "scope_write", method="PUT", field=field, expected_revision=0, text=value)
         post(f"/artifacts/SCOPE/{field}/decision", "formal_confirm",
              expected_revision=1, decision="CONFIRM")
@@ -245,7 +249,7 @@ def test_f01_paired_task(monkeypatch):
     assert all(i["status"] == "DRAFT" for i in snapshot()["as_is"])
     first_draft_requests = sum(v for k, v in counts.items() if k != "candidate_items"
                                and k != "automatic" and k != "gate_probe")
-    for item in snapshot()["as_is"]:
+    for item in (snapshot()["as_is"] if equal_artifacts else []):
         post("/artifacts/AS_IS/"+item["id"]+"/decision", "formal_confirm",
              expected_revision=1, decision="CONFIRM")
     activity = snapshot()["as_is"][3]
@@ -260,23 +264,29 @@ def test_f01_paired_task(monkeypatch):
              data={**case["finding"], "activity_ids": [activity["id"]]})
     finding = snapshot()["business_findings"][0]
     assert finding["status"] == "DRAFT"
-    post("/artifacts/BUSINESS_FINDING/"+finding["id"]+"/decision", "formal_confirm",
-         expected_revision=1, decision="CONFIRM")
-    if profile == "v4":
+    if equal_artifacts:
+        post("/artifacts/BUSINESS_FINDING/"+finding["id"]+"/decision", "formal_confirm",
+             expected_revision=1, decision="CONFIRM")
+    if profile == "v4" and equal_artifacts:
         draft = run_task("RECOMMENDATIONS_DRAFT")
         assert draft["items"][0]["field_status"]["expected_benefit"] == "UNKNOWN"
         import_draft(draft)
     else:
-        post("/artifacts", "artifact_write", kind="RECOMMENDATION",
+        post("/artifacts", "manual_recommendation" if not equal_artifacts else "artifact_write",
+             kind="RECOMMENDATION",
              data={**case["recommendation"], "finding_ids": [finding["id"]]})
     for e in case["exceptions"]:
         post("/artifacts", "question_write", kind="OPEN_QUESTION",
              data={"question": e["question"], "reason": "Wymaga rozstrzygnięcia."})
     post("/quality/review", "quality")
-    assert snapshot()["quality_gate"]["allowed"]
-    post("/complete", "complete")
-    assert record["status"] == "COMPLETED"
-    post("/conversation", "gate_probe", expected=422, message="Późna zmiana")
+    assert snapshot()["quality_gate"]["allowed"] is equal_artifacts
+    if equal_artifacts:
+        post("/complete", "complete")
+        assert record["status"] == "COMPLETED"
+        post("/conversation", "gate_probe", expected=422, message="Późna zmiana")
+    else:
+        post("/complete", "gate_probe", expected=422)
+        assert record["status"] != "COMPLETED"
     assert client.get(url, headers=HEADERS).json() == record
 
     final = {
@@ -295,14 +305,19 @@ def test_f01_paired_task(monkeypatch):
     active = list(register(snapshot().get("memory_events", [])).values())
     assert all(e["status"] not in ("CONFIRMED", "DECISION") for e in active)
     cards = [c for t in snapshot()["turns"] for c in t["proposals"]]
-    assert all(c["resolution"] for c in cards)
+    if equal_artifacts:
+        assert all(c["resolution"] for c in cards)
+    else:
+        assert not active and not any(c["resolution"] for c in cards)
     if profile == "v4":
         assert not active and not cards and calls["scripted_extraction"] == 0
-        assert len(drafts) == 3 and sum(len(d["items"]) for d in drafts) == 7
-    else:
+        assert len(drafts) == (3 if equal_artifacts else 2)
+        assert sum(len(d["items"]) for d in drafts) == (7 if equal_artifacts else 6)
+    elif equal_artifacts:
         assert {e["text"] for e in active} == {r["text"] for r in case["rows"]}
     report = {
-        "case": case["id"], "profile": profile, "fixture_sha256": hashlib.sha256(raw).hexdigest(),
+        "case": case["id"], "cohort": cohort, "profile": profile,
+        "fixture_sha256": hashlib.sha256(raw).hexdigest(),
         "counts": dict(counts), "calls": dict(calls), "warnings": dict(warnings),
         "source_bytes": sum(len(t.encode()) for t in sources.values()),
         "source_units": len(sources),
@@ -317,5 +332,8 @@ def test_f01_paired_task(monkeypatch):
     }
     print("KF_RESULT " + json.dumps(report, ensure_ascii=False))
     if output := os.getenv("KF_RESULTS"):
-        Path(output).write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n",
-                                encoding="utf-8")
+        output = Path(output)
+        if cohort == "F2":
+            output = output.with_name(output.stem + "-f2.json")
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n",
+                          encoding="utf-8")
