@@ -39,12 +39,15 @@ class Uncertainty(Strict):
     reason: str = Field(min_length=1, max_length=500)
 
 
-class Item(Strict):
+class AsIsActivity(Strict):
     key: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,31}$")
     label: str | None = Field(max_length=1000)
     role: str | None = Field(max_length=1000)
     order: int | None = Field(ge=1, le=100)
     next_keys: list[str] = Field(max_length=12)
+
+
+class Item(AsIsActivity):
     citations: list[Citation] = Field(max_length=16)
     uncertainties: list[Uncertainty] = Field(max_length=4)
 
@@ -270,6 +273,16 @@ def validate_output(pack, wire):
             "coverage": pack["coverage"]}
 
 
+def validate_stage_output(stage, wire):
+    """Revalidate the original dispatch format before building the canonical draft."""
+    from app.agent.evidence_live_output import WIRE_V3, resolve_quotes
+
+    pack = stage["pack"]
+    if stage.get("live", {}).get("config_version") == WIRE_V3:
+        wire = resolve_quotes(pack, wire)
+    return validate_output(pack, wire)
+
+
 def _validate_secondary(pack, wire):
     string(wire, 64_000)
     task = pack["task"]
@@ -421,7 +434,7 @@ def validate_runs(events, project, analysis):
                 if (event["reason"] is not None or not isinstance(event["output"], str)
                         or event["output_digest"] != digest(event["output"])):
                     raise fail()
-                draft = validate_output(stage["pack"], event["output"])
+                draft = validate_stage_output(stage, event["output"])
                 expected = {**draft, "draft_id": "draft-" + digest(ident), "revision": 1,
                             "pack_id": stage["pack"]["pack_id"]}
                 if event["draft"] != expected:
