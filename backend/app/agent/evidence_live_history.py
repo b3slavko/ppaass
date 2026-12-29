@@ -3,9 +3,8 @@ import re
 
 from app.agent.evidence_first import checksum, digest, fail, integer, string
 from app.ai.v4_live_guard import identifier
-from app.ai.v4_live_preflight import wire_contract
+from app.ai.v4_live_preflight import WIRE_V1, WIRE_V2, wire_contract
 
-CONFIG = "v4-experiment-wire-v1"
 MODEL_PATTERN = r"gpt-4\.1(?:-mini|-nano)?(?:-2025-04-14)?"
 USAGE_KEYS = {"prompt_tokens", "completion_tokens", "total_tokens"}
 
@@ -24,7 +23,7 @@ def validate_stage(event):
         raise fail()
     if (integer(live["version"], 1) != 1 or not identifier(live["experiment_id"])
             or not identifier(live["case"]) or integer(live["repeat"], 1) > 2
-            or live["provider"] != "openai" or live["config_version"] != CONFIG
+            or live["provider"] != "openai" or live["config_version"] not in (WIRE_V1, WIRE_V2)
             or not identifier(event["operation_id"]) or not model_allowed(event["model"])
             or live["reasoning_effort"] is not None):
         raise fail()
@@ -42,7 +41,9 @@ def validate_stage(event):
             raise fail()
         if event["model"].endswith("-2025-04-14") and model != event["model"]:
             raise fail()
-    prompt, schema, output, system = wire_contract(event["pack"]["task"])
+    prompt, schema, output, system = wire_contract(
+        event["pack"]["task"], config_version=live["config_version"],
+    )
     if ((event["prompt_version"], event["schema_version"]) != (prompt, schema)
             or live["prompt_digest"] != digest(system) or live["schema_digest"] != digest(output)
             or live["context_digest"] != digest(event["pack"]["context"])):

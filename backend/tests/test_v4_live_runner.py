@@ -6,10 +6,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from app.agent.errors import WorkflowPolicyError
-from app.agent.evidence_first import read_manifest
+from app.agent.evidence_first import digest, read_manifest
 from app.ai import gateway
 from app.ai.gateway import AIError
 from app.ai.v4_live_guard import check_consent
+from app.ai.v4_live_preflight import WIRE_V1, wire_contract
 from app.ai.v4_live_runner import IsolatedEvidenceRun
 from app.config import settings
 
@@ -170,6 +171,18 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     corrupt["evidence_first"]["run_events"][0]["live"]["context_digest"] = "0"*64
     with pytest.raises(WorkflowPolicyError):
         read_manifest(corrupt, manifest["project_id"], manifest["analysis_id"])
+
+    # Older stored stages retain their original contract alongside newer ones.
+    historical = deepcopy(final)
+    stage = historical["evidence_first"]["run_events"][0]
+    prompt, schema, output, system = wire_contract(TASKS[0], config_version=WIRE_V1)
+    stage.update(prompt_version=prompt, schema_version=schema)
+    stage["live"].update(config_version=WIRE_V1, prompt_digest=digest(system),
+                         schema_digest=digest(output))
+    read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
+    stage["live"]["config_version"] = "unrecognized"
+    with pytest.raises(WorkflowPolicyError):
+        read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
 
 
 @pytest.mark.parametrize("outcome", ["invalid", "timeout"])
