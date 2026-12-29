@@ -275,11 +275,14 @@ def validate_output(pack, wire):
 
 def validate_stage_output(stage, wire):
     """Revalidate the original dispatch format before building the canonical draft."""
+    from app.agent.evidence_live_asis import WIRE_V5, project_observations
     from app.agent.evidence_live_output import WIRE_V3, WIRE_V4, resolve_quotes
 
     pack = stage["pack"]
     config_version = stage.get("live", {}).get("config_version")
-    if config_version in (WIRE_V3, WIRE_V4):
+    if config_version == WIRE_V5:
+        wire = project_observations(pack, wire)
+    elif config_version in (WIRE_V3, WIRE_V4):
         wire = resolve_quotes(pack, wire, config_version=config_version)
     return validate_output(pack, wire)
 
