@@ -132,7 +132,7 @@ def test_mutable_input_not_shared_with_authorization():
 
 @pytest.mark.parametrize("kind", ["AS_IS_DRAFT", "FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"])
 def test_provider_schema_preserves_closed_shape(kind):
-    from app.agent.evidence_live_output import QuotedAsIsOutput
+    from app.agent.evidence_live_output import TextQuotedAsIsOutput
     from app.agent.evidence_synthesis import contract
     from app.ai.v4_live_preflight import provider_schema, task_model
 
@@ -146,12 +146,18 @@ def test_provider_schema_preserves_closed_shape(kind):
     assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
     assert "Write human-readable text in Polish" in system
     if kind == TASK:
-        assert task.output_schema == provider_schema(QuotedAsIsOutput.model_json_schema())
-        assert task.config_version == "v4-experiment-wire-v3"
-        assert task.versions[0].endswith("-live3")
-        evidence = task.output_schema["$defs"]["ActivityEvidence"]
+        assert task.output_schema == provider_schema(TextQuotedAsIsOutput.model_json_schema())
+        assert task.config_version == "v4-experiment-wire-v4"
+        assert task.versions[0].endswith("-live4")
+        evidence = task.output_schema["$defs"]["TextActivityEvidence"]
         assert set(evidence["required"]) == {"label", "role", "order", "next_keys"}
-        assert "do not calculate offsets" in system and "CONFLICT exception" in system
+        assert task.output_schema["$defs"]["TextQuotedField"]["properties"]["quote"]["type"] == (
+            "string"
+        )
+        exception = task.output_schema["$defs"]["TextQuotedException"]
+        assert set(exception["required"]) == {"kind", "target", "question", "quotes"}
+        assert "No source IDs, offsets" in system and "CONFLICT exception" in system
+        assert "Exclude it from the current flow" in system
     else:
         assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
         assert task.config_version == "v4-experiment-wire-v2"
@@ -172,6 +178,17 @@ def test_original_live_as_is_contract_keeps_first_run_digests():
     assert (prompt, schema) == ("evidence-asis-prompt-v1-live1", "evidence-asis-output-v1")
     assert digest(system) == "8a7c525dca1cf2e99fd4adf21e1bd3c8b0d6d0a00a5ffda88dfe224cb5a9b09c"
     assert digest(output) == "0be8ab0709ea33563df2ce19f141f58e61b3b477ae136efb07489c2dc81adc57"
+
+
+def test_legacy_quoted_as_is_contract_keeps_recorded_digests():
+    from app.agent.evidence_first import digest
+    from app.agent.evidence_live_output import WIRE_V3
+    from app.ai.v4_live_preflight import wire_contract
+
+    prompt, schema, output, system = wire_contract(TASK, config_version=WIRE_V3)
+    assert (prompt, schema) == ("evidence-asis-prompt-v1-live3", "evidence-asis-quoted-output-v1")
+    assert digest(system) == "1fd9c766e1b49b8d89872a8d182bdde70ba99c9b773cfdb5f36e31ce9f84f76e"
+    assert digest(output) == "0d64fecbae37467b90c173e511c2c3ef7b544b704ac233aaa47216f91454332f"
 
 
 def test_preflight_has_no_side_effects_and_rejects_runtime_modes(tmp_path, monkeypatch):
