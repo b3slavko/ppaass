@@ -144,14 +144,34 @@ def test_provider_schema_preserves_closed_shape(kind):
     assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
     assert task.output_schema["additionalProperties"] is False
     assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
-    assert "Odpowiadaj po polsku" in system
-    assert task.versions[0].endswith("-live1")
+    assert "Write human-readable text in Polish" in system
+    assert "unique ASCII identifier" in system and "1–32 characters" in system
+    assert "null field always requires its own uncertainty" in system
+    assert "or <item.key>.<field>" in system
+    assert task.config_version == "v4-experiment-wire-v2"
+    assert task.versions[0].endswith("-live2")
+    task_rule = {
+        "AS_IS_DRAFT": "Cover label, role, order and next_keys separately",
+        "FINDINGS_DRAFT": "uncertainty of cause_hypothesis",
+        "RECOMMENDATIONS_DRAFT": "uncertainty of expected_benefit",
+    }
+    assert task_rule[kind] in system
     assert task.output_schema["properties"]["task"]["enum"] == [kind]
     assert "synthetic-key" not in system
     with pytest.raises(AIError):
         provider_schema({"type": "string", "unknownKeyword": True})
     with pytest.raises(AIError):
         provider_schema({"type": "object", "properties": {}, "required": []})
+
+
+def test_original_live_as_is_contract_keeps_first_run_digests():
+    from app.agent.evidence_first import digest
+    from app.ai.v4_live_preflight import WIRE_V1, wire_contract
+
+    prompt, schema, output, system = wire_contract(TASK, config_version=WIRE_V1)
+    assert (prompt, schema) == ("evidence-asis-prompt-v1-live1", "evidence-asis-output-v1")
+    assert digest(system) == "8a7c525dca1cf2e99fd4adf21e1bd3c8b0d6d0a00a5ffda88dfe224cb5a9b09c"
+    assert digest(output) == "0be8ab0709ea33563df2ce19f141f58e61b3b477ae136efb07489c2dc81adc57"
 
 
 def test_preflight_has_no_side_effects_and_rejects_runtime_modes(tmp_path, monkeypatch):
