@@ -10,8 +10,8 @@ from app.agent.evidence_synthesis import (
     FakeEvidenceAdapter,
     contract,
     run_identity,
-    validate_output,
     validate_runs,
+    validate_stage_output,
 )
 from app.ai.gateway import AIError, AIGateway, TaskModel
 
@@ -90,7 +90,7 @@ def _synthesize(service, context, workflow_id, version, operation_id, task_kind,
                 raise WorkflowPolicyError("Unexpected synthesis adapter metadata.")
         else:
             result = executor.invoke(service, context, workflow_id, stage)
-        draft = validate_output(pack, result.content)
+        draft = validate_stage_output(stage, result.content)
         output = result.content
     except AIError:
         reason = "ADAPTER_FAILED"

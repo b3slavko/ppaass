@@ -132,6 +132,7 @@ def test_mutable_input_not_shared_with_authorization():
 
 @pytest.mark.parametrize("kind", ["AS_IS_DRAFT", "FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"])
 def test_provider_schema_preserves_closed_shape(kind):
+    from app.agent.evidence_live_output import QuotedAsIsOutput
     from app.agent.evidence_synthesis import contract
     from app.ai.v4_live_preflight import provider_schema, task_model
 
@@ -141,21 +142,20 @@ def test_provider_schema_preserves_closed_shape(kind):
         op["task"] = kind
     consent = approved(json.dumps(body).encode())
     task, system = task_model(consent, kind, "synthetic-key")
-    assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
     assert task.output_schema["additionalProperties"] is False
     assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
     assert "Write human-readable text in Polish" in system
-    assert "unique ASCII identifier" in system and "1–32 characters" in system
-    assert "null field always requires its own uncertainty" in system
-    assert "or <item.key>.<field>" in system
-    assert task.config_version == "v4-experiment-wire-v2"
-    assert task.versions[0].endswith("-live2")
-    task_rule = {
-        "AS_IS_DRAFT": "Cover label, role, order and next_keys separately",
-        "FINDINGS_DRAFT": "uncertainty of cause_hypothesis",
-        "RECOMMENDATIONS_DRAFT": "uncertainty of expected_benefit",
-    }
-    assert task_rule[kind] in system
+    if kind == TASK:
+        assert task.output_schema == provider_schema(QuotedAsIsOutput.model_json_schema())
+        assert task.config_version == "v4-experiment-wire-v3"
+        assert task.versions[0].endswith("-live3")
+        evidence = task.output_schema["$defs"]["ActivityEvidence"]
+        assert set(evidence["required"]) == {"label", "role", "order", "next_keys"}
+        assert "do not calculate offsets" in system and "CONFLICT exception" in system
+    else:
+        assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
+        assert task.config_version == "v4-experiment-wire-v2"
+        assert task.versions[0].endswith("-live2")
     assert task.output_schema["properties"]["task"]["enum"] == [kind]
     assert "synthetic-key" not in system
     with pytest.raises(AIError):

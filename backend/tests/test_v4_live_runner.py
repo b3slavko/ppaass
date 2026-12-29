@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from app.agent.errors import WorkflowPolicyError
 from app.agent.evidence_first import digest, read_manifest
+from app.agent.evidence_live_output import resolve_quotes
 from app.ai import gateway
 from app.ai.gateway import AIError
 from app.ai.v4_live_guard import check_consent
@@ -96,8 +97,24 @@ def transport(monkeypatch, run, outcome="valid"):
 
             if kind == TASKS[0]:
                 item = {"key": "step", "label": "Przyjęcie zwrotu", "role": "Pracownik",
-                        "order": None, "next_keys": [], "citations": refs(("label", "role")),
-                        "uncertainties": unknown(("order", "next_keys"))}
+                        "order": None, "next_keys": [], "evidence": {
+                            field: {"quote": {"excerpt_id": excerpt["excerpt_id"], "text": text},
+                                    "additional_quotes": [], "uncertainty": None}
+                            for field, text in (("label", "tu."), ("role", "Pracownik"))
+                        }}
+                item["evidence"].update(order={"uncertainty": "Brak danych"},
+                                        next_keys={"uncertainty": "Brak danych"})
+                if outcome == "missing-field":
+                    del item["evidence"]["role"]
+                if outcome == "quote-missing":
+                    item["evidence"]["label"]["quote"]["text"] = "Przesłano przypomnienie."
+                if outcome == "quote-ambiguous":
+                    item["evidence"]["label"]["quote"]["text"] = "r"
+                if outcome == "legacy-offsets":
+                    del item["evidence"]
+                    item.update(citations=[{"field": "label", "excerpt_id": excerpt["excerpt_id"],
+                                            "offset": 204, "length": 229}],
+                                uncertainties=[])
             else:
                 required = next(e for e in pack["mandatory"]
                                 if e["kind"] == "SYNTHESIS_PREREQUISITE")
@@ -140,6 +157,9 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     first = run.synthesize("op1")
     assert first["status"] == "DRAFT" and first["live"]["usage"]["total_tokens"] == 23
     assert not first["draft"]["semantic_verified"]
+    citation = first["draft"]["items"][0]["citations"][0]
+    assert citation["quote"] == "tu."
+    assert (citation["offset"], citation["length"]) == (NOTE.index("tu."), 3)
     assert run.synthesize("op1") == first
     assert calls == [TASKS[0]]
     run.import_items("op1", ["step"], {"step": 1})
@@ -174,18 +194,23 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
 
     # Older stored stages retain their original contract alongside newer ones.
     historical = deepcopy(final)
-    stage = historical["evidence_first"]["run_events"][0]
+    stage, finish = historical["evidence_first"]["run_events"][:2]
     prompt, schema, output, system = wire_contract(TASKS[0], config_version=WIRE_V1)
     stage.update(prompt_version=prompt, schema_version=schema)
     stage["live"].update(config_version=WIRE_V1, prompt_digest=digest(system),
                          schema_digest=digest(output))
+    legacy_output = resolve_quotes(stage["pack"], finish["output"])
+    finish.update(output=legacy_output, output_digest=digest(legacy_output))
+    finish["live"]["response_digest"] = finish["output_digest"]
     read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
     stage["live"]["config_version"] = "unrecognized"
     with pytest.raises(WorkflowPolicyError):
         read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
 
 
-@pytest.mark.parametrize("outcome", ["invalid", "timeout"])
+@pytest.mark.parametrize("outcome", [
+    "invalid", "timeout", "missing-field", "quote-missing", "quote-ambiguous", "legacy-offsets",
+])
 def test_failed_attempt_persists_without_retry(isolated, monkeypatch, outcome):
     calls = transport(monkeypatch, isolated, outcome)
     isolated.prepare("returns", 1)
