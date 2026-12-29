@@ -132,7 +132,7 @@ def test_mutable_input_not_shared_with_authorization():
 
 @pytest.mark.parametrize("kind", ["AS_IS_DRAFT", "FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"])
 def test_provider_schema_preserves_closed_shape(kind):
-    from app.agent.evidence_live_output import TextQuotedAsIsOutput
+    from app.agent.evidence_live_asis import ObservationAsIsOutput
     from app.agent.evidence_synthesis import contract
     from app.ai.v4_live_preflight import provider_schema, task_model
 
@@ -143,23 +143,20 @@ def test_provider_schema_preserves_closed_shape(kind):
     consent = approved(json.dumps(body).encode())
     task, system = task_model(consent, kind, "synthetic-key")
     assert task.output_schema["additionalProperties"] is False
-    assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
     assert "Write human-readable text in Polish" in system
     if kind == TASK:
-        assert task.output_schema == provider_schema(TextQuotedAsIsOutput.model_json_schema())
-        assert task.config_version == "v4-experiment-wire-v4"
-        assert task.versions[0].endswith("-live4")
-        evidence = task.output_schema["$defs"]["TextActivityEvidence"]
-        assert set(evidence["required"]) == {"label", "role", "order", "next_keys"}
-        assert task.output_schema["$defs"]["TextQuotedField"]["properties"]["quote"]["type"] == (
-            "string"
-        )
-        exception = task.output_schema["$defs"]["TextQuotedException"]
-        assert set(exception["required"]) == {"kind", "target", "question", "quotes"}
-        assert "No source IDs, offsets" in system and "CONFLICT exception" in system
-        assert "Exclude it from the current flow" in system
+        assert task.output_schema == provider_schema(ObservationAsIsOutput.model_json_schema())
+        assert set(task.output_schema["required"]) == {
+            "task", "observations", "flow", "conflicts", "open_questions",
+        }
+        assert task.config_version == "v4-experiment-wire-v5"
+        assert task.versions[0].endswith("-live5")
+        selection = task.output_schema["$defs"]["ActivitySelection"]
+        assert set(selection["required"]) == {"activity", "role", "transitions"}
+        assert "Never include a HISTORICAL_RULE key in a current conflict" in system
     else:
         assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
+        assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
         assert task.config_version == "v4-experiment-wire-v2"
         assert task.versions[0].endswith("-live2")
     assert task.output_schema["properties"]["task"]["enum"] == [kind]
@@ -189,6 +186,17 @@ def test_legacy_quoted_as_is_contract_keeps_recorded_digests():
     assert (prompt, schema) == ("evidence-asis-prompt-v1-live3", "evidence-asis-quoted-output-v1")
     assert digest(system) == "1fd9c766e1b49b8d89872a8d182bdde70ba99c9b773cfdb5f36e31ce9f84f76e"
     assert digest(output) == "0d64fecbae37467b90c173e511c2c3ef7b544b704ac233aaa47216f91454332f"
+
+
+def test_legacy_text_quoted_as_is_contract_keeps_recorded_digests():
+    from app.agent.evidence_first import digest
+    from app.agent.evidence_live_output import WIRE_V4
+    from app.ai.v4_live_preflight import wire_contract
+
+    prompt, schema, output, system = wire_contract(TASK, config_version=WIRE_V4)
+    assert (prompt, schema) == ("evidence-asis-prompt-v1-live4", "evidence-asis-quoted-output-v2")
+    assert digest(system) == "d6656ce9b003d12c1c95cc572d2b63ec1ea11b852564b441a2b8109d0fbe6183"
+    assert digest(output) == "f61444d82d2b6bf8016ada9e39ebce1fe395b17755895f372e60daf8567ed9a6"
 
 
 def test_preflight_has_no_side_effects_and_rejects_runtime_modes(tmp_path, monkeypatch):
