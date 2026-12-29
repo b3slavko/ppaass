@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from app.agent.errors import WorkflowPolicyError
 from app.agent.evidence_first import digest, read_manifest
-from app.agent.evidence_live_output import resolve_quotes
+from app.agent.evidence_live_output import WIRE_V4, locate_quote, resolve_quotes
 from app.ai import gateway
 from app.ai.gateway import AIError
 from app.ai.v4_live_guard import check_consent
@@ -95,11 +95,11 @@ def transport(monkeypatch, run, outcome="valid"):
             def unknown(fields):
                 return [{"field": f, "reason": "Brak danych"} for f in fields]
 
+            exceptions = []
             if kind == TASKS[0]:
                 item = {"key": "step", "label": "Przyjęcie zwrotu", "role": "Pracownik",
                         "order": None, "next_keys": [], "evidence": {
-                            field: {"quote": {"excerpt_id": excerpt["excerpt_id"], "text": text},
-                                    "additional_quotes": [], "uncertainty": None}
+                            field: {"quote": text, "additional_quotes": [], "uncertainty": None}
                             for field, text in (("label", "tu."), ("role", "Pracownik"))
                         }}
                 item["evidence"].update(order={"uncertainty": "Brak danych"},
@@ -107,14 +107,22 @@ def transport(monkeypatch, run, outcome="valid"):
                 if outcome == "missing-field":
                     del item["evidence"]["role"]
                 if outcome == "quote-missing":
-                    item["evidence"]["label"]["quote"]["text"] = "Przesłano przypomnienie."
+                    item["evidence"]["label"]["quote"] = "Przesłano przypomnienie."
                 if outcome == "quote-ambiguous":
-                    item["evidence"]["label"]["quote"]["text"] = "r"
+                    item["evidence"]["label"]["quote"] = "r"
+                if outcome == "old-excerpt-id":
+                    item["evidence"]["label"]["quote"] = {
+                        "excerpt_id": excerpt["excerpt_id"], "text": "tu.",
+                    }
                 if outcome == "legacy-offsets":
                     del item["evidence"]
                     item.update(citations=[{"field": "label", "excerpt_id": excerpt["excerpt_id"],
                                             "offset": 204, "length": 229}],
                                 uncertainties=[])
+                exceptions = [{"kind": "MISSING", "target": None,
+                               "question": "Czy zmierzono opóźnienie?", "quotes": [DOC]}]
+                if outcome == "unknown-target":
+                    exceptions[0]["target"] = {"item_key": "missing", "field": "order"}
             else:
                 required = next(e for e in pack["mandatory"]
                                 if e["kind"] == "SYNTHESIS_PREREQUISITE")
@@ -136,7 +144,7 @@ def transport(monkeypatch, run, outcome="valid"):
             reply.raw = json.dumps({
                 "model": MODEL, "usage": {"total_tokens": 23},
                 "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(
-                    {"task": kind, "items": [item], "exceptions": []},
+                    {"task": kind, "items": [item], "exceptions": exceptions},
                 )}}],
             }).encode()
             return reply
@@ -160,6 +168,10 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     citation = first["draft"]["items"][0]["citations"][0]
     assert citation["quote"] == "tu."
     assert (citation["offset"], citation["length"]) == (NOTE.index("tu."), 3)
+    exception = first["draft"]["exceptions"][0]
+    assert exception["field"] == "task"
+    excerpt, = [e for e in run.operation_pack("op1")["excerpts"] if e["text"] == DOC]
+    assert exception["excerpt_ids"] == [excerpt["excerpt_id"]]
     assert run.synthesize("op1") == first
     assert calls == [TASKS[0]]
     run.import_items("op1", ["step"], {"step": 1})
@@ -199,7 +211,7 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     stage.update(prompt_version=prompt, schema_version=schema)
     stage["live"].update(config_version=WIRE_V1, prompt_digest=digest(system),
                          schema_digest=digest(output))
-    legacy_output = resolve_quotes(stage["pack"], finish["output"])
+    legacy_output = resolve_quotes(stage["pack"], finish["output"], config_version=WIRE_V4)
     finish.update(output=legacy_output, output_digest=digest(legacy_output))
     finish["live"]["response_digest"] = finish["output_digest"]
     read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
@@ -210,6 +222,8 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
 
 @pytest.mark.parametrize("outcome", [
     "invalid", "timeout", "missing-field", "quote-missing", "quote-ambiguous", "legacy-offsets",
+    "old-excerpt-id",
+    "unknown-target",
 ])
 def test_failed_attempt_persists_without_retry(isolated, monkeypatch, outcome):
     calls = transport(monkeypatch, isolated, outcome)
@@ -222,6 +236,18 @@ def test_failed_attempt_persists_without_retry(isolated, monkeypatch, outcome):
     with pytest.raises(AIError):
         isolated.synthesize("op2")
     assert calls == [TASKS[0]]
+
+
+def test_unqualified_quote_must_be_unique_across_pack():
+    quote = "Magazyn potwierdza odbiór."
+    current = "Po sprawdzeniu numeru: " + quote
+    assert locate_quote(quote, {"procedure": current, "interview": "Inny krok."}) == (
+        "procedure", current.index(quote), len(quote),
+    )
+    with pytest.raises(WorkflowPolicyError):
+        locate_quote(quote, {"procedure": current, "archive": quote})
+    with pytest.raises(WorkflowPolicyError):
+        locate_quote(quote, {"procedure": current + " " + quote})
 
 
 def test_unapproved_bundle_cannot_create_run(tmp_path):
