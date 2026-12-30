@@ -279,6 +279,15 @@ def split_task(consent, api_key, pack, previous):
     from app.agent.evidence_first import encode
     from app.agent.evidence_live_split import STEPS, WIRE_V9, request
 
+    if consent.public()["schema_version"] == 4 and not previous:
+        from app.agent.evidence_live_extract import EXTRACT_VERSIONS, WIRE_V10, extract_request
+
+        base, _ = task_model(consent, "AS_IS_DRAFT", api_key)
+        context, schema, system = extract_request(pack)
+        task = replace(base, config_version=WIRE_V10, output_schema=schema,
+                       versions=EXTRACT_VERSIONS)
+        ProviderCapabilityRegistry().validate(task)
+        return task, system, encode(context)
     if consent.public()["schema_version"] != 3 or len(previous) >= len(STEPS):
         raise denied()
     base, _ = task_model(consent, "AS_IS_DRAFT", api_key)
@@ -337,7 +346,14 @@ def preflight(raw, approved_digest, bundle, repository, root, config, *, now):
     for kind in consent.public()["models"]:
         task, _ = task_model(consent, kind, config.openai_api_key)
         models[kind] = {"model": task.model, "versions": list(task.versions)}
-        if consent.public()["schema_version"] == 3:
+        if consent.public()["schema_version"] == 4:
+            from app.agent.evidence_live_extract import EXTRACT_VERSIONS, extract_schema
+
+            ProviderCapabilityRegistry().validate(replace(
+                task, output_schema=extract_schema(["R1", "R2"]),
+            ))
+            models[kind]["versions"] = list(EXTRACT_VERSIONS)
+        elif consent.public()["schema_version"] == 3:
             from app.agent.evidence_live_split import STEPS, contract
 
             examples = dict.fromkeys(("source", "conflicts", "decisions", "gaps", "flow"),

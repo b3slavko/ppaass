@@ -81,15 +81,15 @@ def read_consent(raw, expected_digest, bundle, commit):
         version = body.get("schema_version") if isinstance(body, dict) else None
         keys = ("schema_version run_id commit data_class attested expires_at "
                 "provider base_url max_calls bundle_sha256 models operations")
-        if type(version) is not int or version not in (1, 2, 3):
+        if type(version) is not int or version not in (1, 2, 3, 4):
             raise denied()
         if version >= 2:
             keys += " journal_root"
-        if version == 3:
+        if version >= 3:
             from app.agent.evidence_live_split import STEPS
 
             keys += " stages"
-            if body.get("stages") != list(STEPS):
+            if body.get("stages") != (list(STEPS) if version == 3 else ["extract"]):
                 raise denied()
         if not exact(body, keys):
             raise denied()
@@ -127,11 +127,12 @@ def read_consent(raw, expected_digest, bundle, commit):
             tasks.add(op["task"])
         if len({s[0] for s in slots}) > 2 or tasks != set(models):
             raise denied()
-        if version == 3:
-            if (len(ids) != 1 or tasks != {"AS_IS_DRAFT"} or body["max_calls"] != 3
+        if version >= 3:
+            if (len(ids) != 1 or tasks != {"AS_IS_DRAFT"}
+                    or body["max_calls"] != len(body["stages"])
                     or len(ids[0]) > 56):
                 raise denied()
-            ids = [f"{ids[0]}-{step}" for step in STEPS]
+            ids = [f"{ids[0]}-{step}" for step in body["stages"]]
         for kind, model in models.items():
             if not exact(model, "requested returned temperature reasoning_effort"):
                 raise denied()
@@ -238,7 +239,7 @@ class DurableRunBudget:
                 raise AIError("AI_TEST_STOPPED", "Experimental run stopped or expired.")
             if self._used >= self._consent.max_calls:
                 raise AIError("AI_TEST_BUDGET_EXHAUSTED", "Experimental budget exhausted.")
-            if (self._consent.public()["schema_version"] == 3
+            if (self._consent.public()["schema_version"] >= 3
                     and self._consent.operation_ids[self._used] != operation_id):
                 raise denied()
             path = self.directory/"attempts"/f"{operation_id}.json"
@@ -287,7 +288,7 @@ class OperationBudget:
         from app.ai.v4_live_preflight import task_model
 
         consent = self._run._consent
-        if consent.public()["schema_version"] == 3:
+        if consent.public()["schema_version"] >= 3:
             from app.ai.v4_live_preflight import split_task
 
             if self.split_pack is None:
@@ -327,7 +328,7 @@ class OperationBudget:
     def check_returned_model(self, returned):
         consent = self._run._consent.public()
         op = next(o for o in consent["operations"]
-                  if consent["schema_version"] == 3 or o["id"] == self.operation_id)
+                  if consent["schema_version"] >= 3 or o["id"] == self.operation_id)
         if returned not in consent["models"][op["task"]]["returned"]:
             raise denied()
 

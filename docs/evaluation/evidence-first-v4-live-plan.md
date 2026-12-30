@@ -138,3 +138,9 @@ The owner selected separate calls after both v8 model series failed to produce a
 3. Restrict sequence generation to current actions and endings. Provide validated conflict context and reject references to missing destinations. Reuse the existing unverified draft projection and mark transition conditions for human review.
 
 Each step uses the existing gateway and an individually budgeted reservation. Recheck workflow state and the source catalogue before dependent requests. Reconcile the effective request and schema from previous responses on export. Full source selection can still vary when retrieval limits apply. Incorrect classifications, omissions and semantic support require separate assessment. Approval, secondary tasks, independent scoring and participant gates are unchanged.
+
+## Isolate extraction before further sequencing
+
+The version 3 technical retest produced one structurally valid draft in three development cases. The classifier often marked performed actions only as rules. The [version 4 diagnostic](evidence-first-v4-live-operator.md#extraction-diagnostic-opt-in-manifest-version-4) preserves the selected input and requests independent action, rule, end, approval, metric and gap flags for every span alongside applicability and actor. IGNORE requires all flags false and no actor. The private journal records the response for offline comparison without creating an importable draft.
+
+Compare identical source maps with the previous run. Count explicit current actions independently of end flags. Check for unsupported steps, permission mistaken for execution, and proposed or historical deadlines treated as current. This development screen cannot establish sequence quality, validate downstream tasks or replace independent human evaluation. Each new manifest requires explicit approval.

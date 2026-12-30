@@ -71,6 +71,8 @@ def review_operation(run, op):
     op_id = op["id"]
     result = run.synthesize(op_id)
     show({"operation": op_id, "pack": run.operation_pack(op_id), "result": result})
+    if result["status"] == "EXTRACTED":
+        return True
     if result["status"] != "DRAFT":
         return False
 

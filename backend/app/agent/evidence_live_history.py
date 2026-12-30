@@ -3,6 +3,7 @@ import re
 
 from app.agent.evidence_first import checksum, digest, fail, integer, string
 from app.agent.evidence_live_asis import WIRE_V5
+from app.agent.evidence_live_extract import EXTRACT_VERSIONS, WIRE_V10, extract_request
 from app.agent.evidence_live_inline import WIRE_V6, WIRE_V7, WIRE_V8, live_context
 from app.agent.evidence_live_output import WIRE_V3, WIRE_V4
 from app.agent.evidence_live_split import WIRE_V9, request
@@ -25,7 +26,8 @@ def validate_stage(event):
         "context_digest", "temperature", "reasoning_effort",
     }:
         raise fail()
-    as_is_versions = (WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6, WIRE_V7, WIRE_V8, WIRE_V9)
+    as_is_versions = (WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6, WIRE_V7, WIRE_V8, WIRE_V9,
+                      WIRE_V10)
     if (integer(live["version"], 1) != 1 or not identifier(live["experiment_id"])
             or not identifier(live["case"]) or integer(live["repeat"], 1) > 2
             or live["provider"] != "openai"
@@ -49,10 +51,14 @@ def validate_stage(event):
             raise fail()
         if event["model"].endswith("-2025-04-14") and model != event["model"]:
             raise fail()
-    if live["config_version"] == WIRE_V9:
-        context, output, system = request(event["pack"], [])
-        if (event["prompt_version"] != "asis-extract-live9"
-                or event["schema_version"] != "asis-extract-output-v1"
+    if live["config_version"] in (WIRE_V9, WIRE_V10):
+        if live["config_version"] == WIRE_V10:
+            context, output, system = extract_request(event["pack"])
+            versions = EXTRACT_VERSIONS
+        else:
+            context, output, system = request(event["pack"], [])
+            versions = ("asis-extract-live9", "asis-extract-output-v1")
+        if ((event["prompt_version"], event["schema_version"]) != versions
                 or live["prompt_digest"] != digest(system)
                 or live["schema_digest"] != digest(output)
                 or live["context_digest"] != digest(context)):
@@ -102,7 +108,7 @@ def validate_finish(stage, event):
         string(live["error_code"], 64)
         if not re.fullmatch(r"[A-Z0-9_]+", live["error_code"]):
             raise fail()
-    if event["status"] == "DRAFT" and (
+    if event["status"] in ("DRAFT", "EXTRACTED") and (
         ordinal is None or live["returned_model"] is None or live["duration_ms"] is None
         or live["response_digest"] != event["output_digest"] or live["error_code"] is not None
     ):

@@ -75,6 +75,9 @@ def _synthesize(service, context, workflow_id, version, operation_id, task_kind,
     repo.save(record, version, operation_id, payload, {})
     repo.session.rollback()
 
+    from app.agent.evidence_live_extract import WIRE_V10, validate_extraction
+
+    extraction = stage.get("live", {}).get("config_version") == WIRE_V10
     reason, output, draft = None, None, None
     try:
         if executor is None:
@@ -90,7 +93,10 @@ def _synthesize(service, context, workflow_id, version, operation_id, task_kind,
                 raise WorkflowPolicyError("Unexpected synthesis adapter metadata.")
         else:
             result = executor.invoke(service, context, workflow_id, stage)
-        draft = validate_stage_output(stage, result.content)
+        if extraction:
+            validate_extraction(pack, result.content)
+        else:
+            draft = validate_stage_output(stage, result.content)
         output = result.content
     except AIError:
         reason = "ADAPTER_FAILED"
@@ -119,6 +125,8 @@ def _synthesize(service, context, workflow_id, version, operation_id, task_kind,
             status, reason = "STALE", "SOURCE_CHANGED"
     if status != "DRAFT":
         output, draft = None, None
+    elif extraction:
+        status = "EXTRACTED"
     else:
         draft = {**draft, "draft_id": "draft-" + digest(ident), "revision": 1,
                  "pack_id": pack["pack_id"]}
@@ -140,7 +148,7 @@ def _synthesize(service, context, workflow_id, version, operation_id, task_kind,
         check_size(snapshot)
     if len(events) > MAX_RUN_EVENTS:
         raise WorkflowConflict("Synthesis history capacity changed.")
-    if executor is not None and finish["status"] != "DRAFT":
+    if executor is not None and finish["status"] not in ("DRAFT", "EXTRACTED"):
         executor.stop()
     current.snapshot = snapshot
     return repo.save(current, current.state_version, finish_id, finish_payload, {})
