@@ -154,3 +154,7 @@ Reuse the same synthetic materials and frozen evaluation criteria. Check inclusi
 ## Bind quotes during generation
 
 All three version 5 development responses failed local validation. They contained 78 citations on context rows and one case had 18 consecutive shifted references. The [version 6 diagnostic](evidence-first-v4-live-operator.md#source-bound-steps-opt-in-manifest-version-6) restricts each response to a current step with its own complete source text, a context row or an ignored row. The same source maps and scoring criteria apply. Check automatic actions, options, instructions with deadlines and performed approvals separately. A valid citation cannot establish that the classification is correct.
+
+## Evaluate classification independently of citation generation
+
+Both version 6 technical responses passed structural checks but classified every span as work (57/57 including headers). The third dispatch was withheld. The [version 7 diagnostic](evidence-first-v4-live-operator.md#local-citations-opt-in-manifest-version-7) keeps one required classification per span and derives the exact citation locally after validation. Compare coverage, extra steps, authority, status and token counts on the unchanged development cases.

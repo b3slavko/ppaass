@@ -11,7 +11,7 @@ from test_v4_live_runner import KEY, MODEL, NOW
 from test_v4_live_split import freeze
 
 
-@pytest.mark.parametrize("version", [4, 5, 6])
+@pytest.mark.parametrize("version", [4, 5, 6, 7])
 @pytest.mark.parametrize("stages,limit", [(["extract"], 2), (["review"], 1),
                                           (["extract", "review", "flow"], 3)])
 def test_exact_scope(tmp_path, version, stages, limit):
@@ -19,7 +19,7 @@ def test_exact_scope(tmp_path, version, stages, limit):
         freeze(tmp_path, schema_version=version, stages=stages, max_calls=limit)
 
 
-@pytest.mark.parametrize("version", [4, 5, 6])
+@pytest.mark.parametrize("version", [4, 5, 6, 7])
 @pytest.mark.parametrize("fault", ["ok", "missing", "extra", "type", "duplicate", "timeout",
                                     "ignore", "partial"])
 def test_extract_only(tmp_path, monkeypatch, version, fault):
@@ -45,7 +45,12 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
             rows = {k: dict(status="CURRENT", action=True, rule=True, end=k == "R2",
                             approval=False, metric=False, gap=False, actor=None)
                     for k in schema["required"]}
-            if version >= 5:
+            if version == 7:
+                assert "quote" not in schema["$defs"]["Assessment"]["properties"]
+                for key, row in rows.items():
+                    del row["action"]
+                    row["kind"] = "STEP" if key in ("R1", "R2") else "CONSTRAINT"
+            if version in (5, 6):
                 if version == 5:
                     assert "quote" in schema["$defs"]["Assessment"]["required"]
                 for source in ctx["sources"]:
@@ -91,6 +96,12 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
     report = reconcile(root, tmp_path / "repo", "a"*40, consent.run_id, consent.digest)
     assert report["reserved_attempts"] == 1 and report["stop_recorded"]
     assert len(report["operations"][0]["stages"]) == 1
+    if version == 7 and fault == "ok":
+        assert report["operations"][0]["step_quotes"] == {
+            "R1": "Pracownik przyjmuje zwrot.", "R2": "Po kontroli zamyka sprawę.",
+        }
+    else:
+        assert "step_quotes" not in report["operations"][0]
     if fault == "ok":
         receipt = root / consent.run_id / "responses" / "op1-extract.json"
         receipt.write_text(json.dumps({**json.loads(receipt.read_text()), "response": "{}"}))
@@ -166,3 +177,20 @@ def test_bound_steps_and_context():
                         ("R4", {"quote": texts[3]}), ("R5", {"end": True})]:
         with pytest.raises(WorkflowPolicyError):
             validate_extraction(pack, json.dumps(rows | {key: rows[key] | change}), WIRE_V12)
+
+
+def test_local_citation_rejects_provider_quotes_and_unqualified_steps():
+    from app.agent.evidence_live_extract import WIRE_V13, validate_extraction
+
+    pack = {"excerpts": [{"kind": "note", "text": "System wysyła pismo.",
+                          "offset": 0, "excerpt_id": "1"}],
+            "context": {"query": "Proces", "mandatory": []}}
+    row = dict(kind="STEP", status="CURRENT", actor=None, approval=False,
+               rule=False, end=False, metric=False, gap=False)
+    assert validate_extraction(pack, json.dumps({"R1": row}), WIRE_V13) == {
+        "R1": "System wysyła pismo.",
+    }
+    for change in ({"quote": "System wysyła pismo."}, {"status": "HISTORY"},
+                   {"kind": "STATE", "end": True}, {"status": "PROPOSAL"}):
+        with pytest.raises(WorkflowPolicyError):
+            validate_extraction(pack, json.dumps({"R1": row | change}), WIRE_V13)
