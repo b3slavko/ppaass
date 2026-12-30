@@ -163,13 +163,13 @@ def reconcile(root, repository, commit, run_id, approved_digest):
 def reconcile_split(consent, op, history, reservations, receipts):
     """Rebuild each authorized request from its immutable pack and earlier responses."""
     from app.agent.errors import WorkflowPolicyError
-    from app.agent.evidence_live_extract import WIRE_V10, extract_request
+    from app.agent.evidence_live_extract import EXTRACTIONS, extract_request
     from app.agent.evidence_live_history import validate_finish
     from app.agent.evidence_live_split import STEPS, WIRE_V9, parse, request, summary
 
     stage, final = history.get(op["id"], (None, None))
-    extraction = consent.public()["schema_version"] == 4
-    if stage and stage["live"]["config_version"] != (WIRE_V10 if extraction else WIRE_V9):
+    extraction = EXTRACTIONS.get(consent.public()["schema_version"])
+    if stage and stage["live"]["config_version"] != (extraction or WIRE_V9):
         raise denied()
     previous, records, steps = [], [], []
     for index, key in enumerate(consent.operation_ids):
@@ -180,7 +180,7 @@ def reconcile_split(consent, op, history, reservations, receipts):
             continue
         if not stage or len(previous) != index:
             raise denied()
-        context, schema, system = (extract_request(stage["pack"]) if extraction
+        context, schema, system = (extract_request(stage["pack"], extraction) if extraction
                                    else request(stage["pack"], previous))
         if key in reservations:
             if (not exact(reservation, "operation_id ordinal reserved_at context_sha256")
