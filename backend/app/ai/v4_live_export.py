@@ -108,7 +108,7 @@ def reconcile(root, repository, commit, run_id, approved_digest):
     snapshots, history = workflow_history(directory / "workflow.sqlite3", operations, consent)
     results, ordinals = [], []
     for op_id, op in operations.items():
-        if approved["schema_version"] == 3:
+        if approved["schema_version"] >= 3:
             results.append(reconcile_split(consent, op, history, reservations, receipts))
             ordinals.extend(item["ordinal"] for item in reservations.values())
             continue
@@ -163,11 +163,13 @@ def reconcile(root, repository, commit, run_id, approved_digest):
 def reconcile_split(consent, op, history, reservations, receipts):
     """Rebuild each authorized request from its immutable pack and earlier responses."""
     from app.agent.errors import WorkflowPolicyError
+    from app.agent.evidence_live_extract import WIRE_V10, extract_request
     from app.agent.evidence_live_history import validate_finish
     from app.agent.evidence_live_split import STEPS, WIRE_V9, parse, request, summary
 
     stage, final = history.get(op["id"], (None, None))
-    if stage and stage["live"]["config_version"] != WIRE_V9:
+    extraction = consent.public()["schema_version"] == 4
+    if stage and stage["live"]["config_version"] != (WIRE_V10 if extraction else WIRE_V9):
         raise denied()
     previous, records, steps = [], [], []
     for index, key in enumerate(consent.operation_ids):
@@ -178,7 +180,8 @@ def reconcile_split(consent, op, history, reservations, receipts):
             continue
         if not stage or len(previous) != index:
             raise denied()
-        context, schema, system = request(stage["pack"], previous)
+        context, schema, system = (extract_request(stage["pack"]) if extraction
+                                   else request(stage["pack"], previous))
         if key in reservations:
             if (not exact(reservation, "operation_id ordinal reserved_at context_sha256")
                     or reservation["operation_id"] != key
@@ -217,8 +220,10 @@ def reconcile_split(consent, op, history, reservations, receipts):
             entry["status"] = "RECEIVED"
     if final:
         output = encode(dict(zip(STEPS, previous, strict=True))) if len(previous) == 3 else None
+        if extraction and records:
+            output = receipts[consent.operation_ids[0]]["response"]
         if (not records or final["live"] != summary(records, output)
-                or (final["status"] == "DRAFT" and final["output"] != output)):
+                or (final["status"] in ("DRAFT", "EXTRACTED") and final["output"] != output)):
             raise denied()
         state = ("UNKNOWN_OUTCOME" if final["live"]["error_code"] == "AI_UNKNOWN_OUTCOME"
                  else final["status"])

@@ -25,7 +25,7 @@ class LiveEvidenceExecutor:
         self._snapshot_digest = digest(record.snapshot)
         self._pack = deepcopy(pack)
         consent = budget._consent
-        self._split = consent.public()["schema_version"] == 3
+        self._split = consent.public()["schema_version"] >= 3
         if self._split:
             self._task, self._system, self._user = split_task(consent, api_key, pack, [])
         else:
@@ -77,6 +77,8 @@ class LiveEvidenceExecutor:
         if not self._split:
             return self._dispatch(self._op["id"], self._user)
         consent = self._budget._consent
+        if consent.public()["schema_version"] == 4:
+            return self._dispatch(consent.operation_ids[0], self._user)
         previous, records = [], []
         output = None
         try:
