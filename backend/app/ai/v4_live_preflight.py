@@ -279,7 +279,7 @@ def split_task(consent, api_key, pack, previous):
     from app.agent.evidence_first import encode
     from app.agent.evidence_live_split import STEPS, WIRE_V9, request
 
-    if consent.public()["schema_version"] in (4, 5) and not previous:
+    if consent.public()["schema_version"] in (4, 5, 6) and not previous:
         from app.agent.evidence_live_extract import EXTRACTIONS, VERSIONS, extract_request
 
         base, _ = task_model(consent, "AS_IS_DRAFT", api_key)
@@ -347,13 +347,20 @@ def preflight(raw, approved_digest, bundle, repository, root, config, *, now):
     for kind in consent.public()["models"]:
         task, _ = task_model(consent, kind, config.openai_api_key)
         models[kind] = {"model": task.model, "versions": list(task.versions)}
-        if consent.public()["schema_version"] in (4, 5):
-            from app.agent.evidence_live_extract import EXTRACTIONS, VERSIONS, extract_schema
+        if consent.public()["schema_version"] in (4, 5, 6):
+            from app.agent.evidence_live_extract import (
+                EXTRACTIONS,
+                VERSIONS,
+                WIRE_V12,
+                bound_schema,
+                extract_schema,
+            )
 
             wire = EXTRACTIONS[consent.public()["schema_version"]]
-            ProviderCapabilityRegistry().validate(replace(
-                task, output_schema=extract_schema(["R1", "R2"], wire),
-            ))
+            sample = {"R1": "A.", "R2": "B."}
+            schema = (bound_schema(sample) if wire == WIRE_V12
+                      else extract_schema(list(sample), wire))
+            ProviderCapabilityRegistry().validate(replace(task, output_schema=schema))
             models[kind]["versions"] = list(VERSIONS[wire])
         elif consent.public()["schema_version"] == 3:
             from app.agent.evidence_live_split import STEPS, contract
