@@ -158,3 +158,7 @@ All three version 5 development responses failed local validation. They containe
 ## Evaluate classification independently of citation generation
 
 Both version 6 technical responses passed structural checks but classified every span as work (57/57 including headers). The third dispatch was withheld. The [version 7 diagnostic](evidence-first-v4-live-operator.md#local-citations-opt-in-manifest-version-7) keeps one required classification per span and derives the exact citation locally after validation. Compare coverage, extra steps, authority, status and token counts on the unchanged development cases.
+
+## Separate described activities from current step eligibility
+
+Version 7 preserved correct source binding in the two accepted development cases. The third response described proposed work as steps and failed validation. The [version 8 diagnostic](evidence-first-v4-live-operator.md#current-activity-eligibility-opt-in-manifest-version-8) records activity type separately from applicability. Only current activities receive source citations as AS-IS steps. Historical or proposed closures remain invalid. Compare the same frozen cases, including omitted work and unsupported steps. Do not treat raw activities as accepted current work.

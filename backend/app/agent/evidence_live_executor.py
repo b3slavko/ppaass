@@ -77,7 +77,7 @@ class LiveEvidenceExecutor:
         if not self._split:
             return self._dispatch(self._op["id"], self._user)
         consent = self._budget._consent
-        if consent.public()["schema_version"] in (4, 5, 6, 7):
+        if consent.public()["schema_version"] in (4, 5, 6, 7, 8):
             return self._dispatch(consent.operation_ids[0], self._user)
         previous, records = [], []
         output = None

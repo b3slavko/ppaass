@@ -165,7 +165,7 @@ def reconcile_split(consent, op, history, reservations, receipts):
     from app.agent.errors import WorkflowPolicyError
     from app.agent.evidence_live_extract import (
         EXTRACTIONS,
-        WIRE_V13,
+        LOCAL_CITATIONS,
         extract_request,
         validate_extraction,
     )
@@ -237,6 +237,6 @@ def reconcile_split(consent, op, history, reservations, receipts):
     else:
         state = "PENDING_WITHOUT_RESERVATION" if stage else "NOT_STARTED"
     result = {**op, "status": state, "stages": steps}
-    if extraction == WIRE_V13 and state == "EXTRACTED":
+    if extraction in LOCAL_CITATIONS and state == "EXTRACTED":
         result["step_quotes"] = validate_extraction(stage["pack"], output, extraction)
     return result

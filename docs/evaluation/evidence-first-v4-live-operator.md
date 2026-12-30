@@ -136,3 +136,7 @@ Follow the single-call version 5 procedure with a fresh manifest and `schema_ver
 ## Local citations (opt-in manifest version 7)
 
 Use a fresh single-attempt manifest with `schema_version` 7 and the same synthetic extraction scope. Provider classifications contain no quote fields. Inspect `step_quotes` in the reconciled operation only after EXTRACTED. Each entry is the complete span from the frozen source map for that current step. The local validator rejects provider quotes, noncurrent steps, context closures and steps without a usable span up to 500 characters. Check meaning against the source, particularly when a rule and an action share a sentence.
+
+## Current activity eligibility (opt-in manifest version 8)
+
+Use a fresh single-attempt manifest with `schema_version` 8. Inspect the recorded status and content kind independently. An ACTIVITY describes work in any time frame. Only CURRENT ACTIVITY entries are eligible for `step_quotes`. A historical or proposed activity remains visible in the private assessment. Check that noncurrent items never reach the step set and that headers, negative statements, authority and pending decisions are context. The same import barrier and local quote checks apply.
