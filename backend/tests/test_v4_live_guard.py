@@ -132,7 +132,7 @@ def test_mutable_input_not_shared_with_authorization():
 
 @pytest.mark.parametrize("kind", ["AS_IS_DRAFT", "FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"])
 def test_provider_schema_preserves_closed_shape(kind):
-    from app.agent.evidence_live_asis import ObservationAsIsOutput
+    from app.agent.evidence_live_inline import InlineAsIsOutput
     from app.agent.evidence_synthesis import contract
     from app.ai.v4_live_preflight import provider_schema, task_model
 
@@ -145,15 +145,12 @@ def test_provider_schema_preserves_closed_shape(kind):
     assert task.output_schema["additionalProperties"] is False
     assert "Write human-readable text in Polish" in system
     if kind == TASK:
-        assert task.output_schema == provider_schema(ObservationAsIsOutput.model_json_schema())
-        assert set(task.output_schema["required"]) == {
-            "task", "observations", "flow", "conflicts", "open_questions",
-        }
-        assert task.config_version == "v4-experiment-wire-v5"
-        assert task.versions[0].endswith("-live5")
-        selection = task.output_schema["$defs"]["ActivitySelection"]
-        assert set(selection["required"]) == {"activity", "role", "transitions"}
-        assert "Never include a HISTORICAL_RULE key in a current conflict" in system
+        assert task.output_schema == provider_schema(InlineAsIsOutput.model_json_schema())
+        assert task.config_version == "v4-experiment-wire-v6"
+        assert task.versions[0].endswith("-live6")
+        target = task.output_schema["$defs"]["Link"]["properties"]["target"]
+        assert target["enum"] == list(range(1, 13))
+        assert "current_conflicts" in system
     else:
         assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
         assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
@@ -396,3 +393,13 @@ def test_unbound_or_substituted_context_denied(tmp_path, monkeypatch, bound):
     with pytest.raises(AIError):
         adapter.complete(task, system, '{"unexpected":"source"}')
     assert budget.snapshot()["used"] == 0 and budget.snapshot()["stopped"]
+
+
+def test_observation_contract_matches_retained_v5_receipt():
+    from app.agent.evidence_first import digest
+    from app.agent.evidence_live_asis import WIRE_V5
+    from app.ai.v4_live_preflight import wire_contract
+
+    _, _, output, system = wire_contract(TASK, config_version=WIRE_V5)
+    assert digest(system) == "3488b450c8cf4f47790328b38c2355459809e2435ce240cc94b24daf76457a87"
+    assert digest(output) == "35f9ae49a5826943a06034b9e157fefb30754a4632d1f4b3f62f3ed64591ba54"

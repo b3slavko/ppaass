@@ -88,3 +88,70 @@ def test_historical_rule_is_not_current_evidence(return_case, use):
         wire["flow"][1]["transitions"][0]["evidence"] = "pilot"
     with pytest.raises(WorkflowPolicyError):
         validate_stage_output(stage, json.dumps(wire))
+
+
+@pytest.fixture
+def inline_case(return_case):
+    stage, previous = return_case
+    stage["live"]["config_version"] = "v4-experiment-wire-v6"
+    quotes = [o["quote"] for o in previous["observations"]]
+    return stage, {
+        "task": "AS_IS_DRAFT", "historical_quotes": [quotes[7]],
+        "current_conflicts": [{"question": "15 czy 10?", "quotes": quotes[5:7]}],
+        "decisions": [{"question": "Kto decyduje?", "quotes": [quotes[5]]}],
+        "flow": [
+            {"label": quotes[0], "quote": quotes[0], "role": None,
+             "completion": False, "transitions": [{"target": 2, "quote": quotes[3]}]},
+            {"label": quotes[1], "quote": quotes[1], "role": None,
+             "completion": False, "transitions": [{"target": 3, "quote": quotes[4]}]},
+            {"label": quotes[2], "quote": quotes[2], "role": {
+                "name": "Koordynator", "quote": quotes[2]},
+             "completion": True, "transitions": []},
+        ], "open_questions": [],
+    }
+
+
+def test_inline_references_and_reserved_decision(inline_case):
+    stage, wire = inline_case
+    draft = validate_stage_output(stage, json.dumps(wire))
+    assert [i["next_keys"] for i in draft["items"]] == [["S2"], ["S3"], []]
+    assert draft["items"][2]["role"] == "Koordynator"
+    assert draft["items"][2]["field_status"]["next_keys"] == "SOURCE_LINKED"
+    assert draft["items"][0]["order"] is None
+    conflict, decision = draft["exceptions"][:2]
+    assert conflict["kind"] == "CONFLICT" and len(conflict["excerpt_ids"]) == 2
+    assert decision["kind"] == "DECISION_REQUIRED" and decision["status"] == "OPEN"
+
+
+@pytest.mark.parametrize("error", ["text", "outside", "pilot", "duplicate", "invented"])
+def test_inline_invalid_evidence(inline_case, error):
+    stage, wire = inline_case
+    quotes = wire["current_conflicts"][0]["quotes"]
+    if error in ("text", "outside"):
+        wire["flow"][0]["transitions"][0]["target"] = "Wysyła instrukcję" if error == "text" else 4
+    elif error == "pilot":
+        quotes[0] = wire["historical_quotes"][0]
+    elif error == "duplicate":
+        quotes[0] = quotes[1]
+    else:
+        wire["historical_quotes"] = ["Nieistniejący cytat"]
+    with pytest.raises(WorkflowPolicyError):
+        validate_stage_output(stage, json.dumps(wire))
+
+
+def test_closing_step_cannot_continue(inline_case):
+    stage, wire = inline_case
+    wire["flow"][-1]["transitions"] = wire["flow"][0]["transitions"]
+    with pytest.raises(WorkflowPolicyError):
+        validate_stage_output(stage, json.dumps(wire))
+
+
+def test_inline_maximum_steps_and_missing_closure(inline_case):
+    stage, wire = inline_case
+    wire["flow"] = [{**wire["flow"][0], "transitions": []} for _ in range(12)]
+    draft = validate_stage_output(stage, json.dumps(wire))
+    assert draft["items"][-1]["key"] == "S12"
+    assert any("zakończenia" in e["question"] for e in draft["exceptions"])
+    wire["flow"].append(wire["flow"][0])
+    with pytest.raises(WorkflowPolicyError):
+        validate_stage_output(stage, json.dumps(wire))

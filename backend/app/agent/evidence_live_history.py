@@ -3,6 +3,7 @@ import re
 
 from app.agent.evidence_first import checksum, digest, fail, integer, string
 from app.agent.evidence_live_asis import WIRE_V5
+from app.agent.evidence_live_inline import WIRE_V6
 from app.agent.evidence_live_output import WIRE_V3, WIRE_V4
 from app.ai.v4_live_guard import identifier
 from app.ai.v4_live_preflight import WIRE_V1, WIRE_V2, wire_contract
@@ -26,8 +27,8 @@ def validate_stage(event):
     if (integer(live["version"], 1) != 1 or not identifier(live["experiment_id"])
             or not identifier(live["case"]) or integer(live["repeat"], 1) > 2
             or live["provider"] != "openai"
-            or live["config_version"] not in (WIRE_V1, WIRE_V2, WIRE_V3, WIRE_V4, WIRE_V5)
-            or (live["config_version"] in (WIRE_V3, WIRE_V4, WIRE_V5)
+            or live["config_version"] not in (WIRE_V1, WIRE_V2, WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6)
+            or (live["config_version"] in (WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6)
                 and event["pack"]["task"] != "AS_IS_DRAFT")
             or not identifier(event["operation_id"]) or not model_allowed(event["model"])
             or live["reasoning_effort"] is not None):
