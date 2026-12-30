@@ -1,6 +1,7 @@
 """No-network preflight primitives and strict provider schema projection."""
 import os
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 from app.agent.evidence_live_asis import WIRE_V5, ObservationAsIsOutput
@@ -274,6 +275,21 @@ def task_model(consent, task_kind, api_key):
     return task, system
 
 
+def split_task(consent, api_key, pack, previous):
+    from app.agent.evidence_first import encode
+    from app.agent.evidence_live_split import STEPS, WIRE_V9, request
+
+    if consent.public()["schema_version"] != 3 or len(previous) >= len(STEPS):
+        raise denied()
+    base, _ = task_model(consent, "AS_IS_DRAFT", api_key)
+    context, schema, system = request(pack, previous)
+    step = STEPS[len(previous)]
+    task = replace(base, config_version=WIRE_V9, output_schema=schema,
+                   versions=(f"asis-{step}-live9", f"asis-{step}-output-v1"))
+    ProviderCapabilityRegistry().validate(task)
+    return task, system, encode(context)
+
+
 def clean_commit(repository: Path):
     if (not repository.is_dir() or repository.is_symlink()
             or repository.resolve() != repository.absolute()):
@@ -321,5 +337,15 @@ def preflight(raw, approved_digest, bundle, repository, root, config, *, now):
     for kind in consent.public()["models"]:
         task, _ = task_model(consent, kind, config.openai_api_key)
         models[kind] = {"model": task.model, "versions": list(task.versions)}
+        if consent.public()["schema_version"] == 3:
+            from app.agent.evidence_live_split import STEPS, contract
+
+            examples = dict.fromkeys(("source", "conflicts", "decisions", "gaps", "flow"),
+                                     ["R1", "R2"])
+            for step in STEPS:
+                ProviderCapabilityRegistry().validate(replace(
+                    task, output_schema=contract(step, examples),
+                ))
+            models[kind]["versions"] = [f"asis-{step}-live9" for step in STEPS]
     return consent, {"run_id": consent.run_id, "manifest_sha256": consent.digest,
                      "max_calls": consent.max_calls, "models": models}

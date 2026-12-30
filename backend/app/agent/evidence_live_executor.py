@@ -2,12 +2,15 @@
 import json
 import re
 from copy import deepcopy
+from dataclasses import replace
 
 from app.agent.evidence_first import digest, encode
+from app.agent.evidence_first_service import retrieve
 from app.agent.evidence_live_inline import live_context
+from app.agent.evidence_live_split import STEPS, parse, summary
 from app.ai.gateway import AIError, AIGateway, OpenAICompatibleAdapter
 from app.ai.v4_live_guard import _exclusive_json, denied
-from app.ai.v4_live_preflight import task_model
+from app.ai.v4_live_preflight import split_task, task_model
 
 
 class LiveEvidenceExecutor:
@@ -22,7 +25,12 @@ class LiveEvidenceExecutor:
         self._snapshot_digest = digest(record.snapshot)
         self._pack = deepcopy(pack)
         consent = budget._consent
-        self._task, self._system = task_model(consent, operation["task"], api_key)
+        self._split = consent.public()["schema_version"] == 3
+        if self._split:
+            self._task, self._system, self._user = split_task(consent, api_key, pack, [])
+        else:
+            self._task, self._system = task_model(consent, operation["task"], api_key)
+            self._user = encode(live_context(pack, self._task.config_version))
         self.identity = {"run_id": consent.run_id, "consent_sha256": consent.digest}
         self._metadata = dict.fromkeys((
             "attempt_ordinal", "request_id", "returned_model", "duration_ms", "usage",
@@ -53,7 +61,7 @@ class LiveEvidenceExecutor:
                 "reasoning_effort": self._task.reasoning_effort,
                 "allowed_models": model["returned"], "prompt_digest": digest(self._system),
                 "schema_digest": digest(self._task.output_schema),
-                "context_digest": digest(live_context(pack, self._task.config_version)),
+                "context_digest": digest(json.loads(self._user)),
             },
         }
 
@@ -66,8 +74,43 @@ class LiveEvidenceExecutor:
             raise denied()
         service.repository.session.rollback()
         self._invoked = True
-        user = encode(live_context(self._pack, self._task.config_version))
-        operation = self._budget.for_operation(self._op["id"]).bind(user)
+        if not self._split:
+            return self._dispatch(self._op["id"], self._user)
+        consent = self._budget._consent
+        previous, records = [], []
+        output = None
+        try:
+            for index, key in enumerate(consent.operation_ids):
+                if index:
+                    self._task, self._system, self._user = split_task(
+                        consent, self._task.api_key, self._pack, previous,
+                    )
+                    current = service.get(workflow_id, context)
+                    if (current.state_version != stage["state_version"]
+                            or current.snapshot["evidence_first"]["run_events"][-1] != stage):
+                        raise denied()
+                    fresh = retrieve(service, context, workflow_id, current.state_version,
+                                     self._pack["task"], self._pack["context"]["query"])
+                    if (fresh["context"] != self._pack["context"]
+                            or fresh["catalogue_digest"] != self._pack["catalogue_digest"]):
+                        raise denied()
+                    service.repository.session.rollback()
+                self._metadata = dict.fromkeys(self._metadata)
+                try:
+                    result = self._dispatch(key, self._user)
+                finally:
+                    records.append(self.metadata())
+                previous.append(parse(result.content))
+            output = encode(dict(zip(STEPS, previous, strict=True)))
+            return replace(result, content=output)
+        finally:
+            if records:
+                self._metadata = summary(records, output)
+
+    def _dispatch(self, key, user):
+        operation = self._budget.for_operation(key).bind(user)
+        if self._split:
+            operation = replace(operation, split_pack=encode(self._pack))
         adapter = OpenAICompatibleAdapter(experimental_budget=operation)
         response = None
         try:
@@ -92,17 +135,18 @@ class LiveEvidenceExecutor:
             )
             raise
         finally:
-            attempt = self._budget.directory/"attempts"/f'{self._op["id"]}.json'
+            attempt = self._budget.directory/"attempts"/f"{key}.json"
             if attempt.is_file():
                 self._metadata["attempt_ordinal"] = json.loads(
                     attempt.read_text(encoding="utf-8")
                 )["ordinal"]
             # Raw bounded synthetic responses are restricted to the private run directory;
             # only validated output is written as a draft in the workflow database.
-            _exclusive_json(
-                self._budget.directory/"responses"/f'{self._op["id"]}.json',
-                {"metadata": self.metadata(), "response": response},
-            )
+            receipt = {"metadata": self.metadata(), "response": response}
+            if self._split:
+                receipt.update(schema_digest=digest(self._task.output_schema),
+                               prompt_digest=digest(self._system))
+            _exclusive_json(self._budget.directory/"responses"/f"{key}.json", receipt)
 
     def _capture(self, metadata):
         request_id = metadata.get("request_id")

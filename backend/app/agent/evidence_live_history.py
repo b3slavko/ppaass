@@ -5,6 +5,7 @@ from app.agent.evidence_first import checksum, digest, fail, integer, string
 from app.agent.evidence_live_asis import WIRE_V5
 from app.agent.evidence_live_inline import WIRE_V6, WIRE_V7, WIRE_V8, live_context
 from app.agent.evidence_live_output import WIRE_V3, WIRE_V4
+from app.agent.evidence_live_split import WIRE_V9, request
 from app.ai.v4_live_guard import identifier
 from app.ai.v4_live_preflight import WIRE_V1, WIRE_V2, wire_contract
 
@@ -24,7 +25,7 @@ def validate_stage(event):
         "context_digest", "temperature", "reasoning_effort",
     }:
         raise fail()
-    as_is_versions = (WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6, WIRE_V7, WIRE_V8)
+    as_is_versions = (WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6, WIRE_V7, WIRE_V8, WIRE_V9)
     if (integer(live["version"], 1) != 1 or not identifier(live["experiment_id"])
             or not identifier(live["case"]) or integer(live["repeat"], 1) > 2
             or live["provider"] != "openai"
@@ -48,11 +49,21 @@ def validate_stage(event):
             raise fail()
         if event["model"].endswith("-2025-04-14") and model != event["model"]:
             raise fail()
+    if live["config_version"] == WIRE_V9:
+        context, output, system = request(event["pack"], [])
+        if (event["prompt_version"] != "asis-extract-live9"
+                or event["schema_version"] != "asis-extract-output-v1"
+                or live["prompt_digest"] != digest(system)
+                or live["schema_digest"] != digest(output)
+                or live["context_digest"] != digest(context)):
+            raise fail()
+        return
     prompt, schema, output, system = wire_contract(
         event["pack"]["task"], config_version=live["config_version"],
     )
     if ((event["prompt_version"], event["schema_version"]) != (prompt, schema)
-            or live["prompt_digest"] != digest(system) or live["schema_digest"] != digest(output)
+            or live["prompt_digest"] != digest(system)
+                or live["schema_digest"] != digest(output)
             or live["context_digest"] != digest(live_context(
                 event["pack"], live["config_version"],
             ))):

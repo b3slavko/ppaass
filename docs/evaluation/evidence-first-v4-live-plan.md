@@ -128,3 +128,13 @@ The owner requested three stages and three more engineering retests. Wire v8 use
 3. Build the current flow only from extracted actions and endings. Select a destination by span ID. Resolve step keys locally and mark transitions uncertain because the destination alone cannot prove sequence. Surface omitted extracted activities for review. Reject links to unselected steps and outgoing links from endings.
 
 Review the original claims against the sources, including omissions, conditional branches and the authority behind decisions. An accepted draft is unverified. These three assistant-authored development cases do not replace independent evaluation, authorize participant testing or activate ordinary LIVE.
+
+### Three separate AS-IS requests (wire v9)
+
+The owner selected separate calls after both v8 model series failed to produce an accepted draft on the three synthetic development cases. The new [version 3 operator path](evidence-first-v4-live-operator.md#three-call-as-is-retest-opt-in-manifest-version-3) is isolated from ordinary runtime and prior manifests. No additional LIVE run is implied.
+
+1. Extract classifications from the selected spans. Sort the selected set by kind, text and offset before numbering. Applicability and business functions are independent. An applicable rule can also describe an action or a reserved approval. Reuse the original span text for action labels. Reject duplicate or unknown IDs and stop if there is no current action.
+2. Build the review schema from validated claims. Exclude history and suggestions from current conflicts, restrict decisions to current approval references, and separate questions from conflicts. An empty category requires null. Validate both distinct sides of each conflict before proceeding.
+3. Restrict sequence generation to current actions and endings. Provide validated conflict context and reject references to missing destinations. Reuse the existing unverified draft projection and mark transition conditions for human review.
+
+Each step uses the existing gateway and an individually budgeted reservation. Recheck workflow state and the source catalogue before dependent requests. Reconcile the effective request and schema from previous responses on export. Full source selection can still vary when retrieval limits apply. Incorrect classifications, omissions and semantic support require separate assessment. Approval, secondary tasks, independent scoring and participant gates are unchanged.

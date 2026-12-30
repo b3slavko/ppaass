@@ -70,7 +70,7 @@ def _require(claims, key, allowed):
 
 
 def _review(review, claims):
-    conflicts, decisions, gaps = [], [], []
+    conflicts, decisions = [], []
     seen = set()
     for pair in review.conflicts:
         sides = frozenset((pair.left, pair.right))
@@ -85,8 +85,7 @@ def _review(review, claims):
         decisions.append({"question": item.question, "quotes": [item.source]})
     for item in review.gaps:
         _require(claims, item.source, {"GAP", "HYPOTHESIS", "DECLARATION", "PROPOSAL"})
-        gaps.append(item.question)
-    return conflicts, decisions, gaps
+    return conflicts, decisions
 
 
 def _flow(rows, claims):
@@ -115,16 +114,22 @@ def project_stages(pack, wire):
         raise fail() from exc
     _, refs = indexed_context(pack)
     claims = _extract(raw, refs)
-    conflicts, decisions, gaps = _review(raw.review, claims)
+    conflicts, decisions = _review(raw.review, claims)
     steps = _flow(raw.flow, claims)
+    return project_reviewed(pack, claims, raw.review, raw.flow, steps, conflicts, decisions)
+
+
+def project_reviewed(pack, claims, review, rows, steps, conflicts, decisions):
+    _, refs = indexed_context(pack)
+    gaps = [item.question for item in review.gaps]
     # Reuse the canonical projection. All referenced evidence has passed status checks.
-    inline = encode({"task": raw.task, "historical_quotes": [], "flow": steps,
+    inline = encode({"task": "AS_IS_DRAFT", "historical_quotes": [], "flow": steps,
                      "current_conflicts": conflicts, "decisions": decisions,
                      "open_questions": gaps})
     draft = json.loads(project_inline(pack, inline, version=WIRE_V7))
-    for index, gap in enumerate(raw.review.gaps, len(conflicts) + len(decisions)):
+    for index, gap in enumerate(review.gaps, len(conflicts) + len(decisions)):
         draft["exceptions"][index]["excerpt_ids"] = [refs[gap.source][0]]
-    selected = {row.source for row in raw.flow}
+    selected = {row.source for row in rows}
     missing = [k for k, c in claims.items() if c.status in ACTIONS and k not in selected]
     if missing:
         draft["exceptions"].append({
