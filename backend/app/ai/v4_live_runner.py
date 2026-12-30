@@ -63,7 +63,7 @@ class IsolatedEvidenceRun:
                 or settings.ai_base_url != "https://api.openai.com/v1"
                 or not isinstance(api_key, str)
                 or not api_key.strip() or api_key.encode() in bundle
-                or (consent.public().get("schema_version") == 2
+                or (consent.public().get("schema_version") >= 2
                     and consent.public()["journal_root"] != str(root))
                 or not root.is_dir() or root.is_symlink() or root.stat().st_mode & 0o077):
             raise denied()

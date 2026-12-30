@@ -107,8 +107,10 @@ def execute(root, consent, bundle, api_key, slots):
                 run.prepare(case, repeat)
                 for op in operations:
                     label = f'DISPATCH {op["id"]}'
+                    cost = ("up to three attempts (extract, review, flow)"
+                            if consent.public()["schema_version"] == 3 else "one attempt")
                     answer = input(
-                        f'{case}/{repeat} {op["task"]}: type {label} for one attempt, '
+                        f'{case}/{repeat} {op["task"]}: type {label} for {cost}, '
                         'or Enter to stop: '
                     )
                     if answer != label or not review_operation(run, op):

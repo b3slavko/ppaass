@@ -278,11 +278,14 @@ def validate_stage_output(stage, wire):
     from app.agent.evidence_live_asis import WIRE_V5, project_observations
     from app.agent.evidence_live_inline import WIRE_V6, WIRE_V7, WIRE_V8, project_inline
     from app.agent.evidence_live_output import WIRE_V3, WIRE_V4, resolve_quotes
+    from app.agent.evidence_live_split import WIRE_V9, project_split
     from app.agent.evidence_live_stages import project_stages
 
     pack = stage["pack"]
     config_version = stage.get("live", {}).get("config_version")
-    if config_version == WIRE_V8:
+    if config_version == WIRE_V9:
+        wire = project_split(pack, wire)
+    elif config_version == WIRE_V8:
         wire = project_stages(pack, wire)
     elif config_version in (WIRE_V6, WIRE_V7):
         wire = project_inline(pack, wire, version=config_version)

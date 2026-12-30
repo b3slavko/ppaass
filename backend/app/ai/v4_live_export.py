@@ -4,7 +4,7 @@ import os
 import sqlite3
 from contextlib import closing
 
-from app.agent.evidence_first import digest, read_manifest
+from app.agent.evidence_first import digest, encode, read_manifest
 from app.agent.evidence_synthesis import validate_runs
 from app.ai.gateway import AIError
 from app.ai.v4_live_bundle import read_bundle
@@ -103,11 +103,15 @@ def reconcile(root, repository, commit, run_id, approved_digest):
         raise denied()
     read_bundle(bundle, consent)
     operations = {op["id"]: op for op in approved["operations"]}
-    reservations = recorded_files(directory / "attempts", operations)
-    receipts = recorded_files(directory / "responses", operations)
+    reservations = recorded_files(directory / "attempts", consent.operation_ids)
+    receipts = recorded_files(directory / "responses", consent.operation_ids)
     snapshots, history = workflow_history(directory / "workflow.sqlite3", operations, consent)
     results, ordinals = [], []
     for op_id, op in operations.items():
+        if approved["schema_version"] == 3:
+            results.append(reconcile_split(consent, op, history, reservations, receipts))
+            ordinals.extend(item["ordinal"] for item in reservations.values())
+            continue
         stage, final = history.get(op_id, (None, None))
         reservation, receipt = reservations.get(op_id), receipts.get(op_id)
         if op_id in reservations:
@@ -154,3 +158,72 @@ def reconcile(root, repository, commit, run_id, approved_digest):
         "reserved_attempts": used, "max_calls": consent.max_calls,
         "stop_recorded": stop is not None, "operations": results, "workflows": snapshots,
     }
+
+
+def reconcile_split(consent, op, history, reservations, receipts):
+    """Rebuild each authorized request from its immutable pack and earlier responses."""
+    from app.agent.errors import WorkflowPolicyError
+    from app.agent.evidence_live_history import validate_finish
+    from app.agent.evidence_live_split import STEPS, WIRE_V9, parse, request, summary
+
+    stage, final = history.get(op["id"], (None, None))
+    if stage and stage["live"]["config_version"] != WIRE_V9:
+        raise denied()
+    previous, records, steps = [], [], []
+    for index, key in enumerate(consent.operation_ids):
+        reservation, receipt = reservations.get(key), receipts.get(key)
+        entry = {"stage": STEPS[index], "reservation": reservation, "status": "NOT_STARTED"}
+        steps.append(entry)
+        if key not in reservations and key not in receipts:
+            continue
+        if not stage or len(previous) != index:
+            raise denied()
+        context, schema, system = request(stage["pack"], previous)
+        if key in reservations:
+            if (not exact(reservation, "operation_id ordinal reserved_at context_sha256")
+                    or reservation["operation_id"] != key
+                    or type(reservation["ordinal"]) is not int
+                    or reservation["ordinal"] != index + 1
+                    or reservation["context_sha256"] != digest(context)):
+                raise denied()
+            entry["status"] = "UNKNOWN_OUTCOME"
+        if key not in receipts:
+            if final:
+                raise denied()
+            continue
+        if (not exact(receipt, "metadata response schema_digest prompt_digest")
+                or receipt["schema_digest"] != digest(schema)
+                or receipt["prompt_digest"] != digest(system)):
+            raise denied()
+        meta, raw = receipt["metadata"], receipt["response"]
+        validate_finish(stage, {"live": meta, "status": "FAILED"})
+        if (meta["attempt_ordinal"] != (reservation or {}).get("ordinal")
+                or meta["response_digest"] != (digest(raw) if raw is not None else None)):
+            raise denied()
+        records.append(meta)
+        entry.update(receipt_metadata=meta, schema_digest=digest(schema),
+                     prompt_digest=digest(system))
+        if raw is None:
+            if meta["error_code"] != "AI_UNKNOWN_OUTCOME":
+                entry["status"] = "FAILED"
+            continue
+        if not reservation or meta["error_code"] or not meta["returned_model"]:
+            raise denied()
+        try:
+            previous.append(parse(raw))
+        except WorkflowPolicyError:
+            entry["status"] = "INVALID_OUTPUT"
+        else:
+            entry["status"] = "RECEIVED"
+    if final:
+        output = encode(dict(zip(STEPS, previous, strict=True))) if len(previous) == 3 else None
+        if (not records or final["live"] != summary(records, output)
+                or (final["status"] == "DRAFT" and final["output"] != output)):
+            raise denied()
+        state = ("UNKNOWN_OUTCOME" if final["live"]["error_code"] == "AI_UNKNOWN_OUTCOME"
+                 else final["status"])
+    elif reservations:
+        state = "UNKNOWN_OUTCOME"
+    else:
+        state = "PENDING_WITHOUT_RESERVATION" if stage else "NOT_STARTED"
+    return {**op, "status": state, "stages": steps}
