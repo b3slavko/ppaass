@@ -81,7 +81,7 @@ def read_consent(raw, expected_digest, bundle, commit):
         version = body.get("schema_version") if isinstance(body, dict) else None
         keys = ("schema_version run_id commit data_class attested expires_at "
                 "provider base_url max_calls bundle_sha256 models operations")
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8):
             raise denied()
         if version >= 2:
             keys += " journal_root"
