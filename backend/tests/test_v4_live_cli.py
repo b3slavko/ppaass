@@ -101,8 +101,8 @@ def test_operator_cli_no_network_and_read_only_export(local, monkeypatch, outcom
             assert calls[0] == list(TASKS[:2])
             return "CONFIRM " + shown[-1]["findings_for_review"][0]["id"]
         stage = shown[-1]["operation"]
-        item = {"op1": "step", "op2": "finding", "op3": "rec"}[stage]
-        return json.dumps({"keys": [item], "orders": {"step": 1} if stage == "op1" else {}})
+        item = {"op1": "S1", "op2": "finding", "op3": "rec"}[stage]
+        return json.dumps({"keys": [item], "orders": {"S1": 1} if stage == "op1" else {}})
 
     if outcome == "interrupt":
         from app.agent.evidence_live_executor import LiveEvidenceExecutor

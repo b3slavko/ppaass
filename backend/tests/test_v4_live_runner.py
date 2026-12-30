@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from app.agent.errors import WorkflowPolicyError
 from app.agent.evidence_first import digest, read_manifest
-from app.agent.evidence_live_asis import project_observations
+from app.agent.evidence_live_inline import project_inline
 from app.agent.evidence_live_output import locate_quote
 from app.ai import gateway
 from app.ai.gateway import AIError
@@ -97,13 +97,12 @@ def transport(monkeypatch, run, outcome="valid"):
                 return [{"field": f, "reason": "Brak danych"} for f in fields]
 
             if kind == TASKS[0]:
-                activity = {"key": "step", "kind": "ACTIVITY",
-                            "statement": "Przyjęcie zwrotu", "quote": "tu."}
-                role = {"key": "worker", "kind": "ROLE",
-                        "statement": "Pracownik", "quote": "Pracownik"}
-                selection = {"activity": "step", "role": "worker", "transitions": []}
-                payload = {"task": kind, "observations": [activity, role], "flow": [selection],
-                           "conflicts": [], "open_questions": ["Czy zmierzono opóźnienie?"]}
+                activity = {"label": "Przyjęcie zwrotu", "quote": "tu.",
+                            "role": {"name": "Pracownik", "quote": "Pracownik"},
+                            "completion": False, "transitions": []}
+                payload = {"task": kind, "historical_quotes": [], "flow": [activity],
+                           "current_conflicts": [], "decisions": [],
+                           "open_questions": ["Czy zmierzono opóźnienie?"]}
                 if outcome == "missing-field":
                     del activity["quote"]
                 if outcome == "quote-missing":
@@ -115,7 +114,7 @@ def transport(monkeypatch, run, outcome="valid"):
                 if outcome == "legacy-offsets":
                     activity["quote"] = {"offset": 204, "length": 229}
                 if outcome == "unknown-role":
-                    selection["role"] = "missing"
+                    activity["role"] = "missing"
             else:
                 required = next(e for e in pack["mandatory"]
                                 if e["kind"] == "SYNTHESIS_PREREQUISITE")
@@ -166,7 +165,7 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     assert exception["excerpt_ids"] == []
     assert run.synthesize("op1") == first
     assert calls == [TASKS[0]]
-    run.import_items("op1", ["step"], {"step": 1})
+    run.import_items("op1", ["S1"], {"S1": 1})
     second = run.synthesize("op2")
     assert second["status"] == "DRAFT"
     snapshot = run.import_items("op2", ["finding"], {})
@@ -203,7 +202,7 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     stage.update(prompt_version=prompt, schema_version=schema)
     stage["live"].update(config_version=WIRE_V1, prompt_digest=digest(system),
                          schema_digest=digest(output))
-    legacy_output = project_observations(stage["pack"], finish["output"])
+    legacy_output = project_inline(stage["pack"], finish["output"])
     finish.update(output=legacy_output, output_digest=digest(legacy_output))
     finish["live"]["response_digest"] = finish["output_digest"]
     read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
