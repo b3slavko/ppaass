@@ -155,3 +155,47 @@ def test_inline_maximum_steps_and_missing_closure(inline_case):
     wire["flow"].append(wire["flow"][0])
     with pytest.raises(WorkflowPolicyError):
         validate_stage_output(stage, json.dumps(wire))
+
+
+def test_indexed_duplicate_unicode_text_has_exact_source_and_offset():
+    from app.agent.evidence_live_inline import WIRE_V7, live_context
+
+    texts = ["Zgłoszenie. Żądanie przyjęto.", "Żądanie przyjęto."]
+    snippets = [Fragment("project", "analysis", "ANALYST_TURN", str(i), "1", 1, "message", t)
+                for i, t in enumerate(texts)]
+    pack = build_pack("project", "analysis", 1, "AS_IS_DRAFT", "", snippets, [])
+    stage = {"pack": pack, "live": {"config_version": WIRE_V7}}
+    context = live_context(pack, WIRE_V7)
+    assert live_context(pack, WIRE_V5) == pack["context"]
+    source = next(e for e in context["excerpts"] if len(e["spans"]) == 2)
+    ref = next(k for k, v in source["spans"].items() if v == texts[1])
+    wire = {"task": "AS_IS_DRAFT", "current_conflicts": [], "historical_quotes": [],
+            "decisions": [], "open_questions": [], "flow": [
+                {"label": "Przyjęcie", "quote": ref, "role": None,
+                 "completion": False, "transitions": []}]}
+    draft = validate_stage_output(stage, json.dumps(wire))
+    citation, = draft["items"][0]["citations"]
+    assert citation["excerpt_id"] == source["excerpt_id"]
+    assert citation["offset"] == texts[0].index(texts[1])
+    assert citation["quote"] == texts[1]
+    for bad in ["R96", texts[1]]:
+        wire["flow"][0]["quote"] = bad
+        with pytest.raises(WorkflowPolicyError):
+            validate_stage_output(stage, json.dumps(wire))
+    wire["flow"][0]["quote"] = ref
+    wire["historical_quotes"] = [ref]
+    with pytest.raises(WorkflowPolicyError):
+        validate_stage_output(stage, json.dumps(wire))
+
+
+def test_indexed_context_preserves_text_and_rejects_overflow():
+    from app.agent.evidence_live_inline import indexed_context
+
+    text = "Krok. " * 10
+    pack = {"context": {"excerpts": [{"excerpt_id": str(i), "text": text} for i in range(12)]}}
+    context, refs = indexed_context(pack)
+    assert len(refs) == 96 and refs["R96"][0] == "11"
+    assert all("".join(e["spans"].values()) == text for e in context["excerpts"])
+    pack["context"]["query"] = "x" * 11900
+    with pytest.raises(WorkflowPolicyError):
+        indexed_context(pack)

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from app.agent.errors import WorkflowPolicyError
 from app.agent.evidence_first import digest, read_manifest
-from app.agent.evidence_live_inline import project_inline
+from app.agent.evidence_live_inline import WIRE_V7, live_context, project_inline
 from app.agent.evidence_live_output import locate_quote
 from app.ai import gateway
 from app.ai.gateway import AIError
@@ -85,6 +85,9 @@ def transport(monkeypatch, run, outcome="valid"):
             calls.append(kind)
             assert run.budget_snapshot()["used"] == len(calls)
             assert request_body["response_format"]["type"] == "json_schema"
+            if kind == TASKS[0]:
+                for source in pack["excerpts"]:
+                    source["text"] = "".join(source["spans"].values())
             assert all(e["text"] in (NOTE, DOC) for e in pack["excerpts"])
             assert KEY not in request.data.decode()
             excerpt = next(e for e in pack["excerpts"] if NOTE in e["text"])
@@ -97,8 +100,9 @@ def transport(monkeypatch, run, outcome="valid"):
                 return [{"field": f, "reason": "Brak danych"} for f in fields]
 
             if kind == TASKS[0]:
-                activity = {"label": "Przyjęcie zwrotu", "quote": "tu.",
-                            "role": {"name": "Pracownik", "quote": "Pracownik"},
+                ref = next(iter(excerpt["spans"]))
+                activity = {"label": "Przyjęcie zwrotu", "quote": ref,
+                            "role": {"name": "Pracownik", "quote": ref},
                             "completion": False, "transitions": []}
                 payload = {"task": kind, "historical_quotes": [], "flow": [activity],
                            "current_conflicts": [], "decisions": [],
@@ -157,8 +161,8 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     assert first["status"] == "DRAFT" and first["live"]["usage"]["total_tokens"] == 23
     assert not first["draft"]["semantic_verified"]
     citation = first["draft"]["items"][0]["citations"][0]
-    assert citation["quote"] == "tu."
-    assert (citation["offset"], citation["length"]) == (NOTE.index("tu."), 3)
+    assert citation["quote"] == NOTE
+    assert (citation["offset"], citation["length"]) == (0, len(NOTE))
     exception = first["draft"]["exceptions"][0]
     assert exception["field"] == "task"
     assert exception["question"] == "Czy zmierzono opóźnienie?"
@@ -200,9 +204,10 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     stage, finish = historical["evidence_first"]["run_events"][:2]
     prompt, schema, output, system = wire_contract(TASKS[0], config_version=WIRE_V1)
     stage.update(prompt_version=prompt, schema_version=schema)
+    stage["live"]["context_digest"] = digest(stage["pack"]["context"])
     stage["live"].update(config_version=WIRE_V1, prompt_digest=digest(system),
                          schema_digest=digest(output))
-    legacy_output = project_inline(stage["pack"], finish["output"])
+    legacy_output = project_inline(stage["pack"], finish["output"], version=WIRE_V7)
     finish.update(output=legacy_output, output_digest=digest(legacy_output))
     finish["live"]["response_digest"] = finish["output_digest"]
     read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
@@ -294,5 +299,6 @@ def test_raw_evidence_retained_and_bound_to_reservation(isolated, monkeypatch):
     attempt = json.loads((directory/"attempts"/"op1.json").read_text())
     state = isolated._states[("returns", 1)]
     pack = isolated._record(state).snapshot["evidence_first"]["run_events"][0]["pack"]
-    assert attempt["context_sha256"] == hashlib.sha256(encode(pack["context"]).encode()).hexdigest()
+    user = encode(live_context(pack, WIRE_V7))
+    assert attempt["context_sha256"] == hashlib.sha256(user.encode()).hexdigest()
     assert KEY not in (directory/"responses"/"op1.json").read_text()

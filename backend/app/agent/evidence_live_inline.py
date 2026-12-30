@@ -1,14 +1,44 @@
-"""LIVE AS-IS v6. Assign activity keys locally and resolve inline evidence."""
+"""LIVE AS-IS v6 and v7. Assign activity keys locally and resolve inline evidence."""
 import json
+import re
 from typing import Literal
 
 from pydantic import Field
 
-from app.agent.evidence_first import encode, fail, string
+from app.agent.evidence_first import MAX_CONTEXT_CHARS, encode, fail, string
 from app.agent.evidence_live_output import QuoteText, locate_quote
 from app.agent.evidence_synthesis import Strict, _unique_pairs
 
 WIRE_V6 = "v4-experiment-wire-v6"
+
+WIRE_V7 = "v4-experiment-wire-v7"
+SPAN_IDS = tuple(f"R{i}" for i in range(1, 97))
+
+
+def indexed_context(pack):
+    """Split at most eight spans per excerpt. Preserve every original character."""
+    refs = {}
+    excerpts = []
+    for excerpt in pack["context"]["excerpts"]:
+        row = dict(excerpt)
+        text = row.pop("text")
+        starts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?])\s+(?=\S)", text)][:7]
+        spans = {}
+        for start, end in zip(starts, [*starts[1:], len(text)], strict=True):
+            if len(refs) >= len(SPAN_IDS):
+                raise fail()
+            ref = SPAN_IDS[len(refs)]
+            spans[ref] = text[start:end]
+            refs[ref] = (row["excerpt_id"], start, len(spans[ref].rstrip()))
+        excerpts.append({**row, "spans": spans})
+    context = {**pack["context"], "excerpts": excerpts}
+    if len(encode(context)) > MAX_CONTEXT_CHARS:
+        raise fail()
+    return context, refs
+
+
+def live_context(pack, version):
+    return indexed_context(pack)[0] if version == WIRE_V7 else pack["context"]
 
 
 class Role(Strict):
@@ -47,7 +77,7 @@ class InlineAsIsOutput(Strict):
     open_questions: list[str] = Field(max_length=4)
 
 
-def project_inline(pack, wire):
+def project_inline(pack, wire, *, version=WIRE_V6):
     string(wire, 64_000)
     try:
         raw = InlineAsIsOutput.model_validate(json.loads(wire, object_pairs_hook=_unique_pairs))
@@ -55,10 +85,19 @@ def project_inline(pack, wire):
         raise fail() from exc
 
     excerpts = {e["excerpt_id"]: e["text"] for e in pack["excerpts"]}
-    retired = [locate_quote(q, excerpts) for q in raw.historical_quotes]
+    refs = indexed_context(pack)[1] if version == WIRE_V7 else None
+
+    def locate(value):
+        if refs is None:
+            return locate_quote(value, excerpts)
+        if value not in refs or not refs[value][2]:
+            raise fail()
+        return refs[value]
+
+    retired = [locate(q) for q in raw.historical_quotes]
 
     def current(quote):
-        source, start, size = locate_quote(quote, excerpts)
+        source, start, size = locate(quote)
         if any(source == old and start < pos + length and pos < start + size
                for old, pos, length in retired):
             raise fail()

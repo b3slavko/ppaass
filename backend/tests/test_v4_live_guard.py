@@ -132,7 +132,7 @@ def test_mutable_input_not_shared_with_authorization():
 
 @pytest.mark.parametrize("kind", ["AS_IS_DRAFT", "FINDINGS_DRAFT", "RECOMMENDATIONS_DRAFT"])
 def test_provider_schema_preserves_closed_shape(kind):
-    from app.agent.evidence_live_inline import InlineAsIsOutput
+    from app.agent.evidence_live_inline import SPAN_IDS
     from app.agent.evidence_synthesis import contract
     from app.ai.v4_live_preflight import provider_schema, task_model
 
@@ -145,9 +145,9 @@ def test_provider_schema_preserves_closed_shape(kind):
     assert task.output_schema["additionalProperties"] is False
     assert "Write human-readable text in Polish" in system
     if kind == TASK:
-        assert task.output_schema == provider_schema(InlineAsIsOutput.model_json_schema())
-        assert task.config_version == "v4-experiment-wire-v6"
-        assert task.versions[0].endswith("-live6")
+        assert task.output_schema["$defs"]["SpanId"]["enum"] == list(SPAN_IDS)
+        assert task.config_version == "v4-experiment-wire-v7"
+        assert task.versions[0].endswith("-live7")
         target = task.output_schema["$defs"]["Link"]["properties"]["target"]
         assert target["enum"] == list(range(1, 13))
         assert "current_conflicts" in system
@@ -403,3 +403,13 @@ def test_observation_contract_matches_retained_v5_receipt():
     _, _, output, system = wire_contract(TASK, config_version=WIRE_V5)
     assert digest(system) == "3488b450c8cf4f47790328b38c2355459809e2435ce240cc94b24daf76457a87"
     assert digest(output) == "35f9ae49a5826943a06034b9e157fefb30754a4632d1f4b3f62f3ed64591ba54"
+
+
+def test_inline_contract_matches_retained_v6_receipts():
+    from app.agent.evidence_first import digest
+    from app.agent.evidence_live_inline import WIRE_V6
+    from app.ai.v4_live_preflight import wire_contract
+
+    _, _, output, system = wire_contract(TASK, config_version=WIRE_V6)
+    assert digest(system) == "8d0670409f17633a08b63d46e297db8b3f011776058b1eeda3dac6af90b46819"
+    assert digest(output) == "c9a55e76e914135b8df378cde838c41cdd7d0d0fd819ea4f7df97eb57c443ca4"
