@@ -536,3 +536,5 @@ Total indicative 52–94 engineering hours, excluding human review, participant 
 **K-F.4.2b merged (#155 at `607664c`):** isolated staged workflow and versioned LIVE evidence core on main. No provider dispatch.
 
 **K-F.4.2c implementation for review (#152):** isolated local CLI, root-bound manifest, explicit operator gates, read-only reconciliation and [operator guide/rubric](../evaluation/evidence-first-v4-live-operator.md). K-F.4.3 requires merged implementation, independent frozen corpus/oracle, approved exact manifest and successful zero-network preflight. No participant readiness or default V4 activation.
+
+**K-F.4 technical diagnostics (#152, 2026-12-30):** #167 separated the three AS-IS calls. #168 isolated extraction and identified 19/21 required action spans with eight additional indications on three synthetic development cases. The next [quoted step diagnostic](../evaluation/evidence-first-v4-live-plan.md#distinguish-current-steps-from-supporting-context) tests current-step eligibility before sequencing. The independent K-F.4.3 evaluation and participant readiness remain open.

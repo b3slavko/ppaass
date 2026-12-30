@@ -11,22 +11,24 @@ from test_v4_live_runner import KEY, MODEL, NOW
 from test_v4_live_split import freeze
 
 
+@pytest.mark.parametrize("version", [4, 5])
 @pytest.mark.parametrize("stages,limit", [(["extract"], 2), (["review"], 1),
                                           (["extract", "review", "flow"], 3)])
-def test_exact_scope(tmp_path, stages, limit):
+def test_exact_scope(tmp_path, version, stages, limit):
     with pytest.raises(gateway.AIError):
-        freeze(tmp_path, schema_version=4, stages=stages, max_calls=limit)
+        freeze(tmp_path, schema_version=version, stages=stages, max_calls=limit)
 
 
+@pytest.mark.parametrize("version", [4, 5])
 @pytest.mark.parametrize("fault", ["ok", "missing", "extra", "type", "duplicate", "timeout",
                                     "ignore", "partial"])
-def test_extract_only(tmp_path, monkeypatch, fault):
+def test_extract_only(tmp_path, monkeypatch, version, fault):
     for name, value in {"environment": "local", "ai_mode": "mock", "ai_live_authorized": False,
                         "ai_automated_test": False, "knowledge_policy_version": "v4"}.items():
         monkeypatch.setattr(settings, name, value)
     root = tmp_path / "private"
     root.mkdir(mode=0o700)
-    consent, bundle = freeze(root, schema_version=4, stages=["extract"], max_calls=1)
+    consent, bundle = freeze(root, schema_version=version, stages=["extract"], max_calls=1)
     calls = []
 
     class Transport:
@@ -43,12 +45,18 @@ def test_extract_only(tmp_path, monkeypatch, fault):
             rows = {k: dict(status="CURRENT", action=True, rule=True, end=k == "R2",
                             approval=False, metric=False, gap=False, actor=None)
                     for k in schema["required"]}
+            if version == 5:
+                assert "quote" in schema["$defs"]["Assessment"]["required"]
+                for source in ctx["sources"]:
+                    for key, text in source.items():
+                        del rows[key]["action"]
+                        rows[key].update(kind="STEP", quote=text)
             if fault == "missing":
                 del rows["R1"]
             if fault == "extra":
                 rows["R99"] = rows["R1"]
             if fault == "type":
-                rows["R2"]["action"] = 1
+                rows["R2"]["rule"] = 1
             if fault == "ignore":
                 rows["R2"]["status"] = "IGNORE"
             if fault == "partial":
@@ -87,3 +95,39 @@ def test_extract_only(tmp_path, monkeypatch, fault):
         receipt.write_text(json.dumps({**json.loads(receipt.read_text()), "response": "{}"}))
         with pytest.raises(gateway.AIError):
             reconcile(root, tmp_path / "repo", "a"*40, consent.run_id, consent.digest)
+
+
+@pytest.mark.parametrize("kind", ["STATE", "CONSTRAINT", "AUTHORITY", "EXAMPLE",
+                                  "PENDING_DECISION", "OTHER"])
+def test_context_cannot_supply_step_or_end(kind):
+    from app.agent.evidence_live_extract import WIRE_V11, validate_extraction
+
+    pack = {"excerpts": [{"kind": "note", "text": "Kierownik może zatwierdzić.",
+                          "offset": 0, "excerpt_id": "1"}],
+            "context": {"query": "Proces", "mandatory": []}}
+    row = dict(kind=kind, status="CURRENT", quote=None, actor="Kierownik",
+               approval=True, rule=True, end=False, gap=False, metric=False)
+    validate_extraction(pack, json.dumps({"R1": row}), WIRE_V11)
+    for change in ({"quote": "może zatwierdzić"}, {"end": True}):
+        with pytest.raises(WorkflowPolicyError):
+            validate_extraction(pack, json.dumps({"R1": row | change}), WIRE_V11)
+
+
+@pytest.mark.parametrize("change", [{"quote": None}, {"quote": " "}, {"quote": "."},
+                                     {"quote": "zamyka sprawę"}, {"quote": "zatwierdził"},
+                                     {"quote": "zatwierdz"},
+                                     {"status": "HISTORY"}, {"status": "PROPOSAL"},
+                                     {"status": "DECLARATION"}, {"status": "IGNORE"}])
+def test_quote_must_be_in_own_current_span(change):
+    from app.agent.evidence_live_extract import WIRE_V11, validate_extraction
+
+    pack = {"excerpts": [{"kind": "note", "text": "Kierownik zatwierdza. Dział zamyka sprawę.",
+                          "offset": 0, "excerpt_id": "1"}],
+            "context": {"query": "Proces", "mandatory": []}}
+    row = dict(kind="STEP", quote="Kierownik zatwierdza", status="CURRENT", actor=None,
+               approval=True, rule=True, end=False, metric=False, gap=False)
+    rows = {"R1": row, "R2": row | dict(quote="zamyka sprawę", end=True, approval=False)}
+    validate_extraction(pack, json.dumps(rows), WIRE_V11)
+    row.update(change)
+    with pytest.raises(WorkflowPolicyError):
+        validate_extraction(pack, json.dumps(rows), WIRE_V11)

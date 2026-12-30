@@ -75,9 +75,9 @@ def _synthesize(service, context, workflow_id, version, operation_id, task_kind,
     repo.save(record, version, operation_id, payload, {})
     repo.session.rollback()
 
-    from app.agent.evidence_live_extract import WIRE_V10, validate_extraction
+    from app.agent.evidence_live_extract import VERSIONS, validate_extraction
 
-    extraction = stage.get("live", {}).get("config_version") == WIRE_V10
+    extraction = stage.get("live", {}).get("config_version") in VERSIONS
     reason, output, draft = None, None, None
     try:
         if executor is None:
@@ -94,7 +94,7 @@ def _synthesize(service, context, workflow_id, version, operation_id, task_kind,
         else:
             result = executor.invoke(service, context, workflow_id, stage)
         if extraction:
-            validate_extraction(pack, result.content)
+            validate_extraction(pack, result.content, stage["live"]["config_version"])
         else:
             draft = validate_stage_output(stage, result.content)
         output = result.content

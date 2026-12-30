@@ -122,3 +122,9 @@ The export lists the parent operation and its stages. RECEIVED indicates a recor
 Use the version 3 single-case AS_IS_DRAFT envelope with a fresh private root, run ID and approval digest. Set `schema_version` to 4, `max_calls` to 1 and `stages` to `["extract"]`. Preflight, run and export as above. DISPATCH allows only one extraction request. The runner skips the import prompt. There is no review or flow request.
 
 Check the final operation status and the original excerpts in the private export. EXTRACTED means that each nonblank input span has exactly one structurally valid assessment. It can include zero actions. No draft is created. Reconstruct the ID mapping with `source_map(pack)` from `app.agent.evidence_live_split` and compare against expectations recorded before dispatch. Report missing current actions, spurious actions, incorrect applicability, endings, rules and reserved decisions separately. Retain the same stop, privacy and approval controls.
+
+## Quoted steps diagnostic (opt-in manifest version 5)
+
+Use the version 4 single-attempt procedure with a fresh approved manifest, set `schema_version` to 5 and retain `stages: ["extract"]`. No sequencing or import is available. The operation must finish as EXTRACTED before scoring. A rejected response stays in its private receipt.
+
+For each STEP, check that the quote identifies actual work in the cited span and that CURRENT applies. The validator checks a verbatim substring of up to 500 characters with word boundaries and at least one letter. It cannot certify meaning. Inspect false positives, missed activities, approvals and case closures separately. Check that context-only records have no quote or end flag. Multiple spans may describe the same activity. Preserve every reference and count the activity once when reviewing the process. Assess each returned ID against the frozen span map before any comparison.

@@ -443,15 +443,16 @@ def validate_runs(events, project, analysis):
                 {"live"} if live else set()
             ):
                 raise fail()
-            from app.agent.evidence_live_extract import WIRE_V10, validate_extraction
+            from app.agent.evidence_live_extract import VERSIONS, validate_extraction
 
-            extraction = live and stage["live"]["config_version"] == WIRE_V10
+            extraction = live and stage["live"]["config_version"] in VERSIONS
             if event["status"] == "EXTRACTED":
                 if (not extraction or event["draft"] is not None or event["reason"] is not None
                         or not isinstance(event["output"], str)
                         or event["output_digest"] != digest(event["output"])):
                     raise fail()
-                validate_extraction(stage["pack"], event["output"])
+                validate_extraction(stage["pack"], event["output"],
+                                    stage["live"]["config_version"])
             elif event["status"] == "DRAFT" and not extraction:
                 if (event["reason"] is not None or not isinstance(event["output"], str)
                         or event["output_digest"] != digest(event["output"])):
