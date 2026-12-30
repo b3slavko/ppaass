@@ -544,3 +544,5 @@ Total indicative 52–94 engineering hours, excluding human review, participant 
 **K-F.4 local citations (#152):** after #170, both attempted cases classified every span as a step. Stopped the series at 26/100 cumulative attempts. Test local citation resolution in the isolated diagnostic before further sequencing. No participant gate change.
 
 **K-F.4 eligibility (#152):** after #171, two of three development cases passed structural validation (29/100 cumulative attempts). Separate a description of work from its applicability to AS-IS. Source evidence, decision authority and evaluation gates remain unchanged.
+
+**K-F.4 work flag (#152):** after #172, 18/21 required action spans and one additional step across the three development cases (32/100 attempts). Test an independent work flag while preserving local source binding. The independent evaluation remains open.
