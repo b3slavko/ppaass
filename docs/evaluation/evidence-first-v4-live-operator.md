@@ -140,3 +140,7 @@ Use a fresh single-attempt manifest with `schema_version` 7 and the same synthet
 ## Current activity eligibility (opt-in manifest version 8)
 
 Use a fresh single-attempt manifest with `schema_version` 8. Inspect the recorded status and content kind independently. An ACTIVITY describes work in any time frame. Only CURRENT ACTIVITY entries are eligible for `step_quotes`. A historical or proposed activity remains visible in the private assessment. Check that noncurrent items never reach the step set and that headers, negative statements, authority and pending decisions are context. The same import barrier and local quote checks apply.
+
+## Independent work flag (opt-in manifest version 9)
+
+Use the version 8 single-attempt procedure with a fresh manifest and `schema_version` 9. Inspect the action flag independently of rule, approval and content kind. Only CURRENT entries marked action and classified as PRACTICE or PROCEDURE receive step quotes. Inspect exclusions and contradictory flags against source material. Do not treat the approval flag as evidence of consent.

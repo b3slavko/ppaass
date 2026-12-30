@@ -162,3 +162,7 @@ Both version 6 technical responses passed structural checks but classified every
 ## Separate described activities from current step eligibility
 
 Version 7 preserved correct source binding in the two accepted development cases. The third response described proposed work as steps and failed validation. The [version 8 diagnostic](evidence-first-v4-live-operator.md#current-activity-eligibility-opt-in-manifest-version-8) records activity type separately from applicability. Only current activities receive source citations as AS-IS steps. Historical or proposed closures remain invalid. Compare the same frozen cases, including omitted work and unsupported steps. Do not treat raw activities as accepted current work.
+
+## Separate work from rule classification
+
+The version 8 development cases passed structural validation but missed three required action spans describing constrained work and added one unsupported step. The [version 9 diagnostic](evidence-first-v4-live-operator.md#independent-work-flag-opt-in-manifest-version-9) checks an independent work flag alongside applicability and type of evidence. Review both coverage and additional steps on the frozen materials. No downstream automation or change of authority.
