@@ -11,7 +11,7 @@ from test_v4_live_runner import KEY, MODEL, NOW
 from test_v4_live_split import freeze
 
 
-@pytest.mark.parametrize("version", [4, 5])
+@pytest.mark.parametrize("version", [4, 5, 6])
 @pytest.mark.parametrize("stages,limit", [(["extract"], 2), (["review"], 1),
                                           (["extract", "review", "flow"], 3)])
 def test_exact_scope(tmp_path, version, stages, limit):
@@ -19,7 +19,7 @@ def test_exact_scope(tmp_path, version, stages, limit):
         freeze(tmp_path, schema_version=version, stages=stages, max_calls=limit)
 
 
-@pytest.mark.parametrize("version", [4, 5])
+@pytest.mark.parametrize("version", [4, 5, 6])
 @pytest.mark.parametrize("fault", ["ok", "missing", "extra", "type", "duplicate", "timeout",
                                     "ignore", "partial"])
 def test_extract_only(tmp_path, monkeypatch, version, fault):
@@ -45,8 +45,9 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
             rows = {k: dict(status="CURRENT", action=True, rule=True, end=k == "R2",
                             approval=False, metric=False, gap=False, actor=None)
                     for k in schema["required"]}
-            if version == 5:
-                assert "quote" in schema["$defs"]["Assessment"]["required"]
+            if version >= 5:
+                if version == 5:
+                    assert "quote" in schema["$defs"]["Assessment"]["required"]
                 for source in ctx["sources"]:
                     for key, text in source.items():
                         del rows[key]["action"]
@@ -131,3 +132,37 @@ def test_quote_must_be_in_own_current_span(change):
     row.update(change)
     with pytest.raises(WorkflowPolicyError):
         validate_extraction(pack, json.dumps(rows), WIRE_V11)
+
+
+def test_bound_steps_and_context():
+    from app.agent.evidence_live_extract import WIRE_V12, extract_request, validate_extraction
+
+    texts = ["System porównuje dane.", "Klient może wysłać paczkę.",
+             "Odpowiedz w ciągu doby.", "Tylko dyrektor może zatwierdzić.",
+             "Termin wynosi dobę.", "System jest dostępny."]
+    pack = {"excerpts": [{"kind": "note", "text": " ".join(texts),
+                          "offset": 0, "excerpt_id": "1"}],
+            "context": {"query": "Proces", "mandatory": []}}
+    _, schema, _ = extract_request(pack, WIRE_V12)
+    rows = {}
+    kinds = ["STEP", "STEP", "STEP", "AUTHORITY", "CONSTRAINT", "STATE"]
+    for i, (kind, text) in enumerate(zip(kinds, texts, strict=True), 1):
+        key = f"R{i}"
+        step, context, ignore = schema["properties"][key]["anyOf"]
+        assert step["properties"]["quote"]["enum"] == [text]
+        assert step["properties"]["status"]["enum"] == ["CURRENT"]
+        assert context == {"$ref": "#/$defs/Context"}
+        assert ignore == {"$ref": "#/$defs/Ignored"}
+        rows[key] = dict(kind=kind, status="CURRENT", quote=text if kind == "STEP" else None,
+                         rule=i in (3, 4, 5), approval=i == 4, end=False, metric=False,
+                         gap=False, actor=None)
+    props = schema["$defs"]["Context"]["properties"]
+    assert props["quote"] == {"type": "null"}
+    assert "STEP" not in props["kind"]["enum"]
+    assert props["end"]["enum"] == [False]
+    validate_extraction(pack, json.dumps(rows), WIRE_V12)
+    for key, change in [("R1", {"quote": texts[1]}), ("R1", {"quote": "porównuje dane"}),
+                        ("R2", {"status": "PROPOSAL"}), ("R3", {"quote": None}),
+                        ("R4", {"quote": texts[3]}), ("R5", {"end": True})]:
+        with pytest.raises(WorkflowPolicyError):
+            validate_extraction(pack, json.dumps(rows | {key: rows[key] | change}), WIRE_V12)
