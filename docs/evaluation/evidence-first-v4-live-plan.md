@@ -116,3 +116,15 @@ The 2026-12-30 technical checks on `80c964b` each stopped after one attempt with
 Wire v7 converts each selected AS-IS excerpt to at most eight numbered spans at punctuation boundaries, retaining the entire remainder in the last span. The context retains all other fields. The provider chooses R1–R96 in quote fields. The application rejects references outside the actual supplied set and resolves source, offset and length from the original immutable pack. The index is local to one pack. The reservation and event bind the serialized indexed context. The same derivation verifies replay. An oversized derived context fails before dispatch. V1–v6 readback and secondary task contracts remain unchanged.
 
 Review every locator for semantic support even when it resolves. In particular, check that draft instructions do not become operative rules and that normal closure stays separate from a conditional decision. These development cases remain ineligible for independent scoring.
+
+### Three-stage AS-IS synthesis after the v7 checks
+
+Three technical runs on `f0e6168` referenced valid spans 115/115 times including repeats. All failed local validation. A return conflict had five references, an unknown invoice owner had only one, and a complaint timing conflict had seven including a retired term. Structural resolution did not establish semantic support.
+
+The owner requested three stages and three more engineering retests. Wire v8 uses one ordered structured response per case with three dependent server-side checks. This preserves one reservation per case, the existing provider, indexed evidence, context binding and retained response. The model generates all sections before local validation. There is no intermediate dispatch, repair or automatic import.
+
+1. Extract one claim per selected source span with an explicit status. Each ID must resolve inside the supplied pack. The full response records the classification for review.
+2. Review distinct pairs of current claims only. Keep gaps and reserved decisions separate and source-linked. A declaration, proposal or historical term cannot be an opposing current rule. Restrict decision references to authority statements.
+3. Build the current flow only from extracted actions and endings. Select a destination by span ID. Resolve step keys locally and mark transitions uncertain because the destination alone cannot prove sequence. Surface omitted extracted activities for review. Reject links to unselected steps and outgoing links from endings.
+
+Review the original claims against the sources, including omissions, conditional branches and the authority behind decisions. An accepted draft is unverified. These three assistant-authored development cases do not replace independent evaluation, authorize participant testing or activate ordinary LIVE.
