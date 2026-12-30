@@ -4,6 +4,7 @@ import re
 from copy import deepcopy
 
 from app.agent.evidence_first import digest, encode
+from app.agent.evidence_live_inline import live_context
 from app.ai.gateway import AIError, AIGateway, OpenAICompatibleAdapter
 from app.ai.v4_live_guard import _exclusive_json, denied
 from app.ai.v4_live_preflight import task_model
@@ -52,7 +53,7 @@ class LiveEvidenceExecutor:
                 "reasoning_effort": self._task.reasoning_effort,
                 "allowed_models": model["returned"], "prompt_digest": digest(self._system),
                 "schema_digest": digest(self._task.output_schema),
-                "context_digest": digest(pack["context"]),
+                "context_digest": digest(live_context(pack, self._task.config_version)),
             },
         }
 
@@ -65,7 +66,7 @@ class LiveEvidenceExecutor:
             raise denied()
         service.repository.session.rollback()
         self._invoked = True
-        user = encode(self._pack["context"])
+        user = encode(live_context(self._pack, self._task.config_version))
         operation = self._budget.for_operation(self._op["id"]).bind(user)
         adapter = OpenAICompatibleAdapter(experimental_budget=operation)
         response = None
