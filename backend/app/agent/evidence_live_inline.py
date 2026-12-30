@@ -12,6 +12,7 @@ from app.agent.evidence_synthesis import Strict, _unique_pairs
 WIRE_V6 = "v4-experiment-wire-v6"
 
 WIRE_V7 = "v4-experiment-wire-v7"
+WIRE_V8 = "v4-experiment-wire-v8"
 SPAN_IDS = tuple(f"R{i}" for i in range(1, 97))
 
 
@@ -38,7 +39,7 @@ def indexed_context(pack):
 
 
 def live_context(pack, version):
-    return indexed_context(pack)[0] if version == WIRE_V7 else pack["context"]
+    return indexed_context(pack)[0] if version in (WIRE_V7, WIRE_V8) else pack["context"]
 
 
 class Role(Strict):

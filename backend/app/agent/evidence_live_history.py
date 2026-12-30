@@ -3,7 +3,7 @@ import re
 
 from app.agent.evidence_first import checksum, digest, fail, integer, string
 from app.agent.evidence_live_asis import WIRE_V5
-from app.agent.evidence_live_inline import WIRE_V6, WIRE_V7, live_context
+from app.agent.evidence_live_inline import WIRE_V6, WIRE_V7, WIRE_V8, live_context
 from app.agent.evidence_live_output import WIRE_V3, WIRE_V4
 from app.ai.v4_live_guard import identifier
 from app.ai.v4_live_preflight import WIRE_V1, WIRE_V2, wire_contract
@@ -24,7 +24,7 @@ def validate_stage(event):
         "context_digest", "temperature", "reasoning_effort",
     }:
         raise fail()
-    as_is_versions = (WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6, WIRE_V7)
+    as_is_versions = (WIRE_V3, WIRE_V4, WIRE_V5, WIRE_V6, WIRE_V7, WIRE_V8)
     if (integer(live["version"], 1) != 1 or not identifier(live["experiment_id"])
             or not identifier(live["case"]) or integer(live["repeat"], 1) > 2
             or live["provider"] != "openai"

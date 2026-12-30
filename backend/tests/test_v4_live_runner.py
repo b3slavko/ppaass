@@ -7,8 +7,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from app.agent.errors import WorkflowPolicyError
 from app.agent.evidence_first import digest, read_manifest
-from app.agent.evidence_live_inline import WIRE_V7, live_context, project_inline
+from app.agent.evidence_live_inline import WIRE_V8, live_context
 from app.agent.evidence_live_output import locate_quote
+from app.agent.evidence_live_stages import project_stages
 from app.ai import gateway
 from app.ai.gateway import AIError
 from app.ai.v4_live_guard import check_consent
@@ -101,24 +102,26 @@ def transport(monkeypatch, run, outcome="valid"):
 
             if kind == TASKS[0]:
                 ref = next(iter(excerpt["spans"]))
-                activity = {"label": "Przyjęcie zwrotu", "quote": ref,
-                            "role": {"name": "Pracownik", "quote": ref},
-                            "completion": False, "transitions": []}
-                payload = {"task": kind, "historical_quotes": [], "flow": [activity],
-                           "current_conflicts": [], "decisions": [],
-                           "open_questions": ["Czy zmierzono opóźnienie?"]}
+                gap = next(iter(next(e for e in pack["excerpts"] if DOC in e["text"])["spans"]))
+                activity = {"source": ref, "status": "ACTION", "actor": "Pracownik",
+                            "statement": "Przyjęcie zwrotu"}
+                payload = {"task": kind, "extraction": [activity, {
+                    "source": gap, "status": "HYPOTHESIS", "statement": DOC, "actor": None}],
+                    "review": {"conflicts": [], "decisions": [], "gaps": [
+                        {"source": gap, "question": "Czy zmierzono opóźnienie?"}]},
+                    "flow": [{"source": ref, "next_actions": []}]}
                 if outcome == "missing-field":
-                    del activity["quote"]
+                    del activity["source"]
                 if outcome == "quote-missing":
-                    activity["quote"] = "Przesłano przypomnienie."
+                    activity["source"] = "Przesłano przypomnienie."
                 if outcome == "quote-ambiguous":
-                    activity["quote"] = "r"
+                    activity["source"] = "r"
                 if outcome == "old-excerpt-id":
-                    activity["quote"] = {"excerpt_id": excerpt["excerpt_id"], "text": "tu."}
+                    activity["source"] = {"excerpt_id": excerpt["excerpt_id"], "text": "tu."}
                 if outcome == "legacy-offsets":
-                    activity["quote"] = {"offset": 204, "length": 229}
+                    activity["source"] = {"offset": 204, "length": 229}
                 if outcome == "unknown-role":
-                    activity["role"] = "missing"
+                    activity["actor"] = {"missing": True}
             else:
                 required = next(e for e in pack["mandatory"]
                                 if e["kind"] == "SYNTHESIS_PREREQUISITE")
@@ -166,7 +169,7 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     exception = first["draft"]["exceptions"][0]
     assert exception["field"] == "task"
     assert exception["question"] == "Czy zmierzono opóźnienie?"
-    assert exception["excerpt_ids"] == []
+    assert len(exception["excerpt_ids"]) == 1
     assert run.synthesize("op1") == first
     assert calls == [TASKS[0]]
     run.import_items("op1", ["S1"], {"S1": 1})
@@ -207,7 +210,7 @@ def test_three_tasks_actual_domain_with_human_gate(isolated, monkeypatch):
     stage["live"]["context_digest"] = digest(stage["pack"]["context"])
     stage["live"].update(config_version=WIRE_V1, prompt_digest=digest(system),
                          schema_digest=digest(output))
-    legacy_output = project_inline(stage["pack"], finish["output"], version=WIRE_V7)
+    legacy_output = project_stages(stage["pack"], finish["output"])
     finish.update(output=legacy_output, output_digest=digest(legacy_output))
     finish["live"]["response_digest"] = finish["output_digest"]
     read_manifest(historical, manifest["project_id"], manifest["analysis_id"])
@@ -299,6 +302,6 @@ def test_raw_evidence_retained_and_bound_to_reservation(isolated, monkeypatch):
     attempt = json.loads((directory/"attempts"/"op1.json").read_text())
     state = isolated._states[("returns", 1)]
     pack = isolated._record(state).snapshot["evidence_first"]["run_events"][0]["pack"]
-    user = encode(live_context(pack, WIRE_V7))
+    user = encode(live_context(pack, WIRE_V8))
     assert attempt["context_sha256"] == hashlib.sha256(user.encode()).hexdigest()
     assert KEY not in (directory/"responses"/"op1.json").read_text()

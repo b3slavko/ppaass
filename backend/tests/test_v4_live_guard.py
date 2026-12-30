@@ -146,11 +146,12 @@ def test_provider_schema_preserves_closed_shape(kind):
     assert "Write human-readable text in Polish" in system
     if kind == TASK:
         assert task.output_schema["$defs"]["SpanId"]["enum"] == list(SPAN_IDS)
-        assert task.config_version == "v4-experiment-wire-v7"
-        assert task.versions[0].endswith("-live7")
-        target = task.output_schema["$defs"]["Link"]["properties"]["target"]
-        assert target["enum"] == list(range(1, 13))
-        assert "current_conflicts" in system
+        assert task.config_version == "v4-experiment-wire-v8"
+        assert task.versions[0].endswith("-live8")
+        pair = task.output_schema["$defs"]["Disagreement"]
+        assert set(pair["required"]) == {"left", "right", "question"}
+        assert task.output_schema["required"] == ["task", "extraction", "review", "flow"]
+        assert "three stages" in system
     else:
         assert task.output_schema == provider_schema(contract(kind)[3].model_json_schema())
         assert set(task.output_schema["required"]) == {"task", "items", "exceptions"}
