@@ -148,3 +148,7 @@ Use the version 8 single-attempt procedure with a fresh manifest and `schema_ver
 ## Exclusive span roles (opt-in manifest version 10)
 
 Use a fresh single-call manifest with version 10. Inspect each span's role alongside the rule, gap, metric and authority indicators. The only current step roles are WORK, REQUIRED_WORK and CLOSE. The export derives their citations from the frozen source map. Only CLOSE describes current termination. A historical termination is HISTORY. Check both the applicability of the evidence and whether the assigned role matches the quoted activity. No import or sequencing.
+
+## Source lists for closure and decisions (opt-in manifest version 11)
+
+Use the same single-attempt synthetic scope with a fresh version 11 manifest. Inspect the four lists in the validated response. Each list must contain distinct IDs from the supplied source map. Closures and performed approvals must be cited work. Permissions must be context. Pending decisions require pending or proposed evidence. The local validator rejects contradictions, unknown IDs and missing span assessments. Verify list completeness and the named decision owner independently. The experiment cannot approve anything or import any steps.

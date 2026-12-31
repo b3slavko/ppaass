@@ -3,6 +3,12 @@ import re
 from typing import Literal
 
 from app.agent.evidence_first import fail, string
+from app.agent.evidence_live_decisions import (
+    DECISION_SYSTEM,
+    WIRE_V17,
+    decision_quotes,
+    decision_schema,
+)
 from app.agent.evidence_live_split import BASE, checked, parse, request
 from app.agent.evidence_live_stages import Text
 from app.agent.evidence_synthesis import Strict
@@ -47,16 +53,17 @@ WIRE_V13 = "v4-experiment-wire-v13"
 WIRE_V14 = "v4-experiment-wire-v14"
 WIRE_V15 = "v4-experiment-wire-v15"
 WIRE_V16 = "v4-experiment-wire-v16"
-LOCAL_CITATIONS = (WIRE_V13, WIRE_V14, WIRE_V15, WIRE_V16)
+LOCAL_CITATIONS = (WIRE_V13, WIRE_V14, WIRE_V15, WIRE_V16, WIRE_V17)
 EXTRACTIONS = {4: WIRE_V10, 5: WIRE_V11, 6: WIRE_V12, 7: WIRE_V13, 8: WIRE_V14,
-               9: WIRE_V15, 10: WIRE_V16}
+               9: WIRE_V15, 10: WIRE_V16, 11: WIRE_V17}
 VERSIONS = {WIRE_V10: EXTRACT_VERSIONS,
             WIRE_V11: ("asis-extract-live11", "asis-extract-output-v3"),
             WIRE_V12: ("asis-extract-live12", "asis-extract-output-v4"),
             WIRE_V13: ("asis-extract-live13", "asis-extract-output-v5"),
             WIRE_V14: ("asis-extract-live14", "asis-extract-output-v6"),
             WIRE_V15: ("asis-extract-live15", "asis-extract-output-v7"),
-            WIRE_V16: ("asis-extract-live16", "asis-extract-output-v8")}
+            WIRE_V16: ("asis-extract-live16", "asis-extract-output-v8"),
+            WIRE_V17: ("asis-extract-live17", "asis-extract-output-v9")}
 QUOTED_SYSTEM = BASE + (
     "For every ID, classify its role in the current process using its surrounding document. "
     "STEP only for a documented activity performed by a person or system in the AS-IS process. "
@@ -296,11 +303,13 @@ def bound_schema(spans):
 def extract_schema(ids, config=WIRE_V10):
     from app.ai.v4_live_preflight import provider_schema
 
+    if not 1 <= len(ids) <= 96 or len(set(ids)) != len(ids):
+        raise fail()
+    if config == WIRE_V17:
+        return decision_schema(ids)
     model = {WIRE_V10: Assessment, WIRE_V11: QuotedAssessment,
              WIRE_V13: LocalAssessment, WIRE_V14: ActivityAssessment,
              WIRE_V15: WorkAssessment, WIRE_V16: RoleAssessment}[config]
-    if not 1 <= len(ids) <= 96 or len(set(ids)) != len(ids):
-        raise fail()
     return {
         "type": "object", "additionalProperties": False, "required": ids,
         "properties": {key: {"$ref": "#/$defs/Assessment"} for key in ids},
@@ -315,7 +324,8 @@ def extract_request(pack, config=WIRE_V10):
         return context, bound_schema(spans), BOUND_SYSTEM
     ids = [key for source in context["sources"] for key in source]
     system = {WIRE_V10: SYSTEM, WIRE_V11: QUOTED_SYSTEM, WIRE_V13: LOCAL_SYSTEM,
-              WIRE_V14: ACTIVITY_SYSTEM, WIRE_V15: WORK_SYSTEM, WIRE_V16: ROLE_SYSTEM}[config]
+              WIRE_V14: ACTIVITY_SYSTEM, WIRE_V15: WORK_SYSTEM, WIRE_V16: ROLE_SYSTEM,
+              WIRE_V17: DECISION_SYSTEM}[config]
     return context, extract_schema(ids, config), system
 
 
@@ -325,6 +335,8 @@ def validate_extraction(pack, wire, config=WIRE_V10):
     if set(rows) != set(schema["required"]):
         raise fail()
     spans = {k: v for source in context["sources"] for k, v in source.items()}
+    if config == WIRE_V17:
+        return decision_quotes(rows, spans)
     quotes = {}
     for key, data in rows.items():
         if config == WIRE_V16:

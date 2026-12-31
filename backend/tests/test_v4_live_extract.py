@@ -11,7 +11,7 @@ from test_v4_live_runner import KEY, MODEL, NOW
 from test_v4_live_split import freeze
 
 
-@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10])
+@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10, 11])
 @pytest.mark.parametrize("stages,limit", [(["extract"], 2), (["review"], 1),
                                           (["extract", "review", "flow"], 3)])
 def test_exact_scope(tmp_path, version, stages, limit):
@@ -19,7 +19,7 @@ def test_exact_scope(tmp_path, version, stages, limit):
         freeze(tmp_path, schema_version=version, stages=stages, max_calls=limit)
 
 
-@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10])
+@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10, 11])
 @pytest.mark.parametrize("fault", ["ok", "missing", "extra", "type", "duplicate", "timeout",
                                     "ignore", "partial"])
 def test_extract_only(tmp_path, monkeypatch, version, fault):
@@ -39,13 +39,15 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
             schema = payload["response_format"]["json_schema"]["schema"]
             ctx = json.loads(payload["messages"][1]["content"])
             calls.append(ctx["stage"])
+            if version == 11:
+                schema = schema["properties"]["spans"]
             assert schema["required"] == [f"R{i}" for i in range(1, 6)]
             if fault == "timeout":
                 raise TimeoutError()
             rows = {k: dict(status="CURRENT", action=True, rule=True, end=k == "R2",
                             approval=False, metric=False, gap=False, actor=None)
                     for k in schema["required"]}
-            if version == 10:
+            if version in (10, 11):
                 for key, row in rows.items():
                     del row["action"], row["end"], row["status"]
                     row["role"] = {"R1": "WORK", "R2": "CLOSE"}.get(key, "CONTEXT")
@@ -76,9 +78,18 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
                 rows["R2"]["status"] = "IGNORE"
             if fault == "partial":
                 del rows["R1"]["approval"]
+            if version == 11:
+                for row in rows.values():
+                    row.pop("approval", None)
+                    if row.get("role") == "CLOSE":
+                        row["role"] = "WORK"
+                if fault == "partial":
+                    del rows["R1"]["actor"]
+                rows = dict(closures=["R2"], approvals=[], permissions=[], pending=[], spans=rows)
             self.wire = json.dumps(rows)
             if fault == "duplicate":
-                self.wire = '{"R1":{},' + self.wire[1:]
+                field = "spans" if version == 11 else "R1"
+                self.wire = json.dumps({field: {}})[:-1] + "," + self.wire[1:]
             return self
 
         def __enter__(self):
@@ -105,7 +116,7 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
     report = reconcile(root, tmp_path / "repo", "a"*40, consent.run_id, consent.digest)
     assert report["reserved_attempts"] == 1 and report["stop_recorded"]
     assert len(report["operations"][0]["stages"]) == 1
-    if version in (7, 8, 9, 10) and fault == "ok":
+    if version in (7, 8, 9, 10, 11) and fault == "ok":
         assert report["operations"][0]["step_quotes"] == {
             "R1": "Pracownik przyjmuje zwrot.", "R2": "Po kontroli zamyka sprawę.",
         }
@@ -266,3 +277,26 @@ def test_role_extraction_keeps_history_out_of_current_closures():
                    {"quote": texts[0]}, {"role": "IGNORE", "approval": True}):
         with pytest.raises(WorkflowPolicyError):
             validate_extraction(pack, json.dumps(rows | {"R1": rows["R1"] | change}), WIRE_V16)
+
+
+def test_decision_roles_and_closure_consistency():
+    from app.agent.evidence_live_extract import WIRE_V17, validate_extraction
+
+    texts = ["Zamknięto kiedyś.", "Dyrektor zatwierdza.", "Może zdecydować.",
+             "Ustali właściciel.", "Zamyka sprawę."]
+    pack = {"excerpts": [{"kind": "note", "text": " ".join(texts),
+                          "offset": 0, "excerpt_id": "1"}],
+            "context": {"query": "Proces", "mandatory": []}}
+    roles = ["HISTORY", "WORK", "CONTEXT", "PROPOSAL", "WORK"]
+    rows = {f"R{i}": dict(role=role, actor=None, rule=False, metric=False, gap=False)
+            for i, role in enumerate(roles, 1)}
+    data = dict(spans=rows, closures=["R5"], approvals=["R2"], permissions=["R3"],
+                pending=["R4"])
+    assert validate_extraction(pack, json.dumps(data), WIRE_V17) == {
+        "R2": texts[1], "R5": texts[4],
+    }
+    for change in ({"closures": ["R1"]}, {"approvals": ["R4"]}, {"permissions": ["R2"]},
+                   {"pending": ["R3"]}, {"closures": ["R5", "R5"]}, {"pending": ["R6"]},
+                   {"closures": "R5"}, {"approvals": ["R1"]}, {"pending": ["R5"]}):
+        with pytest.raises(WorkflowPolicyError):
+            validate_extraction(pack, json.dumps(data | change), WIRE_V17)
