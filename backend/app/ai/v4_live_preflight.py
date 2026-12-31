@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from app.agent.evidence_live_asis import WIRE_V5, ObservationAsIsOutput
+from app.agent.evidence_live_extract import EXTRACTIONS
 from app.agent.evidence_live_inline import SPAN_IDS, WIRE_V6, WIRE_V7, WIRE_V8, InlineAsIsOutput
 from app.agent.evidence_live_output import WIRE_V3, WIRE_V4, QuotedAsIsOutput, TextQuotedAsIsOutput
 from app.agent.evidence_live_stages import StagedAsIs
@@ -279,8 +280,8 @@ def split_task(consent, api_key, pack, previous):
     from app.agent.evidence_first import encode
     from app.agent.evidence_live_split import STEPS, WIRE_V9, request
 
-    if consent.public()["schema_version"] in (4, 5, 6, 7, 8, 9) and not previous:
-        from app.agent.evidence_live_extract import EXTRACTIONS, VERSIONS, extract_request
+    if consent.public()["schema_version"] in EXTRACTIONS and not previous:
+        from app.agent.evidence_live_extract import VERSIONS, extract_request
 
         base, _ = task_model(consent, "AS_IS_DRAFT", api_key)
         config = EXTRACTIONS[consent.public()["schema_version"]]
@@ -347,9 +348,8 @@ def preflight(raw, approved_digest, bundle, repository, root, config, *, now):
     for kind in consent.public()["models"]:
         task, _ = task_model(consent, kind, config.openai_api_key)
         models[kind] = {"model": task.model, "versions": list(task.versions)}
-        if consent.public()["schema_version"] in (4, 5, 6, 7, 8, 9):
+        if consent.public()["schema_version"] in EXTRACTIONS:
             from app.agent.evidence_live_extract import (
-                EXTRACTIONS,
                 VERSIONS,
                 WIRE_V12,
                 bound_schema,

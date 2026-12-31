@@ -166,3 +166,7 @@ Version 7 preserved correct source binding in the two accepted development cases
 ## Separate work from rule classification
 
 The version 8 development cases passed structural validation but missed three required action spans describing constrained work and added one unsupported step. The [version 9 diagnostic](evidence-first-v4-live-operator.md#independent-work-flag-opt-in-manifest-version-9) checks an independent work flag alongside applicability and type of evidence. Review both coverage and additional steps on the frozen materials. No downstream automation or change of authority.
+
+## Represent closure as a current activity
+
+One version 9 response marked a historical span as a current closure. The other cases included unsupported steps. The [version 10 diagnostic](evidence-first-v4-live-operator.md#exclusive-span-roles-opt-in-manifest-version-10) uses one exclusive role per span so a historical span cannot simultaneously close the current process. The source maps, business criteria and separate participant gates remain unchanged.

@@ -144,3 +144,7 @@ Use a fresh single-attempt manifest with `schema_version` 8. Inspect the recorde
 ## Independent work flag (opt-in manifest version 9)
 
 Use the version 8 single-attempt procedure with a fresh manifest and `schema_version` 9. Inspect the action flag independently of rule, approval and content kind. Only CURRENT entries marked action and classified as PRACTICE or PROCEDURE receive step quotes. Inspect exclusions and contradictory flags against source material. Do not treat the approval flag as evidence of consent.
+
+## Exclusive span roles (opt-in manifest version 10)
+
+Use a fresh single-call manifest with version 10. Inspect each span's role alongside the rule, gap, metric and authority indicators. The only current step roles are WORK, REQUIRED_WORK and CLOSE. The export derives their citations from the frozen source map. Only CLOSE describes current termination. A historical termination is HISTORY. Check both the applicability of the evidence and whether the assigned role matches the quoted activity. No import or sequencing.
