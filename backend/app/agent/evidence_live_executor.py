@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from app.agent.evidence_first import digest, encode
 from app.agent.evidence_first_service import retrieve
+from app.agent.evidence_live_extract import EXTRACTIONS
 from app.agent.evidence_live_inline import live_context
 from app.agent.evidence_live_split import STEPS, parse, summary
 from app.ai.gateway import AIError, AIGateway, OpenAICompatibleAdapter
@@ -77,7 +78,7 @@ class LiveEvidenceExecutor:
         if not self._split:
             return self._dispatch(self._op["id"], self._user)
         consent = self._budget._consent
-        if consent.public()["schema_version"] in (4, 5, 6, 7, 8, 9):
+        if consent.public()["schema_version"] in EXTRACTIONS:
             return self._dispatch(consent.operation_ids[0], self._user)
         previous, records = [], []
         output = None
