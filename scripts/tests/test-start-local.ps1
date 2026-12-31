@@ -59,14 +59,14 @@ function Test-NetConnection {
     throw 'TEST_REACHED_POSTGRES_CHECK'
 }
 function Invoke-Case([string] $Name, [string] $Distro, [string] $Fail,
-                     [bool] $WindowsDocker, [string] $ExpectedError, [int] $WslCount) {
+                     [bool] $WindowsDocker, [string] $ExpectedError, [int] $WslCount, [string] $Trial = 'Default') {
     $env:PPAASS_TEST_DOCKER_READY = if ($WindowsDocker) { 'true' } else { 'false' }
     $env:PPAASS_TEST_DOCKER_LOG = Join-Path $temp ($Name + '.docker.log')
     $env:PPAASS_WSL_DISTRO = $Distro
     $env:PPAASS_TEST_WSL_FAIL = $Fail
     $env:PPAASS_TEST_WSL_LOG = Join-Path $temp ($Name + '.log')
     $message = ''
-    try { & $launcher } catch { $message = $_.Exception.Message }
+    try { & $launcher -OwnerTrial $Trial } catch { $message = $_.Exception.Message }
     if ($message -notlike $ExpectedError) {
         throw "$Name failed: expected [$ExpectedError], got [$message]"
     }
@@ -108,7 +108,19 @@ try {
     Invoke-Case 'probe-failure' '' 'info' $false 'WSL Docker probe failed (exit 7).*' 1
     Invoke-Case 'compose-failure' '' 'compose' $false 'WSL Docker Compose failed (exit 7).*' 2
     Invoke-Case 'windows-docker' '' '' $true 'TEST_REACHED_POSTGRES_CHECK' 0
-    Write-Host 'PASS: 5 launcher regression cases'
+    $env:PPAASS_AI_MODE = 'live'
+    $env:PPAASS_AI_LIVE_AUTHORIZED = 'true'
+    $env:PPAASS_OPENAI_API_KEY = 'test-key'
+    Invoke-Case 'owner-live' '' '' $true 'TEST_REACHED_POSTGRES_CHECK' 0 Live
+    Assert-Equal $env:PPAASS_LOCAL_PROJECT_ID 'owner-v1-live' 'live project'
+    Assert-Equal $env:PPAASS_AI_MODE 'live' 'live mode'
+    Assert-Equal $env:PPAASS_OPENAI_API_KEY 'test-key' 'live configuration preserved'
+    Invoke-Case 'owner-mock' '' '' $true 'TEST_REACHED_POSTGRES_CHECK' 0 Mock
+    Assert-Equal $env:PPAASS_LOCAL_PROJECT_ID 'owner-v4-mock' 'mock project'
+    Assert-Equal $env:PPAASS_AI_MODE 'mock' 'mock mode'
+    Assert-Equal $env:PPAASS_AI_LIVE_AUTHORIZED 'false' 'mock authorization'
+    Assert-Equal $env:PPAASS_OPENAI_API_KEY 'disabled-for-owner-mock' 'mock key masked'
+    Write-Host 'PASS: 7 launcher regression cases'
 } finally {
     Set-Location $originalLocation
     $env:PATH = $originalPath

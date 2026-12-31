@@ -552,3 +552,5 @@ Total indicative 52–94 engineering hours, excluding human review, participant 
 **K-F.4 endpoint and decision references (#152):** after #174, 20/21 action spans, one extra step and 0/3 explicit endpoints on the development cases (38/100 attempts). Test explicit endpoint and decision source lists without changing the independent evaluation or activation gates.
 
 **K-F.4 event references (#152):** after #175 all three responses failed consistency checks (41/100 attempts). Derive reference lists locally from per-span events. Technical checks remain separate from independent evaluation.
+
+**Owner rehearsal preparation (#82 / #144, 2026-12-31, In progress).** The project owner selected [two separate synthetic rehearsals](../development/owner-trial/README.md). Evaluate conversation and source handling in the existing v1 LIVE workspace, then assess V4 evidence review with the scripted MOCK fixture, in either order. The owner records a separate trace and decision for each. This does not activate V4 LIVE, count towards #152 independent validation, or release participant sessions. Owner outcomes remain pending.

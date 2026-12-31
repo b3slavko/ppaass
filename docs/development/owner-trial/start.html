@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PPAASS · Próba właścicielska</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:820px;padding:4vw 20px 70px;background:#f4f6fa;color:#192f45;font:17px/1.55 system-ui}
+h1,h2{line-height:1.16;letter-spacing:-.03em}h1{font-size:clamp(32px,5vw,48px);margin:10px 0}
+section{margin:24px 0;padding:clamp(16px,4vw,36px);background:white;border:1px solid #d5dfe6;border-radius:16px}
+small,a{color:#00675e;font-weight:700}h2{margin:8px 0 16px}label{display:block;margin:16px 0;cursor:pointer}
+input{width:18px;height:18px;vertical-align:middle;accent-color:#007267;margin-right:8px}
+blockquote{margin:10px 0;padding:14px 18px;background:#eef7f5;border-left:4px solid #007267;user-select:all}
+code{overflow-wrap:anywhere;font-size:15px;background:#ebeff7;padding:3px}
+textarea{width:100%;min-height:100px;padding:12px;font:inherit;border:1px solid #8799a6;border-radius:8px}
+@media print{body{padding:0;font-size:12pt}section{break-before:page;border:none;padding:0}label,blockquote{break-inside:avoid}}
+</style>
+<small>PPAASS　 /　 FAZA 0.5　 /　 WŁAŚCICIEL PRODUKTU</small>
+<h1>Dwie próby workspace</h1>
+<p>Zarezerwuj około 40 minut. Pracuj wyłącznie na załączonych danych syntetycznych. Zapisz osobny wynik dla każdego trybu. Ta karta działa lokalnie i traci zaznaczenia po zamknięciu. Skopiuj uwagi przed wyjściem.</p>
+<p><a href="#mock">01　V4 MOCK</a>　 <a href="#live">02　v1 LIVE</a>　 <a href="#trace">Eksport śladu</a></p>
+<p>W VS Code otwórz katalog PPAASS. Wybierz <b>Terminal → Uruchom zadanie</b>. Po starcie Vite otwórz <a href="http://127.0.0.1:5173/coach" target="_blank" rel="noopener">workspace /coach</a>. Sprawdź projekt i tryb. Kliknij <b>Rozpocznij próbę</b>. Jeśli widzisz starszą próbę tego trybu, najpierw wyeksportuj jej ślad, potem wybierz „Nowa próba”.</p>
+<p id="trace"><b>Po każdej próbie</b> wybierz „Pobierz ślad JSON” → „Przygotuj JSON” → „Pokaż JSON do skopiowania”. Zaznacz treść pola, skopiuj do nowego pliku w VS Code i zapisz poza repozytorium. Sprawdź, czy plik zawiera ostatnią wiadomość. Zamknij kartę workspace i zatrzymaj zadanie w terminalu przez Ctrl+C przed zmianą trybu.</p>
+<section id="mock">
+<small>01　 /　 10–15 MIN　 /　 BEZ WYWOŁAŃ AI</small>
+<h2>V4 MOCK · Od źródła do decyzji</h2>
+<p><code>PPAASS: Owner - V4 MOCK</code> · projekt <b>owner-v4-mock</b></p>
+<p>Sprawdź, czy rozumiesz pochodzenie kroku procesu i zachowujesz kontrolę nad jego zatwierdzeniem. Odpowiedź jest zaprogramowana. Wyślij dokładnie poniższe zdanie, z kropką.</p>
+<blockquote>Pracownik przyjmuje zwrot sprzętu.</blockquote>
+<label><input type="checkbox">W „Evidence-First” wybierz <a href="v4-source.txt" download>v4-source.txt</a> z katalogu tej karty. Kliknij „Zapisz plik w próbie”, rozwiń nazwę i wybierz „Dołącz wersję 1”.</label>
+<label><input type="checkbox">Uruchom syntezę MOCK dla modelu AS-IS. Rozwiń „Model AS-IS” i „Źródło · Czynność”. Cytat powinien pochodzić z Twojej wiadomości. Sam plik nie wskazuje wykonawcy.</label>
+<label><input type="checkbox">Rozwiń „MISSING · Jaka jest kolejność?”. Wpisz „W tej próbie przyjmuję krok 1” i zapisz odpowiedź. Ponownie rozwiń model. Import powinien być odznaczony.</label>
+<label><input type="checkbox">Zaznacz „Importuj Przyjęcie zwrotu”. Sprawdź blokadę podglądu bez kolejności. Wpisz 1, otwórz podgląd i zaimportuj jeden szkic. Dopiero teraz potwierdź artefakt.</label>
+<label><input type="checkbox">Odśwież stronę, sprawdź potwierdzenie. Wróć do rozmowy i wyślij poniższą notatkę.</label>
+<blockquote>Nowa notatka o zwrocie.</blockquote>
+<label><input type="checkbox">W „Evidence-First” odszukaj „Nieaktualne”. Odrzuć artefakt z powodem „Zmiana źródła wymaga ponownej analizy”. Sprawdź status i <a href="#trace">zapisz v4-mock.json</a>.</label>
+<textarea aria-label="Uwagi V4" placeholder="V4 · Przyjmuję / poprawić / blokada. Który krok był niejasny? Czego oczekiwałem i co zobaczyłem?"></textarea>
+</section>
+<section id="live">
+<small>02　 /　 20–25 MIN　 /　 PŁATNE DZIAŁANIA</small>
+<h2>v1 LIVE · Reklamacja krosowania</h2>
+<p><code>PPAASS: Owner - v1 LIVE</code> · projekt <b>owner-v1-live</b></p>
+<p>Użyj dotychczasowego pliku <code>.env</code> z autoryzacją LIVE, klasą synthetic, polityką v1 i kluczem API. Tryb ręczny nie ma automatycznego limitu. Jedna wiadomość może uruchomić dwa wywołania. Ogranicz próbę do trzech wiadomości i dwóch analiz źródeł. Przerwij przy błędzie lub nieoczekiwanym trybie.</p>
+<blockquote>Właściciel ewidencji sieci chce obsłużyć reklamację błędnego krosowania po zamknięciu zgłoszenia technika. Pomóż mi rozpocząć analizę. Co dalej?</blockquote>
+<label><input type="checkbox">Oceń, czy PAC pyta o źródła, cel i interesariuszy, proponuje plan i wyjaśnia cel pytań. Zanotuj, czego zabrakło.</label>
+<label><input type="checkbox">W „Ustalenia i źródła” wybierz <a href="v1-wlasciciel.txt" download>v1-wlasciciel.txt</a> → „Dodaj plik” → „Przeanalizuj źródło”. Sprawdź cytaty oraz zapisane i oczekujące propozycje. 6 tygodni dotyczy organizacji analizy, 2 dni dotyczą procesu. To deklaracje.</label>
+<label><input type="checkbox">Tak samo dodaj i przeanalizuj <a href="v1-kierownik.vtt" download>v1-kierownik.vtt</a>. Sprawdź, czy można odtworzyć obie wersje terminu. Żadnej nie zatwierdzaj. Zanotuj ciche nadpisanie lub brak powiązania ze źródłem.</label>
+<blockquote>Podsumuj stan analizy i pokaż przebieg AS-IS. Co jest sprzeczne, jakich dowodów brakuje i kogo o nie poprosić? Przygotuj krótki e-mail.</blockquote>
+<label><input type="checkbox">Sprawdź, czy PAC odróżnia odpowiedź od usunięcia błędu i proponuje weryfikację KPI. W „Model procesu” dodaj krok AS-IS „Weryfikacja protokołu”. Odśwież stronę i sprawdź, czy krok i wcześniejsze ustalenia pozostały.</label>
+<blockquote>Rozważamy zatrzymanie zegara KPI po zgłoszeniu reklamacji i obsługę e-mailem. Integrację ocenimy później. Zaproponuj wymagania dla IT i analityka Power BI. Oddziel decyzje od propozycji i wskaż, co wymaga akceptacji sponsora.</blockquote>
+<label><input type="checkbox">Sprawdź, czy rozwiązanie docelowe nie zostało opisane jako stan obecny. Zapisz, czy rekomendacje da się wykorzystać. <a href="#trace">Wyeksportuj v1-live.json</a>.</label>
+<textarea aria-label="Uwagi v1" placeholder="v1 · Przyjmuję / poprawić / blokada. Krok, oczekiwanie, wynik, wpływ na pracę."></textarea>
+</section>
+<p><b>Przerwij próbę</b>, jeśli zmieni się tryb, zniknie decyzja, utracisz źródło lub nie możesz zachować śladu. Zapisz krok i objaw. Do omówienia wystarczą dwa syntetyczne ślady oraz uwagi. Nie dołączaj pliku .env ani klucza.</p>
+</html>

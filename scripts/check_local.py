@@ -1,4 +1,5 @@
 """Preflight local configuration. Never print credentials or dispatch AI requests."""
+import argparse
 import json
 
 from app.agent.trial_coach import readiness
@@ -6,6 +7,17 @@ from app.ai.configuration import live_task
 from app.ai.gateway import AIError, automated_test_budget
 from app.config import settings
 from sqlalchemy.engine import make_url
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--owner", choices=("Default", "Mock", "Live"), default="Default")
+owner = parser.parse_args().owner
+if owner != "Default" and (
+    settings.ai_mode != owner.lower() or settings.ai_automated_test
+    or settings.knowledge_policy_version != "v1"
+    or (owner == "Live" and settings.ai_data_class != "synthetic")
+    or (owner == "Mock" and settings.ai_live_authorized)
+):
+    raise SystemExit(f"Expected owner {owner} configuration. Check .env and inherited settings.")
 
 url = make_url(settings.database_url)
 if (url.get_backend_name() != "postgresql" or url.host not in {"localhost", "127.0.0.1"}

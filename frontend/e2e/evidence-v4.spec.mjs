@@ -2,6 +2,10 @@ import {test, expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 
 test('V4 source note, task, explicit import, review, freshness and trace',async ({page},testInfo)=>{
+  const duplicateKeys=[];
+  page.on('console',message=>{
+    if(message.text().includes('two children with the same key')) duplicateKeys.push(message.text());
+  });
   const nav=name=>page.getByRole('button',{name,exact:true});
   await page.goto('http://127.0.0.1:5173/coach');
   await nav('Rozpocznij próbę').click();
@@ -63,6 +67,7 @@ test('V4 source note, task, explicit import, review, freshness and trace',async 
   expect(trace.evidence_first.run_events).toHaveLength(2);
   expect(trace.evidence_first.import_events).toHaveLength(1);
   expect(trace.evidence_first.review_events).toHaveLength(1);
+  expect(duplicateKeys).toEqual([]);
   expect(trace.memory_events).toHaveLength(0);
   await writeFile(testInfo.outputPath('v4-evidence.json'),raw,{mode:0o600});
 });
