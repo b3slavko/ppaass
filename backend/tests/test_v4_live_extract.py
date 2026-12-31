@@ -11,7 +11,7 @@ from test_v4_live_runner import KEY, MODEL, NOW
 from test_v4_live_split import freeze
 
 
-@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10, 11])
+@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10, 11, 12])
 @pytest.mark.parametrize("stages,limit", [(["extract"], 2), (["review"], 1),
                                           (["extract", "review", "flow"], 3)])
 def test_exact_scope(tmp_path, version, stages, limit):
@@ -19,7 +19,7 @@ def test_exact_scope(tmp_path, version, stages, limit):
         freeze(tmp_path, schema_version=version, stages=stages, max_calls=limit)
 
 
-@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10, 11])
+@pytest.mark.parametrize("version", [4, 5, 6, 7, 8, 9, 10, 11, 12])
 @pytest.mark.parametrize("fault", ["ok", "missing", "extra", "type", "duplicate", "timeout",
                                     "ignore", "partial"])
 def test_extract_only(tmp_path, monkeypatch, version, fault):
@@ -51,6 +51,10 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
                 for key, row in rows.items():
                     del row["action"], row["end"], row["status"]
                     row["role"] = {"R1": "WORK", "R2": "CLOSE"}.get(key, "CONTEXT")
+            if version == 12:
+                for key, row in rows.items():
+                    del row["action"], row["end"], row["approval"]
+                    row["event"] = {"R1": "WORK", "R2": "CASE_CLOSED"}.get(key, "NONE")
             if version == 9:
                 for key, row in rows.items():
                     row["kind"] = "PRACTICE" if key in ("R1", "R2") else "OTHER"
@@ -77,7 +81,7 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
             if fault == "ignore":
                 rows["R2"]["status"] = "IGNORE"
             if fault == "partial":
-                del rows["R1"]["approval"]
+                del rows["R1"]["event" if version == 12 else "approval"]
             if version == 11:
                 for row in rows.values():
                     row.pop("approval", None)
@@ -116,7 +120,11 @@ def test_extract_only(tmp_path, monkeypatch, version, fault):
     report = reconcile(root, tmp_path / "repo", "a"*40, consent.run_id, consent.digest)
     assert report["reserved_attempts"] == 1 and report["stop_recorded"]
     assert len(report["operations"][0]["stages"]) == 1
-    if version in (7, 8, 9, 10, 11) and fault == "ok":
+    if version == 12 and fault == "ok":
+        assert report["operations"][0]["event_refs"] == {
+            "closures": ["R2"], "approvals": [], "permissions": [], "pending": [],
+        }
+    if version in (7, 8, 9, 10, 11, 12) and fault == "ok":
         assert report["operations"][0]["step_quotes"] == {
             "R1": "Pracownik przyjmuje zwrot.", "R2": "Po kontroli zamyka sprawę.",
         }
@@ -300,3 +308,28 @@ def test_decision_roles_and_closure_consistency():
                    {"closures": "R5"}, {"approvals": ["R1"]}, {"pending": ["R5"]}):
         with pytest.raises(WorkflowPolicyError):
             validate_extraction(pack, json.dumps(data | change), WIRE_V17)
+
+
+def test_source_events_separate_closure_and_authority_by_applicability():
+    from app.agent.evidence_live_extract import WIRE_V18, extract_request, validate_extraction
+
+    texts = ["Zamykał archiwista.", "Teraz zamyka agent.", "Wyłącznie prezes może zatwierdzić.",
+             "Prezes zatwierdza.", "Ma zdecydować sponsor.", "Projekt nowej kontroli."]
+    pack = {"excerpts": [{"kind": "note", "text": " ".join(texts),
+                          "offset": 0, "excerpt_id": "1"}],
+            "context": {"query": "Proces", "mandatory": []}}
+    _, schema, _ = extract_request(pack, WIRE_V18)
+    props = schema["$defs"]["Assessment"]["properties"]
+    assert props["event"]["type"] == "string"
+    assert not {"approval", "action", "end"} & set(props)
+    events = ["CASE_CLOSED", "CASE_CLOSED", "PERMISSION", "APPROVAL", "PENDING", "WORK"]
+    rows = {f"R{i}": dict(event=event, actor=None, rule=False, metric=False, gap=False,
+                           status={1: "HISTORY", 6: "PROPOSAL"}.get(i, "CURRENT"))
+            for i, event in enumerate(events, 1)}
+    assert validate_extraction(pack, json.dumps(rows), WIRE_V18) == {
+        "R2": texts[1], "R4": texts[3],
+    }
+    for value in (["APPROVAL", "PERMISSION"], "UNRECOGNIZED", None):
+        rows["R4"]["event"] = value
+        with pytest.raises(WorkflowPolicyError):
+            validate_extraction(pack, json.dumps(rows), WIRE_V18)

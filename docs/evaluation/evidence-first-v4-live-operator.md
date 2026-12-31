@@ -152,3 +152,7 @@ Use a fresh single-call manifest with version 10. Inspect each span's role along
 ## Source lists for closure and decisions (opt-in manifest version 11)
 
 Use the same single-attempt synthetic scope with a fresh version 11 manifest. Inspect the four lists in the validated response. Each list must contain distinct IDs from the supplied source map. Closures and performed approvals must be cited work. Permissions must be context. Pending decisions require pending or proposed evidence. The local validator rejects contradictions, unknown IDs and missing span assessments. Verify list completeness and the named decision owner independently. The experiment cannot approve anything or import any steps.
+
+## Per-span events (opt-in manifest version 12)
+
+Use a fresh single-attempt manifest with version 12. Check the original status and event per span and the derived event_refs in the private export. Only CURRENT work, approvals and case closures receive step citations. Only current closures, approvals and permissions enter the corresponding lists. PENDING can identify outstanding choices in current or proposed material. Each span can have only one event. Inspect compound statements manually for omitted events. A recognized approval activity never grants business approval.
