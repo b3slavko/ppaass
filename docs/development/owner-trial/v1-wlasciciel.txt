@@ -1,0 +1,7 @@
+Syntetyczna notatka ze spotkania z właścicielem procesu ewidencji sieci
+Sponsor oczekuje zakończenia analizy w ciągu 6 tygodni.
+Pracownik ewidencji porównuje protokół technika z danymi w systemie. Przy niezgodności podejrzewa błąd krosowania.
+Zgłoszenie technika jest zamknięte. Pracownik wysyła e-mail do kierownika grupy technicznej, a po odpowiedzi ponownie sprawdza dane.
+Ślad korespondencji pozostaje w skrzynce pracownika. Zegar zadania ewidencji biegnie podczas oczekiwania na korektę.
+Według właściciela termin odpowiedzi na reklamację wynosi 2 dni robocze. Nie przedstawiono procedury.
+Pracownicy szacują skalę na 3% z około 300 zgłoszeń miesięcznie. Wpływ na KPI wymaga weryfikacji z analitykiem Power BI.

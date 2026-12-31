@@ -2,6 +2,8 @@
 
 The React workspace is a single-analyst prototype client for the bounded agent workflow.
 
+See also the [separate owner rehearsals for v1 LIVE and V4 MOCK](owner-trial/README.md).
+
 ## Local development
 
 1. Start the backend from the repository root using the existing FastAPI development command and local database configuration.

@@ -251,7 +251,7 @@ export function Trial({context}: {context: LocalAnalystContext}) {
             add={(label,done)=>void update(()=>api.activities(record,label),done)}
             confirm={item=>void update(()=>api.confirmFinding(record,item),()=>{})}
             edit={(item,problem,done)=>void update(()=>api.editFinding(record,item,problem),done)}/>
-          <RecommendationsPanel key={record.workflow_id} findings={record.snapshot.business_findings ?? []}
+          <RecommendationsPanel key={"recommendations/"+record.workflow_id} findings={record.snapshot.business_findings ?? []}
             items={record.snapshot.recommendations ?? []}
             history={(record.snapshot.artifact_history ?? []).filter(item=>item.kind==="RECOMMENDATION")}
             disabled={locked}
