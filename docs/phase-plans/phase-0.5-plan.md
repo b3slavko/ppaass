@@ -548,3 +548,5 @@ Total indicative 52–94 engineering hours, excluding human review, participant 
 **K-F.4 work flag (#152):** after #172, 18/21 required action spans and one additional step across the three development cases (32/100 attempts). Test an independent work flag while preserving local source binding. The independent evaluation remains open.
 
 **K-F.4 exclusive roles (#152):** after #173, two of three development outputs passed structural validation (35/100 attempts). Test explicit current closure as a role mutually exclusive with history. Independent evaluation and participant readiness remain open.
+
+**K-F.4 endpoint and decision references (#152):** after #174, 20/21 action spans, one extra step and 0/3 explicit endpoints on the development cases (38/100 attempts). Test explicit endpoint and decision source lists without changing the independent evaluation or activation gates.

@@ -170,3 +170,7 @@ The version 8 development cases passed structural validation but missed three re
 ## Represent closure as a current activity
 
 One version 9 response marked a historical span as a current closure. The other cases included unsupported steps. The [version 10 diagnostic](evidence-first-v4-live-operator.md#exclusive-span-roles-opt-in-manifest-version-10) uses one exclusive role per span so a historical span cannot simultaneously close the current process. The source maps, business criteria and separate participant gates remain unchanged.
+
+## Check process endpoints separately from classification
+
+The version 10 development screen identified 20 of 21 required action spans but labeled all three terminations as ordinary work. The [version 11 diagnostic](evidence-first-v4-live-operator.md#source-lists-for-closure-and-decisions-opt-in-manifest-version-11) asks for explicit source lists for endpoints, performed approvals, permissions and outstanding decisions. Check them against the span classifications and the existing evaluation criteria. Local citations remain mandatory.
