@@ -163,6 +163,7 @@ def reconcile(root, repository, commit, run_id, approved_digest):
 def reconcile_split(consent, op, history, reservations, receipts):
     """Rebuild each authorized request from its immutable pack and earlier responses."""
     from app.agent.errors import WorkflowPolicyError
+    from app.agent.evidence_live_decisions import WIRE_V18, event_references
     from app.agent.evidence_live_extract import (
         EXTRACTIONS,
         LOCAL_CITATIONS,
@@ -237,6 +238,9 @@ def reconcile_split(consent, op, history, reservations, receipts):
     else:
         state = "PENDING_WITHOUT_RESERVATION" if stage else "NOT_STARTED"
     result = {**op, "status": state, "stages": steps}
-    if extraction in LOCAL_CITATIONS and state == "EXTRACTED":
+    if extraction == WIRE_V18 and state == "EXTRACTED":
+        sources = {k: v for source in context["sources"] for k, v in source.items()}
+        result["step_quotes"], result["event_refs"] = event_references(parse(output), sources)
+    elif extraction in LOCAL_CITATIONS and state == "EXTRACTED":
         result["step_quotes"] = validate_extraction(stage["pack"], output, extraction)
     return result

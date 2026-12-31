@@ -174,3 +174,7 @@ One version 9 response marked a historical span as a current closure. The other 
 ## Check process endpoints separately from classification
 
 The version 10 development screen identified 20 of 21 required action spans but labeled all three terminations as ordinary work. The [version 11 diagnostic](evidence-first-v4-live-operator.md#source-lists-for-closure-and-decisions-opt-in-manifest-version-11) asks for explicit source lists for endpoints, performed approvals, permissions and outstanding decisions. Check them against the span classifications and the existing evaluation criteria. Local citations remain mandatory.
+
+## Derive references from individual events
+
+Version 11 rejected all three outputs because the generated source lists contradicted span roles. The [version 12 diagnostic](evidence-first-v4-live-operator.md#per-span-events-opt-in-manifest-version-12) derives disjoint reference lists from one event and one applicability status per ID. Check closure, permissions, executed approvals and decisions awaiting resolution against the same source maps. No change to import or participant gates.
